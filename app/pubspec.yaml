@@ -35,6 +35,11 @@ dependencies:
   flutter:
     sdk: flutter
 
+  # `Pointer<Utf8>` / `toNativeUtf8`：鸿蒙端 iroh 隧道走 dart:ffi 直接调 .so
+  # （`lib/bridge/iroh_ffi.dart`），Android 端走 MethodChannel+JNI 不需要它。
+  # 零传递依赖，纯 Dart 封装。
+  ffi: ^2.1.1
+
   # 中文本地化（真机反馈 2026-11-04 第二轮 D）：TextField 长按粘贴/选择菜单中文。
   flutter_localizations:
     sdk: flutter

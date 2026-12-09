@@ -111,3 +111,6 @@ artifacts/*.app
 # 报告正文亦不进仓：调查报告-华为应用市场AI资质与重新提交-*.md）
 DSH-CHAT自评估.pdf
 调查报告-华为应用市场AI资质与重新提交-*.md
+
+# iroh 隧道原生库（鸿蒙）：scripts/build-iroh-ohos.sh 交叉编译产物，7.2 MB，不入库
+app/ohos/entry/libs/arm64-v8a/libiroh_bridge.so

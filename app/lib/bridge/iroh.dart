@@ -48,13 +48,14 @@ enum IrohRelayMode {
       values.asNameMap()[name is String ? name : ''] ?? IrohRelayMode.ap;
 }
 
-/// 客户端能不能跑 sidecar。
+/// 客户端能不能跑 iroh 隧道。
 ///
-/// iOS/鸿蒙沙箱不允许 fork+exec 任意可执行文件，端侧只能走 FFI（尚未做），
-/// 所以这两个平台即使开关打开也直接回落旧路径。
+/// 桌面端跑随包的 sidecar 可执行文件；Android 走 JNI、鸿蒙走 FFI（都在进程内）。
+/// iOS 沙箱既不允许 fork+exec 也没有随包 .so，仍然直接回落旧路径。
 bool irohPlatformSupported([TargetPlatform? platform]) {
   final p = platform ?? defaultTargetPlatform;
   return p == TargetPlatform.android ||
+      p == TargetPlatform.ohos ||
       p == TargetPlatform.linux ||
       p == TargetPlatform.macOS ||
       p == TargetPlatform.windows;

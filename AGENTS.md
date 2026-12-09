@@ -297,6 +297,19 @@ CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工�
   脚本要 `cargo`（`~/.cargo/env`）+ `tools/sdk/ndk/28.2.13676358` +
   `rustup target add aarch64-linux-android`，三者缺一会明确报错而不是静默出坏包。
   产物名必须叫 `libiroh_bridge.so`（crate 出的是 `libiroh_serve.so`，脚本负责改名）。
+- `iroh 鸿蒙走 FFI 不是 sidecar` —— 鸿蒙沙箱**不允许 fork+exec 自带可执行文件**，能进进程的只有 `.so`；
+  所以鸿蒙端和 Android 一样是进程内，但入口不同：Android 是 JNI（netdev 要从 JVM 拿 Application
+  context），鸿蒙是纯 C ABI（`iroh_serve_start`，OHOS 的 netdev 走标准 socket/ifaddrs，不需要 context），
+  由 `bridge/iroh_ffi.dart` 用 `dart:ffi` 直接调，**不走 ArkTS 中转**。`irohPlatformSupported` 里
+  `TargetPlatform.ohos` 为真、`DshPlatform.irohBinaryPath()` 对它返回 null 是预期行为
+  （鸿蒙没有 sidecar 路径），别据此判「平台不支持」。
+- `iroh 鸿蒙库不入库` —— `app/ohos/entry/libs/arm64-v8a/libiroh_bridge.so` 是
+  `scripts/build-iroh-ohos.sh` 交叉编译的 7.2 MB 产物（`aarch64-unknown-linux-ohos`），
+  `.gitignore` 已拉黑。打 HAP 前必须先跑它，否则 `DynamicLibrary.open` 直接失败、
+  开关打开也只回落地址表；脚本要 `cargo` + `rustup target add aarch64-unknown-linux-ohos`
+  + OHOS NDK（`tools/ohos-sdk/sdk/default/openharmony/native`，可用 `OHOS_NDK_NATIVE` 覆盖），
+  缺一个会明确报错而不是静默出坏包。产物名必须叫 `libiroh_bridge.so`（crate 出的是
+  `libiroh_serve.so`，脚本负责改名并自检 `iroh_serve_start` 是否导出）。
 - `iroh 必须进程内跑（Android）` —— iroh 的 netdev / n0-dns-resolver 要走 JNI 拿 Application context。
   **子进程方案（`Process.start` 拉 `libiroh_bridge.so`）在 Android 上永远建不起连接**：它起来后会打印
   `panicked at ndk-context/src/lib.rs:72: android context was not initialized`（netdev 自己 catch 了，
