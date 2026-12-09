@@ -59,6 +59,9 @@ Thumbs.db
 .c3
 ── Flutter 产物（真机联调时 gradle 在 app/android/build 落的中间产物，非源码）──
 app/android/build/
+# iroh JNI 原生库：由 scripts/build-iroh-android.sh 从 dsh-remote-bridge/iroh-serve 编出来
+# （7–12 MB，跟着上游 crate 变），不入库；打 APK 前必须先跑那个脚本。
+app/android/app/src/main/jniLibs/
 
 # 发版产物（73MB APK 不入库，只留 SHA256SUMS.txt 供 tag 内 cmp 校验）
 artifacts/*.apk

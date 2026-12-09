@@ -24,6 +24,8 @@ import '../bridge/bridge_version.dart';
 import '../bridge/credentials.dart';
 import '../bridge/dlog.dart';
 import '../bridge/gateway.dart';
+import '../bridge/host_connect.dart';
+import '../bridge/iroh.dart';
 import '../bridge/notify.dart';
 import '../bridge/platform.dart';
 import '../bridge/release_check.dart';
@@ -40,6 +42,7 @@ import 'notify_prefs.dart';
 part 'settings_bridge.dart';
 part 'settings_sections.dart';
 part 'settings_diagnostics.dart';
+part 'settings_iroh.dart';
 part 'settings_legal.dart';
 part 'settings_widgets.dart';
 part 'settings_update.dart';
@@ -110,6 +113,7 @@ class SettingsPage extends StatelessWidget {
                     ),
                     const SizedBox(height: DsSpacing.settingsSectionGap),
                     _ConnectionSection(colors: c, gateway: gateway),
+                    _IrohSection(colors: c),
                     _AppearanceSection(colors: c),
                     _GeneralSection(colors: c),
                     _NotifySection(colors: c),

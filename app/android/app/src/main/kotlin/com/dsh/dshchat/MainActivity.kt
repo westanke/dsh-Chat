@@ -120,6 +120,11 @@ class MainActivity : FlutterActivity() {
         }
         // 冷启动：从通知点进来时，把载荷交给 Dart（Dart 侧 takeLaunchTap 取）。
         handleNotifyIntent(intent)
+        // iroh 隧道（实验性）：在 App 进程内起（子进程拿不到 Android context，见 IrohBridge.kt）。
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dsh/iroh")
+            .setMethodCallHandler { call, result ->
+                IrohBridge.handle(call, result, applicationContext)
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dsh/platform")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -216,6 +221,16 @@ class MainActivity : FlutterActivity() {
                             pickImagesLimit = 0
                             result.success(null)
                         }
+                    }
+                    // iroh sidecar：只把系统解压好的 nativeLibraryDir 报给 Dart 侧。
+                    // 可执行文件是 APK 里 jniLibs/arm64-v8a/libiroh_bridge.so，
+                    // 靠 useLegacyPackaging=true 解压到这里（745/755，可直接 exec）。
+                    "irohBinaryPath" -> {
+                        val dir = applicationInfo.nativeLibraryDir
+                        val file = java.io.File(dir, "libiroh_bridge.so")
+                        result.success(
+                            if (file.exists()) mapOf("path" to file.absolutePath) else null,
+                        )
                     }
                     "appVersion" -> {
                         // 版本随发版自动同步：Flutter 工具链把 pubspec 的 version

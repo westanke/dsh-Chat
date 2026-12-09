@@ -44,6 +44,21 @@ android {
         ndk {
             abiFilters += listOf("arm64-v8a")
         }
+        // 冒烟测试钩子：`ORG_GRADLE_PROJECT_dshTestIdSuffix=.irohtest` 可让 debug 包
+        // 以独立 applicationId 装机（与正式包并存，测试不碰用户的配对数据）。
+        // 不设该变量时即空串，产物与正式包完全一致。
+        val testIdSuffix = providers.gradleProperty("dshTestIdSuffix").orNull.orEmpty()
+        if (testIdSuffix.isNotEmpty()) applicationIdSuffix = testIdSuffix
+
+        // iroh sidecar 以 native 库形式随包（jniLibs/arm64-v8a/libiroh_bridge.so）。
+        // targetSdk≥29 的 SELinux 只允许从 nativeLibraryDir 执行 —— 默认的
+        // 「不解压、直接从 APK 里 mmap」会让 Dart 侧的 Process.start 找不到文件，
+        // 所以必须解压出来（等价于 android:extractNativeLibs="true"）。
+        packaging {
+            jniLibs {
+                useLegacyPackaging = true
+            }
+        }
     }
 
     signingConfigs {

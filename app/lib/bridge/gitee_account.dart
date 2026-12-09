@@ -16,6 +16,7 @@ import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'hosts.dart';
 import 'platform.dart';
 
 /// 与桥端共用同一个 Gitee OAuth 应用（个人自用；client_secret 随包分发）。
@@ -105,6 +106,7 @@ class GiteeDiscovery {
     required this.deviceName,
     required this.updatedAt,
     required this.autoPairKey,
+    this.irohTicket,
   });
 
   final GiteeTokens tokens;
@@ -112,6 +114,10 @@ class GiteeDiscovery {
   final String deviceName;
   final String updatedAt;
   final String autoPairKey;
+
+  /// 桥当前 iroh 端点的 ticket（`endpoint…`）。会合文件里带了就用，
+  /// 不带说明 bridge 没开隧道（或刚开还没拿到）——此时照旧只走地址。
+  final String? irohTicket;
 }
 
 /// 打开浏览器走 Gitee 授权，回环服务接收 code，返回令牌。
@@ -201,6 +207,7 @@ Future<GiteeDiscovery> loginWithGiteeToken(String token) async {
     deviceName: state.deviceName,
     updatedAt: state.updatedAt,
     autoPairKey: state.autoPairKey,
+    irohTicket: state.irohTicket,
   );
 }
 
@@ -217,6 +224,7 @@ Future<GiteeDiscovery> discoverRendezvous() async {
     deviceName: state.deviceName,
     updatedAt: state.updatedAt,
     autoPairKey: state.autoPairKey,
+    irohTicket: state.irohTicket,
   );
 }
 
@@ -381,11 +389,20 @@ Future<String> _fetchLogin(String access) async {
 }
 
 class _RendezvousState {
-  _RendezvousState(this.addresses, this.deviceName, this.updatedAt, this.autoPairKey);
+  _RendezvousState(
+    this.addresses,
+    this.deviceName,
+    this.updatedAt,
+    this.autoPairKey, {
+    this.irohTicket,
+  });
   final List<String> addresses;
   final String deviceName;
   final String updatedAt;
   final String autoPairKey;
+
+  /// `state.json` 的 `iroh.ticket`；没有该字段就是 null（桥没开隧道）。
+  final String? irohTicket;
 }
 
 Future<_RendezvousState> _fetchState(GiteeTokens tokens) async {
@@ -416,11 +433,14 @@ Future<_RendezvousState> _fetchState(GiteeTokens tokens) async {
   if (autoPairKey.isEmpty) {
     throw GiteeAccountException('会合文件里没有自动配对密钥：在桥面板重新登录一次 Gitee');
   }
+  final rawIroh = state['iroh'];
+  final irohTicket = rawIroh is Map ? DshHost.cleanTicket(rawIroh['ticket']) : null;
   return _RendezvousState(
     addresses,
     state['deviceName'] as String? ?? '',
     state['updatedAt'] as String? ?? '',
     autoPairKey,
+    irohTicket: irohTicket,
   );
 }
 

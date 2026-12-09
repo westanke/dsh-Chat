@@ -4,10 +4,16 @@
 /// 「先探活、再择优、记住上次地址」逻辑，复制一份必然走散（IKX5KQ）。
 library;
 
+import 'package:flutter/foundation.dart';
+
+import '../design/app_settings.dart';
 import 'endpoint_select.dart';
 import 'gateway.dart';
 import 'gitee_account.dart';
 import 'hosts.dart';
+import 'iroh.dart';
+import 'iroh_native.dart';
+import 'platform.dart';
 import 'rendezvous.dart';
 
 /// 连接成功的结果：网关 + 诊断（探了哪几条、选了哪条、为什么）。
@@ -30,13 +36,81 @@ class HostConnectResult {
   String get note => selection?.note ?? '单地址直连 ${gateway.baseUrl}';
 }
 
-/// 登录过 Gitee 就顺带拿一次账号里的会合地址（同账号自动发现）。
+/// 当前活着的 iroh 隧道（整个 App 生命周期最多一条）。
+///
+/// 留着引用是为了「换主机/换 relay 时先停旧的」：两条 sidecar 同时占端口没意义，
+/// 而且旧的就挂在旧 relay 上。
+IrohTunnel? _activeIroh;
+
+/// 关掉正在跑的 iroh 隧道（设置页改开关/换中继时调用）。
+Future<void> stopIrohTunnel() async {
+  final t = _activeIroh;
+  _activeIroh = null;
+  await t?.stop();
+}
+
+/// iroh 隧道能给出的本地 baseUrl；不该用/用不了时返回 null。
+///
+/// 判据顺序（任何一条不满足就回落旧路径，绝不让实验通道把连接搞挂）：
+/// 设置里开着 → 主机记录里有 ticket → 平台能 fork/exec → sidecar 起来且端到端能打通。
+Future<String?> _irohBaseUrl(
+  DshHost host, {
+  void Function(String message)? onProgress,
+}) async {
+  if (!appSettings.irohEnabled) return null;
+  final ticket = host.irohTicket;
+  if (ticket == null || ticket.isEmpty) return null;
+  if (!irohPlatformSupported()) {
+    onProgress?.call('当前平台不支持 iroh 隧道，改走地址');
+    return null;
+  }
+  final relayMode = IrohRelayMode.fromName(appSettings.irohRelayMode);
+  final relayUrl = appSettings.irohRelayUrl;
+  if (relayMode == IrohRelayMode.custom && !validIrohRelayUrl(relayUrl)) {
+    onProgress?.call('自建中继地址无效（必须 https），改走地址');
+    return null;
+  }
+  await stopIrohTunnel();
+  // Android 走 App 进程内的 JNI（子进程拿不到 Android context，iroh 的网卡枚举会 panic）；
+  // 桌面端仍用随包的 sidecar 可执行文件。
+  final inProcess = irohInProcessSupported;
+  final bin = inProcess ? '' : await DshPlatform.irohBinaryPath();
+  if (!inProcess && (bin == null || bin.isEmpty)) {
+    onProgress?.call('没有找到 iroh sidecar，改走地址');
+    return null;
+  }
+  onProgress?.call('正在建立 iroh 隧道…');
+  try {
+    final tunnel = await IrohLauncher(
+      binaryPath: bin,
+      startInProcess: inProcess ? startIrohInProcess : null,
+    ).start(
+      ticket: ticket,
+      binPath: bin ?? '',
+      relayMode: relayMode,
+      relayUrl: relayUrl,
+    );
+    _activeIroh = tunnel;
+    onProgress?.call('iroh 隧道已建立 ${tunnel.baseUrl}');
+    return tunnel.baseUrl;
+  } on IrohLaunchException catch (e) {
+    debugPrint('[iroh] $e');
+    onProgress?.call('iroh 隧道失败：$e，改走地址');
+    return null;
+  }
+}
+
+/// 登录过 Gitee 就顺带拿一次账号里的会合地址**与 iroh ticket**（同账号自动发现）。
 /// 失败静默忽略：Gitee 慢/断网不该拖住正常连接。
+///
+/// 为什么 ticket 也在这里刷：iroh 的 ticket 随会合点下发（桥侧
+/// `RendezvousPayload.iroh`），客户端只有连之前那一次机会把它落到主机记录里 ——
+/// 少了这一步，`/remote iroh` 那边开着的隧道对手机就等于不存在。
 Future<DshHost> _withGiteeAccount(DshHost host) async {
-  final addresses = await refreshAddressesIfLoggedIn();
-  if (addresses == null || addresses.isEmpty) return host;
+  final found = await _discoverIfLoggedIn();
+  if (found == null) return host;
   final merged = <String>[];
-  for (final url in [...addresses, ...host.candidates]) {
+  for (final url in [...found.addresses, ...host.candidates]) {
     final v = url.trim();
     if (v.isEmpty || merged.contains(v)) continue;
     merged.add(v);
@@ -45,7 +119,19 @@ Future<DshHost> _withGiteeAccount(DshHost host) async {
   return host.copyWith(
     baseUrl: merged.contains(base) ? base : merged.first,
     endpoints: merged,
+    irohTicket: found.irohTicket ?? host.irohTicket,
   );
+}
+
+/// 已登录就拉一次会合点；没登录、网络失败、令牌失效都返回 null（不打扰连接）。
+Future<GiteeDiscovery?> _discoverIfLoggedIn() async {
+  final tokens = await GiteeAccountStore.load();
+  if (tokens == null) return null;
+  try {
+    return await discoverRendezvous();
+  } on Object {
+    return null;
+  }
 }
 
 /// 连接失败：把探活诊断一起带出来（否则用户只知道「连不上」）。
@@ -104,6 +190,35 @@ Future<HostConnectResult> connectHost(
   if (token == null || token.isEmpty) {
     throw HostConnectException('这条记录没有配对 token，请重新配对');
   }
+  // iroh 隧道（实验性）：开着且这张配置带 ticket 就先走它。失败一律回落下面的地址表。
+  final irohBase = await _irohBaseUrl(host, onProgress: onProgress);
+  if (irohBase != null) {
+    try {
+      // iroh 隧道是本地回环地址，会被归成 lan（10s/8s）；但第一条请求要等 QUIC
+      // 打到对端（中继 1.3–2.5s + 打洞），实测首字节 1.5–5.4s，局域网预算偏紧。
+      const budget = EndpointTimeouts(
+        connect: Duration(seconds: 20),
+        hello: Duration(seconds: 15),
+      );
+      final gateway = GatewayClient(
+        baseUrl: irohBase,
+        connectTimeout: budget.connect,
+        helloTimeout: budget.hello,
+      )..token = token;
+      await gateway.connect();
+      return HostConnectResult(
+        gateway: gateway,
+        host: host.copyWith(baseUrl: irohBase, preferredEndpoint: irohBase),
+      );
+    } on Object catch (e) {
+      // 隧道通了但桥拒了（token 被吊销/桥没起来）：回落地址表，让用户看到的
+      // 仍是老路径的失败原因，而不是一句 iroh 专属错误。
+      debugPrint('[iroh] 隧道连接失败，回落地址表: $e');
+      onProgress?.call('iroh 隧道连不上，改走地址');
+      await stopIrohTunnel();
+    }
+  }
+
   // 会合服务：连接前把桥此刻上报的地址并进候选表；拉不到就用缓存/老地址，绝不阻塞连接。
   final refreshed = await _withGiteeAccount(await applyRendezvous(host));
   final candidates = refreshed.candidates;

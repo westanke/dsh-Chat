@@ -135,9 +135,15 @@ void main() {
     await tester.pump();
     expect(appSettings.foldedReplies, FoldedReplies.finalOnly);
 
-    // 显示代码工作视图开关（通用段的 Switch，位于字号跟随系统之后）。
-    final switches = find.byType(Switch);
-    final workView = tester.widget<Switch>(switches.at(1));
+    // 显示代码工作视图开关。按**行标题**定位，不按 Switch 序号 ——
+    // 新增分区（iroh 隧道开关等）会改变序号，序号断言会假红。
+    final workRow = find.ancestor(
+      of: find.text('显示代码工作视图'),
+      matching: find.byType(Row),
+    );
+    final workView = tester.widget<Switch>(
+      find.descendant(of: workRow.first, matching: find.byType(Switch)),
+    );
     expect(workView.value, isFalse);
     workView.onChanged!(true);
     expect(appSettings.codeWorkView, isTrue);

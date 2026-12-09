@@ -76,6 +76,8 @@
 | `bridge/notify.dart` | **系统通知通道（对齐 dsh-go 通知模式）**：MethodChannel `dsh/notify` —— `ensureChannels`（建 `done`/`attention` 两条通道）、`status`（原生通道/系统权限/系统开关三元组）、`show(NotifyPayload)`（key 去重、attention 走高优先级通道、带 sessionId 供点击跳会话）、`cancel`/`cancelAll`、`requestPermission`（Android 13+ 运行时权限）、`openSettings`、`taps` 流 + `takeLaunchTap`（冷启动点击载荷消费一次） | ✅ |
 | `bridge/device.dart` | MethodChannel `dsh/device#ianaZone` → IANA 时区（clientTimeZone 必需 `Area/Location`） | ✅ |
 | `bridge/platform.dart` | MethodChannel `dsh/platform`：系统 TTS 朗读（speak/stopSpeak）+ 系统分享（share）+ 系统选图器（pickImage→缓存路径 **+ 真实 mediaType；失败回 {error: 中文原因} 不再静默 null，华为 HEIC 修复**）+ **系统打开文件（openFile：字节写缓存目录 FileProvider + ACTION_VIEW，m03452 文件卡用）** + **系统分享文件本体（shareFile：ACTION_SEND + createChooser，产物卡/交付卡用；平台不支持回 false，Dart 侧回退路径分享）**+ **系统下载器下载 APK（downloadApk 返回任务 id + downloadStatus 轮询进度 + installApk 拉起安装，第二轮反馈 C）**+ **appVersion（读 gradle versionName/longVersionCode，Flutter 工具链从 pubspec version 自动注入，成功缓存、失败回 null 降级；2026-11-15 发版号漂移修复）**，零第三方依赖；Android `MainActivity`/`PlatformFile` 实现，iOS `DshPlatformChannels`/`DshFileShare` 实现，鸿蒙 `shareFile` 暂回 false 走路径分享 | ✅ |
+| `bridge/iroh.dart` | iroh 隧道（实验性第二 provider）客户端侧：`IrohLauncher` 拿本地端口（`--relay-mode ap/custom/off`），就绪判据是隧道端口的 `/api/v1/healthz`，`IrohTunnel.baseUrl` 直接喂 `GatewayClient`；失败一律抛 `IrohLaunchException` 让调用方回落地址表。启动方式二选一：Android 注入 `startInProcess`（见 `bridge/iroh_native.dart`），桌面用随包 sidecar 可执行文件 | 🧪 单测 |
+| `bridge/iroh_native.dart` | iroh 隧道在 Android 上的**进程内**启动通道：`MethodChannel('dsh/iroh')` 的 `start` → Kotlin `IrohBridge.startNative` → Rust JNI 注入 ndk-context 后跑 `dial_with`。子进程方案在 Android 上行不通（netdev/DNS 要 Application context，纯进程必 panic） | 🧪 单测（注入点）+ 真机 |
 | `bridge/image_media_type.dart` | 图片真实类型纯 Dart 判据（华为 HEIC 修复）：`supportedImageMediaTypes`（内核内联 prompt 只收 4 种，源自 dsh-attachment-local `imageLimits.mediaTypes`）/ `isSupportedImageMediaType` / `mediaTypeExtension` / `sniffImageMediaType`（字节魔数嗅探，与 bridge `image-handoff.ts` 的 `sniffMediaType` 同表：PNG/JPEG/GIF/WEBP/BMP/HEIC/AVIF）；供 composer 兜底核对原生回传，平台无关 | ✅ 单测覆盖 |
 | `bridge/release_check.dart` | 新版本检测：`fetchLatestRelease({http.Client? client})` 先拉 Gitee **发布列表**（`releases?per_page=30`，8s 超时）由 `_newestWithApk` 按语义化版本挑最高且有 APK 的一条 —— `releases/latest` 取的是「最后创建」而非版本最高，2026-12-04 重建旧版后它指向 v1.0.28、更新检查静默失效；列表失败才退回 latest，再退回 GitHub，`ReleaseInfo` 挑 APK 资产（**小写前缀 `dsh-chat-` / `dshchat-` 两种历史命名都放行，2026-11-15：sync-gitee-release.sh 产物 dshchat-* 之前被过滤导致远端 v1.0.14 识别不到**），`isNewerVersion` 语义化三段比较（真机反馈第 9 项） | ✅ 单测覆盖 |
 | `bridge/release_notes.dart` | **「本次更新」变更清单数据源（2026-11-30）**：`fetchReleaseChanges(latestTag, {fromTag, client, limit})` —— 先从 Gitee releases 分页找出「版本号小于本次 tag 的最大 tag」作基线，再走 Gitee compare（失败落 GitHub compare）取 `commits[].commit.message` 首行；去重后按序返回，异常一律返回空列表（拿不到不报错，只是不显示明细） | ✅ 单测覆盖 |
@@ -171,6 +173,7 @@
 | `ui/settings_page.dart` | 设置页主文件：Scaffold + 分区骨架（`settings_sections.dart` / `settings_bridge.dart` / `settings_legal.dart` / `settings_widgets.dart` / `settings_update.dart` 是同库 `part`，共享私有成员，宪法 §7 控行数）；普通返回即退出（二次确认挪到主页——第五轮勘误：用户要的是退出 APP 二次确认，不是设置页） | ✅ 单测覆盖 |
 | `ui/settings_diagnostics.dart` | `part of settings_page.dart`（2026-12-08 拆出守 §7）：「诊断日志」分区——记录开关、读取并复制（回读对账）、分享、清空（二次确认）、缓存正文图片开关、清理图片缓存（含占用文案） | ✅ 单测覆盖 |
 | `ui/settings_sections.dart` | 设置页分区：连接与设备信息（hello 只读）/ 界面风格三档 / **通用（官方原文四行：工作步骤展示四档 / 工作步骤收起时机 / 收起后显示的回复——verbose 档整行隐藏 / 显示代码工作视图开关——2026-11-16）** / 字号缩放与跟随系统 / 繁忙发送模式 / 关于（含检查更新行）/ 断开连接（诊断日志拆 `settings_diagnostics.dart`）；不摆无授权的服务端开关；**2026-12-08：通用区加「新回复自动贴底」，诊断区加「分享/清空诊断日志」「缓存正文图片」「清理图片缓存」** | ✅ 单测覆盖 |
+| `ui/settings_iroh.dart` | 设置页「iroh 隧道（实验性）」分区：启用开关 + 中继（公共/自建 https/不用中继）选择，关开关或换中继时停掉在跑的隧道（Android 进程内隧道随 App 结束） | 🧪 组件测试 |
 | `ui/settings_bridge.dart` | 设置页「桥版本」行（2026-11-30 新增，part 文件）：`_BridgeVersionRow` 显示运行版本与已发布版本（各自读 healthz / 发布渠道），**落后时给 `_WarningBanner` 提醒**（桥跑在主机侧，客户端不能替它升级），并提供「重新检查桥版本」动作 | ✅ analyze |
 | `ui/settings_legal.dart` | 设置页「帮助与合规」分区（2026-11-30 拆出，控行数）：隐私政策 / 用户协议 / 投诉与举报三条可跳转行 + **「撤回同意并清除本地数据」**（确认弹窗 → `LocalDataWipe.wipeAll()` → 提示重启后重新同意） | ✅ 单测覆盖 |
 | `ui/file_open.dart` | 工作区文件打开/分享公共路径（2026-11-28 P0-2，从 `DeliverablesCard` 抽出）：`openWorkspaceFile` 按扩展名分流——`.md/.markdown` 进 `MdViewerPage`；**音频**（`audio/*`）进 `FullscreenAudioPage`、**视频**（`video/*`）进 `FullscreenVideoPage`（都只在 `inlineVideoEnabled` 为真时，走 content 端点边下边播）；其余 `resolve + readFileBytes + openFile`，无查看器提示后转 `shareWorkspaceFile`；可选 `maxBytes` 上限（媒体行 64 MiB，超限不读字节、直接提示）；`shareWorkspaceFile` 走原生 `shareFile` 分享文件本体，平台不支持时回退 `DshPlatform.share(path)` 并明示「已改为分享路径」 | ✅ 单测覆盖（`test/chat_cards_test.dart`） |
@@ -338,6 +341,12 @@
 |---|---|
 | `tool/verify_groups.dart` | 宿主侧校验脚本：读 `ref/hist-demo.json` 跑 `HistoryPage.fromEvents`，打印用户/过程组/助手三段结构 |
 | `tool/verify_err.dart` | 宿主侧校验脚本：读 `ref/hist-err.json`，确认 `turn/end` 失败被解析成 `role=error` 消息 |
+
+## scripts/
+
+| 文件 | 用途 |
+|---|---|
+| `scripts/build-iroh-android.sh` | 编 Android arm64 的 iroh JNI 库：`cargo build --lib --target aarch64-linux-android`（源码在姊妹仓 `dsh-remote-bridge/iroh-serve`，`[lib] cdylib`）→ `llvm-strip` → `app/android/app/src/main/jniLibs/arm64-v8a/libiroh_bridge.so`。**产物不入库**（`.gitignore` 已拉黑，7–12 MB 且随上游 crate 变），打 APK 前必须先跑；`--debug` 出未优化版 |
 
 ## app/ohos/（Flutter-OH 鸿蒙宿主工程）
 

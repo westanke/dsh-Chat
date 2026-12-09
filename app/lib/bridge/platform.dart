@@ -1,3 +1,5 @@
+import 'dart:io' show File, Platform;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -365,5 +367,40 @@ class DshPlatform {
     } on MissingPluginException {
       return false;
     }
+  }
+
+  /// iroh sidecar（`libiroh_bridge.so`）的可执行路径；找不到返回 null。
+  ///
+  /// Android 走 `nativeLibraryDir`：APK 里的 `jniLibs/arm64-v8a/lib*.so` 在
+  /// `android:extractNativeLibs="true"`（gradle `useLegacyPackaging = true`）下会被
+  /// 解压到那里且是 755 —— 系统只信这个目录，`filesDir` 里的可执行文件在
+  /// targetSdk≥29 上会被 SELinux 挡住（W^X）。
+  ///
+  /// 桌面端留给调试/自测：环境变量 `DSH_IROH_BIN` 或可执行文件同目录的
+  /// `iroh-serve`。iOS/鸿蒙没有进程概念（返回 null，调用方回落旧路径）。
+  static Future<String?> irohBinaryPath() async {
+    if (Platform.isAndroid) {
+      try {
+        final r = await _channel.invokeMethod<Map<Object?, Object?>>(
+          'irohBinaryPath',
+        );
+        final p = r?['path'] as String?;
+        if (p != null && p.isNotEmpty) return p;
+      } on PlatformException {
+        return null;
+      } on MissingPluginException {
+        return null;
+      }
+      return null;
+    }
+    if (Platform.isLinux || Platform.isMacOS || Platform.isWindows) {
+      final env = Platform.environment['DSH_IROH_BIN'];
+      if (env != null && env.isNotEmpty) return env;
+      final beside = File(Platform.resolvedExecutable).parent.path;
+      final name = Platform.isWindows ? 'iroh-serve.exe' : 'iroh-serve';
+      final candidate = '$beside${Platform.pathSeparator}$name';
+      return File(candidate).existsSync() ? candidate : null;
+    }
+    return null;
   }
 }

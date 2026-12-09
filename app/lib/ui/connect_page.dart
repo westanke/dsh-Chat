@@ -116,6 +116,7 @@ class _ConnectPageState extends State<ConnectPage> {
         endpoints: host?.candidates ?? const [],
         preferredEndpoint: baseUrl,
         rendezvousPath: host?.rendezvousPath,
+        irohTicket: host?.irohTicket,
       ),
     );
     if (!mounted) return;
@@ -423,6 +424,7 @@ class _ConnectPageState extends State<ConnectPage> {
           ],
           preferredEndpoint: found.addresses.first,
           rendezvousPath: connected.first.rendezvousPath,
+          irohTicket: found.irohTicket ?? connected.first.irohTicket,
         );
         await _connectHost(merged);
       } else {
@@ -467,6 +469,7 @@ class _ConnectPageState extends State<ConnectPage> {
           lastUsedAt: DateTime.now().millisecondsSinceEpoch,
           endpoints: found.addresses,
           preferredEndpoint: base,
+          irohTicket: found.irohTicket,
         );
         await _connectHost(host);
       }

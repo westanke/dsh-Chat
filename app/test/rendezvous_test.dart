@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:dshchat/bridge/hosts.dart';
+import 'package:cryptography/cryptography.dart';
 import 'package:dshchat/bridge/rendezvous.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -291,4 +292,64 @@ void main() {
       throwsA(isA<RendezvousException>()),
     );
   });
+
+  test('iroh ticket 随载荷下发：有则落进 snapshot，没有则不填', () async {
+    const cfg = RendezvousConfig(
+      repo: 'westanke/dsh-rendezvous',
+      branch: 'master',
+      path: 'rooms/abc.json',
+      roomKey: 'DHnnXQaXSgMaICHSn-DLRw',
+    );
+    final withIroh = await _seal(cfg.roomKey, 9, {
+      'addresses': ['https://abc.trycloudflare.com'],
+      'iroh': {'ticket': '  endpointaTESTTICKET  ', 'relayMode': 'ap'},
+    });
+    final snap = await decryptEnvelope(cfg, withIroh);
+    expect(snap.irohTicket, 'endpointaTESTTICKET');
+
+    final withoutIroh = await _seal(cfg.roomKey, 10, {
+      'addresses': ['https://abc.trycloudflare.com'],
+    });
+    expect((await decryptEnvelope(cfg, withoutIroh)).irohTicket, isNull);
+
+    final emptyTicket = await _seal(cfg.roomKey, 11, {
+      'addresses': ['https://abc.trycloudflare.com'],
+      'iroh': {'ticket': '   '},
+    });
+    expect((await decryptEnvelope(cfg, emptyTicket)).irohTicket, isNull);
+  });
+}
+
+/// 按桥端同样的参数封一个信封：HKDF-SHA256(salt=dsh-rendezvous-v1, info=room-key)
+/// → AES-256-GCM，AAD=`dsh-rendezvous-v1|<seq>`。写入方向也靠它对上跨语言契约。
+Future<Map<String, dynamic>> _seal(
+  String roomKey,
+  int seq,
+  Map<String, dynamic> payload,
+) async {
+  final hkdf = Hkdf(hmac: Hmac.sha256(), outputLength: 32);
+  final padded = roomKey.padRight((roomKey.length + 3) & ~3, '=');
+  final key = await hkdf.deriveKey(
+    secretKey: SecretKey(base64Url.decode(padded)),
+    nonce: utf8.encode('dsh-rendezvous-v1'),
+    info: utf8.encode('room-key'),
+  );
+  final aes = AesGcm.with256bits();
+  final box = await aes.encrypt(
+    utf8.encode(jsonEncode(payload)),
+    secretKey: key,
+    nonce: aes.newNonce(),
+    aad: utf8.encode('dsh-rendezvous-v1|$seq'),
+  );
+  final ct = base64Url
+      .encode([...box.cipherText, ...box.mac.bytes])
+      .replaceAll('=', '');
+  return {
+    'v': 1,
+    'seq': seq,
+    'blob': {
+      'iv': base64Url.encode(box.nonce).replaceAll('=', ''),
+      'ct': ct,
+    },
+  };
 }

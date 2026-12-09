@@ -1,0 +1,130 @@
+part of 'settings_page.dart';
+
+// ---------- iroh 隧道（实验性第二通道） ----------
+
+/// 「连接」区里的 iroh 分区（2026-12-09 用户要求：保留现有连接全部功能，
+/// 只给 iroh 加一个是否启用的开关）。
+///
+/// 为什么放在连接区而不是单开一页：它换的是「连到桥的那条路」，
+/// 与上面的地址/状态是同一件事的两条通道；开关关着时这一区只剩一行说明。
+class _IrohSection extends StatelessWidget {
+  const _IrohSection({required this.colors});
+
+  final DsColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = colors;
+    return _Section(
+      colors: c,
+      title: 'iroh 隧道（实验性）',
+      children: [
+        _SwitchRow(
+          colors: c,
+          title: '启用 iroh 隧道',
+          description: '有 iroh ticket 的桥会先在 App 内建 iroh 隧道，失败自动回落地址表。',
+          value: appSettings.irohEnabled,
+          onChanged: (v) {
+            appSettings.setIrohEnabled(v);
+            // 关掉时要真的停掉 sidecar，否则它还占着中继与端口。
+            if (!v) unawaited(stopIrohTunnel());
+          },
+        ),
+        _ActionRow(
+          colors: c,
+          icon: Icons.router_outlined,
+          title: '中继',
+          subtitle: _relayLabel(appSettings.irohRelayMode, appSettings.irohRelayUrl),
+          onTap: () => _editRelay(context),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: DsSpacing.settingsCardPadH,
+            vertical: DsSpacing.settingsCardPadV,
+          ),
+          child: Text(
+            'iroh 只在配置码带 ticket 时可用（桥开启并已拿到 ticket）。'
+            '自建中继必须是 https 地址；数据经中继时中继能看到流量元信息。',
+            style: DsTypography.caption.copyWith(color: c.labelTertiary),
+          ),
+        ),
+      ],
+    );
+  }
+
+  static String _relayLabel(String mode, String url) {
+    switch (mode) {
+      case 'custom':
+        return url.isEmpty ? '自建（未填地址）' : '自建 $url';
+      case 'off':
+        return '不用中继（只走直连）';
+      default:
+        return '公共中继（海外节点）';
+    }
+  }
+
+  Future<void> _editRelay(BuildContext context) async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('iroh 中继'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'ap'),
+            child: const Text('公共中继（默认，海外节点）'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'off'),
+            child: const Text('不用中继（只直连）'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, 'custom'),
+            child: const Text('自建中继（填 https 地址）'),
+          ),
+        ],
+      ),
+    );
+    if (choice == null) return;
+    if (choice != 'custom') {
+      appSettings.setIrohRelay(choice, appSettings.irohRelayUrl);
+      return;
+    }
+    final controller = TextEditingController(text: appSettings.irohRelayUrl);
+    if (!context.mounted) return;
+    final url = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('自建中继地址'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.url,
+          decoration: const InputDecoration(
+            hintText: 'https://relay.example.com',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('保存'),
+          ),
+        ],
+      ),
+    );
+    if (url == null) return;
+    if (!validIrohRelayUrl(url)) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('自建中继必须是 https 地址')));
+      return;
+    }
+    appSettings.setIrohRelay('custom', url);
+    // 换 relay 等于换一条连接路径：停掉旧的 sidecar，下次连接按新设置重建。
+    unawaited(stopIrohTunnel());
+  }
+}

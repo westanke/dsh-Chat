@@ -285,6 +285,38 @@ CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工�
 
 ## 11. 坑位索引（名字 = 触发词；新坑加这里）
 
+- `iroh 探活超时` —— 隧道起来后要先经公网中继建 QUIC 再打洞，首字节实测 1.5–5.4s（同网段 direct 10–20ms）。
+  `IrohLauncher` 原来单次探活 3s（`_defaultProbe(..., Duration(seconds:3))`）必然判死、
+  拖到 `probeTimeout` 20s 后回落地址表，表现为「界面一直停在『正在建立 iroh 隧道…』、桥侧一条
+  `/ws/mobile` 都没有」。口径：单次探活 12s、总预算 45s，网关预算单独给 20s/15s
+  （`host_connect.dart` 的 iroh 分支，别用 `timeoutsFor()` 的 lan 档 10s/8s）。
+- `iroh JNI 库不入库` —— `app/android/app/src/main/jniLibs/arm64-v8a/libiroh_bridge.so`
+  是 `scripts/build-iroh-android.sh` 从姊妹仓 `dsh-remote-bridge/iroh-serve`（`[lib] cdylib`）
+  编出来的 7.2 MB 产物，`.gitignore` 已拉黑。**新 clone / CI 打 APK 前必须先跑那个脚本**，
+  否则 `System.loadLibrary("iroh_bridge")` 直接失败、设置页开关永远是「隧道起不来」；
+  脚本要 `cargo`（`~/.cargo/env`）+ `tools/sdk/ndk/28.2.13676358` +
+  `rustup target add aarch64-linux-android`，三者缺一会明确报错而不是静默出坏包。
+  产物名必须叫 `libiroh_bridge.so`（crate 出的是 `libiroh_serve.so`，脚本负责改名）。
+- `iroh 必须进程内跑（Android）` —— iroh 的 netdev / n0-dns-resolver 要走 JNI 拿 Application context。
+  **子进程方案（`Process.start` 拉 `libiroh_bridge.so`）在 Android 上永远建不起连接**：它起来后会打印
+  `panicked at ndk-context/src/lib.rs:72: android context was not initialized`（netdev 自己 catch 了，
+  所以进程还活着、端口也在听），但 serve 侧一条「连接建立」都没有。实测连 Wi-Fi 同网段也一样，
+  与 UDP/运营商无关。口径：Android 走 `MethodChannel('dsh/iroh')` + Rust JNI（`bridge/iroh_native.dart`、
+  `android/.../IrohBridge.kt`、`sidecar/src/jni_bridge.rs`），桌面才用随包 sidecar 可执行文件。
+  真机验证过：`[jni] 启动隧道` → `建连完成 11ms` → 桥侧 `/ws/mobile` 101 → 进聊天页。
+- `ndk-context 只能注入一次` —— `ndk_context::initialize_android_context` 内部
+  `assert!(previous.is_none())`，第二次调用直接 panic；而 panic 穿过 `extern "system"` 会 abort 整个 App
+  （tombstone 里 pc 落在 `Java_..._startNative`）。口径：JNI 入口用 `Once` 只初始化一次，
+  整个函数体再包一层 `catch_unwind`，任何情况都只返回负数、不炸 App。
+- `侧车进程的 ndk-context panic 是噪声` —— 设备侧跑 dial 会打印
+  `panicked at ndk-context/src/lib.rs:72: android context was not initialized`（portmapper/netdev
+  在无 JVM 的 shell 进程里取 Android context）。netdev 用 `catch_unwind` 兜住了，**不是**侧车退出的原因；
+  别据此以为侧车起不来。真断连要看桥/serve 侧有没有建立连接。
+- `ss 看不到别的 uid 的监听端口` —— `adb shell ss -ltn` 只有 shell 自己的 socket，侧车的 127.0.0.1 端口
+  不在列表里会被误判成「没在听」。要看全量用 `cat /proc/net/tcp`（十六进制端口）或
+  `adb forward tcp:X tcp:<port>` 再 curl。
+- `卸载应用后的残留侧车` —— 侧车是独立进程，`pm uninstall` 不会杀它；跨 uid `kill` 一律
+  `Operation not permitted`（无 root 时只能等它自己退出）。测完记得先在应用里关掉 iroh 再卸载。
 - `vivo 装机拦截` —— 安装后出现 PackageInterceptActivity：先点 checkbox「已了解应用的风险检测结果」再点「继续安装」。
 - `剪贴板注入` —— vivo 拒绝后台读剪贴板，中文输入走 ADBKeyboard 或输入法直发；自动化测试用 ASCII。
 - `官方 flutter_markdown 已废弃` —— 用 `gpt_markdown`；它的 API 是位置参数 `GptMarkdown(text, onLinkTap:)` 不是 `data:`。

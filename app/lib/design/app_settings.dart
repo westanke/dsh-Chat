@@ -161,6 +161,13 @@ class AppSettings extends ChangeNotifier {
   FoldedReplies _foldedReplies = FoldedReplies.all;
   bool _codeWorkView = false;
 
+  /// iroh 隧道开关（实验性第二通道，默认关；关了行为与以前逐字相同）。
+  bool _irohEnabled = false;
+
+  /// iroh 中继模式：ap（公共）/ custom（自建，必填 https）/ off（不用中继）。
+  String _irohRelayMode = 'ap';
+  String _irohRelayUrl = '';
+
   AppThemeMode get themeMode => _themeMode;
   double get fontScale => _fontScale;
   bool get fontFollowsSystem => _fontFollowsSystem;
@@ -177,6 +184,9 @@ class AppSettings extends ChangeNotifier {
   CollapseTiming get collapseTiming => _collapseTiming;
   FoldedReplies get foldedReplies => _foldedReplies;
   bool get codeWorkView => _codeWorkView;
+  bool get irohEnabled => _irohEnabled;
+  String get irohRelayMode => _irohRelayMode;
+  String get irohRelayUrl => _irohRelayUrl;
 
   /// 与系统字号相乘的系数：跟随系统时为 1.0（即只用系统无障碍字号），
   /// 否则为应用内设定的缩放（对齐 AppPreferences.effectiveFontScale()）。
@@ -219,6 +229,13 @@ class AppSettings extends ChangeNotifier {
       final fr = j['foldedReplies'];
       _foldedReplies = FoldedReplies.fromJsonName(fr is String ? fr : null);
       _codeWorkView = j['codeWorkView'] == true;
+      _irohEnabled = j['irohEnabled'] == true;
+      final rm = j['irohRelayMode'];
+      _irohRelayMode = rm is String && (rm == 'ap' || rm == 'custom' || rm == 'off')
+          ? rm
+          : 'ap';
+      final ru = j['irohRelayUrl'];
+      _irohRelayUrl = ru is String ? ru : '';
     }
     notifyListeners();
   }
@@ -240,6 +257,9 @@ class AppSettings extends ChangeNotifier {
           'collapseTiming': _collapseTiming.jsonName,
           'foldedReplies': _foldedReplies.jsonName,
           'codeWorkView': _codeWorkView,
+          'irohEnabled': _irohEnabled,
+          'irohRelayMode': _irohRelayMode,
+          'irohRelayUrl': _irohRelayUrl,
         }),
       );
     } catch (_) {
@@ -314,6 +334,22 @@ class AppSettings extends ChangeNotifier {
   void setFoldedReplies(FoldedReplies v) {
     if (_foldedReplies == v) return;
     _foldedReplies = v;
+    notifyListeners();
+    _save();
+  }
+
+  void setIrohEnabled(bool v) {
+    if (_irohEnabled == v) return;
+    _irohEnabled = v;
+    notifyListeners();
+    _save();
+  }
+
+  /// 中继模式；`custom` 时地址必须能通过 [validIrohRelayUrl] 才生效（调用方先校验）。
+  void setIrohRelay(String mode, String url) {
+    if (_irohRelayMode == mode && _irohRelayUrl == url) return;
+    _irohRelayMode = mode;
+    _irohRelayUrl = url;
     notifyListeners();
     _save();
   }

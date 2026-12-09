@@ -26,6 +26,7 @@ class DshHost {
     this.endpoints = const [],
     this.preferredEndpoint,
     this.rendezvousPath,
+    this.irohTicket,
   });
 
   factory DshHost.fromJson(Map<String, dynamic> j) => DshHost(
@@ -40,6 +41,7 @@ class DshHost {
     ],
     preferredEndpoint: j['preferredEndpoint'] as String?,
     rendezvousPath: j['rendezvousPath'] as String?,
+    irohTicket: cleanTicket(j['irohTicket']),
   );
 
   /// 幂等 id：FNV-1a 摘要 16 hex（同地址重复导入只更新不重复建行）。
@@ -65,6 +67,18 @@ class DshHost {
   /// 这台桥的会合文件路径（`devices/<hex>.json`）；多桥共用一个 Gitee 账号时用它区分。
   final String? rendezvousPath;
 
+  /// 桥的 iroh 端点 ticket（DSH1 配置码的 `iroh.ticket`）。
+  ///
+  /// 有了它 + 设置里打开 iroh，客户端会拉起本地 sidecar 走隧道；没有就照旧走地址。
+  final String? irohTicket;
+
+  /// 空串/空白一律折成 null —— 「有 ticket」这个判断不能靠空串。
+  static String? cleanTicket(Object? raw) {
+    if (raw is! String) return null;
+    final v = raw.trim();
+    return v.isEmpty ? null : v;
+  }
+
   /// 连接时该试的地址表：老记录只有 baseUrl，也要能照常连。
   List<String> get candidates {
     final list = <String>[];
@@ -83,6 +97,7 @@ class DshHost {
     int? lastUsedAt,
     String? token,
     String? rendezvousPath,
+    String? irohTicket,
   }) => DshHost(
     id: id,
     displayName: displayName,
@@ -92,6 +107,7 @@ class DshHost {
     endpoints: endpoints ?? this.endpoints,
     preferredEndpoint: preferredEndpoint ?? this.preferredEndpoint,
     rendezvousPath: rendezvousPath ?? this.rendezvousPath,
+    irohTicket: irohTicket ?? this.irohTicket,
   );
 
   Map<String, dynamic> toJson() => {
@@ -103,6 +119,7 @@ class DshHost {
     'endpoints': endpoints,
     'preferredEndpoint': ?preferredEndpoint,
     'rendezvousPath': ?rendezvousPath,
+    'irohTicket': ?irohTicket,
   };
 }
 
@@ -192,6 +209,9 @@ class DshHosts {
     return true;
   }
 
+  /// 测试用：丢掉内存缓存，让下一次 [load] 重新读 prefs。
+  static void clearCache() => _cache = null;
+
   static Future<void> clear() async {
     _cache = const [];
     final sp = await SharedPreferences.getInstance();
@@ -255,6 +275,9 @@ DshHost? decodeDsh1(String text) {
     final displayName =
         (parsed['displayName'] as String?)?.trim() ?? '导入的主机';
     final token = parsed['token'] as String?;
+    // iroh 隧道（实验性第二 provider）：桥在 enabled 且拿到 ticket 时才带这个字段。
+    final rawIroh = parsed['iroh'];
+    final irohTicket = rawIroh is Map ? DshHost.cleanTicket(rawIroh['ticket']) : null;
     return DshHost(
       id: DshHost.stableId(baseUrl),
       displayName: displayName,
@@ -263,6 +286,7 @@ DshHost? decodeDsh1(String text) {
       lastUsedAt: DateTime.now().millisecondsSinceEpoch,
       endpoints: candidates,
       preferredEndpoint: baseUrl,
+      irohTicket: irohTicket,
     );
   } on Object {
     return null;

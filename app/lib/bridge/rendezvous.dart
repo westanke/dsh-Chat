@@ -154,11 +154,15 @@ class RendezvousSnapshot {
     required this.seq,
     required this.addresses,
     required this.updatedAt,
+    this.irohTicket,
   });
 
   final int seq;
   final List<String> addresses;
   final DateTime updatedAt;
+
+  /// 桥随地址一起上报的 iroh ticket；没开隧道时为 null。
+  final String? irohTicket;
 }
 
 /// 会合配置与上次结果的本地存储。
@@ -485,10 +489,14 @@ Future<RendezvousSnapshot> decryptEnvelope(
     }
   }
   if (addresses.isEmpty) throw RendezvousException('会合点里没有可用地址');
+  final rawIroh = payload['iroh'];
+  final irohTicket =
+      rawIroh is Map ? DshHost.cleanTicket(rawIroh['ticket']) : null;
   final snapshot = RendezvousSnapshot(
     seq: seq,
     addresses: addresses,
     updatedAt: DateTime.now(),
+    irohTicket: irohTicket,
   );
   if (seq >= RendezvousStore.lastSeq) await RendezvousStore._saveLast(snapshot);
   return snapshot;

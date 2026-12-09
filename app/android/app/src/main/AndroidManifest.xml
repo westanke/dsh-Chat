@@ -62,7 +62,7 @@
              应用缓存目录后经 FileProvider 共享给外部查看器（零存储权限）。 -->
         <provider
             android:name="androidx.core.content.FileProvider"
-            android:authorities="com.dsh.dshchat.fileprovider"
+            android:authorities="${applicationId}.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true">
             <meta-data
