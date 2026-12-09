@@ -30,7 +30,7 @@ object PlatformFile {
     }
 
     private fun uriFor(context: Context, file: File) =
-        FileProvider.getUriForFile(context, "com.dsh.dshchat.fileprovider", file)
+        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
 
     /** 系统「打开方式」。没有可处理的应用返回 false。 */
     fun open(

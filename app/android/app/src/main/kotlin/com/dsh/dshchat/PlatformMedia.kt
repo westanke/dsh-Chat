@@ -30,7 +30,6 @@ import java.net.URL
  * 这边是「保存到本机」与「远程 URL 流式分享」。
  */
 object PlatformMedia {
-    private const val AUTHORITY = "com.dsh.dshchat.fileprovider"
 
     /** 保存到系统下载目录。API < 29 不提供（旧机暂不支持，返回 false）。 */
     fun saveBytes(
@@ -165,7 +164,7 @@ object PlatformMedia {
                 conn.disconnect()
                 val uri = FileProvider.getUriForFile(
                     activity,
-                    AUTHORITY,
+                    "${activity.packageName}.fileprovider",
                     file,
                 )
                 val send = Intent(Intent.ACTION_SEND).apply {
