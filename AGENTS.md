@@ -299,6 +299,11 @@ CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工�
   白等 20s。设置开关语义随之改为「允许在地址全灭时兜底」，关掉时错误文案会提示去打开。
   回归用例：`app/test/host_connect_iroh_test.dart` 的 `shouldFallbackToIroh` 组。
 
+- `思考行排在工具组上面` —— 2026-12-10 用户口径：「思考过程中调用的命令要排在思考下面，思考完自动收缩，没思考就别一直挂着」。
+  行序由 `ui/chat_rows.dart` 的 `deriveRows` 决定：`StreamingThinkingRow` 必须**先于** `StreamingProcessRow` 入列，
+  否则运行中的工具组会盖在思考上面。思考结束（`answerStarted`）由 `ThinkingRow` 收成一行摘要，没有思考文本时不出这一行。
+  思考正文不再额外缩进 `thinkBodyIndent`（那样宽屏下比正文窄一截），竖线靠 `_Thread._railX` 画回图形列中线。
+
 - `iroh 探活超时` —— 隧道起来后要先经公网中继建 QUIC 再打洞，首字节实测 1.5–5.4s（同网段 direct 10–20ms）。
   `IrohLauncher` 原来单次探活 3s（`_defaultProbe(..., Duration(seconds:3))`）必然判死、
   拖到 `probeTimeout` 20s 后回落地址表，表现为「界面一直停在『正在建立 iroh 隧道…』、桥侧一条
