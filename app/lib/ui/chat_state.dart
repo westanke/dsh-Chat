@@ -82,17 +82,29 @@ class ChatState extends ChangeNotifier
   String hostLabel = '';
 
   Future<void> _resolveHostLabel() async {
+    if (hostLabel.isNotEmpty) return; // 切换时 main 已经按记录给了名字，别覆盖
     final base = _gateway.baseUrl;
     try {
       final hosts = await DshHosts.load();
+      DshHost? exact;
       for (final h in hosts) {
-        if (h.baseUrl != base && !h.candidates.contains(base)) continue;
-        final name = h.displayName.trim();
-        if (name.isNotEmpty && name != hostLabel) {
-          hostLabel = name;
-          notifyUi();
+        if (h.baseUrl == base || h.candidates.contains(base)) {
+          exact = h;
+          break;
         }
-        return;
+      }
+      // iroh 隧道每次启动换回环端口，本地记录里存的是旧端口 —— 回环地址且
+      // 只有一台登记了回环候选时按它认（多台都走 iroh 就认不出来，回落设备名）。
+      if (exact == null && Uri.parse(base).host == '127.0.0.1') {
+        final loopbacks = hosts
+            .where((h) => h.candidates.any((c) => Uri.parse(c).host == '127.0.0.1'))
+            .toList();
+        if (loopbacks.length == 1) exact = loopbacks.single;
+      }
+      final name = exact?.displayName.trim() ?? '';
+      if (name.isNotEmpty && name != hostLabel) {
+        hostLabel = name;
+        notifyUi();
       }
     } on Object {
       // 本地记录读不到就保持设备名，不因存储异常拖垮抽屉。
