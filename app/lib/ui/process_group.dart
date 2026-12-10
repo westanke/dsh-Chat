@@ -185,12 +185,20 @@ class DsToolRow extends StatefulWidget {
     required this.colors,
     required this.allowDetail,
     this.answerable,
+    this.stickyState,
+    this.stickyKey,
   });
 
   final ToolCallInfo call;
   final DsColors colors;
   final bool allowDetail;
   final bool Function(String callId)? answerable;
+
+  /// 粘性收起条的状态宿主（单条命令行也允许钉顶）。
+  final StickyCollapseState? stickyState;
+
+  /// 该行的块标识（与 [stickyState] 配套，同一行跨重建不变）。
+  final String? stickyKey;
 
   @override
   State<DsToolRow> createState() => _DsToolRowState();
@@ -274,6 +282,22 @@ class _DsToolRowState extends State<DsToolRow> {
     final badgeColor = exitBadgeIsError(exit) ? c.danger : c.labelTertiary;
     // 官方 diff 增删统计只在行展开或 hover 时显色（折叠继承行色）。
     final highlighted = _detail || _hover;
+    // 粘性收起条：单条命令/思考行在 verbose 下没有过程组包着，也要能钉顶。
+    final StickyCollapseState? stickyState = widget.stickyState;
+    final String? stickyKey = widget.stickyKey;
+    final StickyCollapseWiring? wiring =
+        stickyState == null || stickyKey == null
+            ? null
+            : StickyCollapseWiring(
+                state: stickyState,
+                blockKey: stickyKey,
+                onCollapse: () {
+                  if (!mounted || !_detail) return;
+                  setState(() => _detail = false);
+                  stickyState.untrackStickyBlock(stickyKey);
+                },
+                isExpanded: () => _detail && widget.allowDetail,
+              );
 
     // 进行中的思考行用多行滚动预览（dsh-go thinking_pill 的 ticker）。
     final liveThought =
@@ -291,7 +315,11 @@ class _DsToolRowState extends State<DsToolRow> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Semantics(
+          _stickyWrap(
+            wiring,
+            '${toolTitle(call.name)}'
+            '${summary != null && summary.isNotEmpty ? ' · $summary' : ''}',
+            Semantics(
             // 官方 visuallyHidden 状态文案（读屏可用，屏幕上不显示）。
             label: _a11yLabel(
               call,
@@ -304,7 +332,11 @@ class _DsToolRowState extends State<DsToolRow> {
               onExit: (_) => setState(() => _hover = false),
               child: InkWell(
                 onTap: expandable
-                    ? () => setState(() => _detail = !_detail)
+                    ? () {
+                        final opening = !_detail;
+                        setState(() => _detail = opening);
+                        if (opening) wiring?.track();
+                      }
                     : null,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -470,9 +502,17 @@ class _DsToolRowState extends State<DsToolRow> {
                 ),
               ),
             ),
+            ),
           ),
           if (_detail && widget.allowDetail)
-            _ToolDetail(call: call, colors: c, answerable: widget.answerable),
+            KeyedSubtree(
+              key: wiring?.bodyKey,
+              child: _ToolDetail(
+                call: call,
+                colors: c,
+                answerable: widget.answerable,
+              ),
+            ),
         ],
       ),
       ),
@@ -493,3 +533,11 @@ ToolActivityKind _groupActivityKind(ChatMessage group) {
 
 int _countDiff(CodeDiff diff, CodeDiffLineType type) =>
     diff.lines.where((l) => l.type == type).length;
+
+/// 把标题行包进粘性收起条（没有 sticky 接线时原样返回）。
+Widget _stickyWrap(
+  StickyCollapseWiring? wiring,
+  String title,
+  Widget child,
+) =>
+    wiring == null ? child : wiring.wrapHeader(title: title, child: child);

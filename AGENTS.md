@@ -304,6 +304,14 @@ CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工�
   否则运行中的工具组会盖在思考上面。思考结束（`answerStarted`）由 `ThinkingRow` 收成一行摘要，没有思考文本时不出这一行。
   思考正文不再额外缩进 `thinkBodyIndent`（那样宽屏下比正文窄一截），竖线靠 `_Thread._railX` 画回图形列中线。
 
+- `粘性收起条要覆盖单条命令行` —— 2026-12-10 用户反馈「思考内容或命令超出屏幕后没有钉住」。根因两条：
+  ① verbose（`WorkStepGrouping.none`）下逐条 `DsToolRow` 没有过程组包着，原来只有过程组/思考/流式正文接了
+  `StickyCollapseWiring`，单条命令行的详情展开后没有顶栏；现在 `DsToolRow` 也收 `stickyState`/`stickyKey`
+  （key `tool<callId>`），展开时 `track()`、顶栏「收起」回调自己折回。
+  ② `StickyHeader.dispose()` 里直接 `unregisterStickyBlock`，行一旦滑出缓存区被回收，顶栏就闪没；
+  现在改 `detachStickyHeader`：被跟踪的块保留登记，`_updateSticky` 在标题行取不到时按「已展开」判可见。
+  回归用例：`app/test/chat_sticky_collapse_test.dart` 的「标题行被回收后仍保持跟踪」。
+
 - `iroh 探活超时` —— 隧道起来后要先经公网中继建 QUIC 再打洞，首字节实测 1.5–5.4s（同网段 direct 10–20ms）。
   `IrohLauncher` 原来单次探活 3s（`_defaultProbe(..., Duration(seconds:3))`）必然判死、
   拖到 `probeTimeout` 20s 后回落地址表，表现为「界面一直停在『正在建立 iroh 隧道…』、桥侧一条

@@ -156,4 +156,41 @@ void main() {
       expect(collapsed, isTrue);
     });
   });
+
+  test('标题行被回收后仍保持跟踪（顶栏不闪没）', () {
+    final host = _Host();
+    host.setStickyVisible(true);
+    var collapsed = false;
+    host.registerStickyBlock(
+      'k1',
+      StickyBlockEntry(
+        title: '运行命令 · 长输出',
+        onCollapse: () => collapsed = true,
+        isExpanded: () => true,
+        headerKey: GlobalKey(),
+        bodyKey: GlobalKey(),
+      ),
+    );
+    host.trackStickyBlock('k1');
+    expect(host.trackedEntry, isNotNull);
+
+    host.detachStickyHeader('k1');
+    expect(host.trackedEntry, isNotNull, reason: '被跟踪的块不能因为行回收而丢');
+    expect(host.stickyTrackedKey, 'k1');
+    expect(host.stickyTitle, '运行命令 · 长输出');
+
+    // 未被跟踪的块：行回收就清掉，避免登记表只涨不落。
+    host.registerStickyBlock(
+      'k2',
+      StickyBlockEntry(
+        title: 'x',
+        onCollapse: () {},
+        isExpanded: () => true,
+        headerKey: GlobalKey(),
+        bodyKey: GlobalKey(),
+      ),
+    );
+    host.detachStickyHeader('k2');
+    expect(host.stickyTrackedKey, 'k1');
+  });
 }

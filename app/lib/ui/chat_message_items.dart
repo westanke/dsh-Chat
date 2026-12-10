@@ -119,6 +119,9 @@ class MessageItem extends StatelessWidget {
                 colors: colors,
                 allowDetail: true,
                 answerable: _answerable,
+                // verbose 没有过程组包着，单行也要能在滑出屏顶后钉住。
+                stickyState: state,
+                stickyKey: 'tool${call.callId}',
               ),
           ],
         );

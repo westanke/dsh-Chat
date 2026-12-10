@@ -248,8 +248,15 @@ class _ChatListState extends State<ChatList> {
         _stackKey.currentContext?.findRenderObject() as RenderBox?;
     final headerBox =
         entry.headerKey.currentContext?.findRenderObject() as RenderBox?;
-    if (stackBox == null || headerBox == null || !headerBox.hasSize) {
+    if (stackBox == null) {
       if (state.stickyVisible) state.setStickyVisible(false);
+      return;
+    }
+    // 标题行已被列表回收（滑出缓存区）：它只可能在视口上方，直接让顶栏接管。
+    // 以前这里直接收顶栏，于是「滚过头」时顶栏闪没（用户 2026-12-10 反馈）。
+    if (headerBox == null || !headerBox.hasSize) {
+      final visible = entry.isExpanded();
+      if (visible != state.stickyVisible) state.setStickyVisible(visible);
       return;
     }
     final top = headerBox.localToGlobal(Offset.zero, ancestor: stackBox).dy;

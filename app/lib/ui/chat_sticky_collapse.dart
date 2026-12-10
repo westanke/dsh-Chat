@@ -50,6 +50,9 @@ class StickyCollapseWiring {
 
   /// 展开体的定位键（量被折叠掉的高度，补偿滚动用）。
   GlobalKey get bodyKey => state.stickyBodyKey(blockKey);
+
+  /// 展开这个块时登记为被跟踪块（同时只跟踪一个）。
+  void track() => state.trackStickyBlock(blockKey);
 }
 
 /// 一个已登记的可钉顶展开块。
@@ -110,6 +113,12 @@ mixin StickyCollapseState on ChangeNotifier {
   /// 登记一个块（按 key 覆盖，天然幂等）。
   void registerStickyBlock(String key, StickyBlockEntry entry) {
     _blocks[key] = entry;
+  }
+
+  /// 标题行被回收：跟踪中的块保留登记（顶栏继续可用），其余直接清掉。
+  void detachStickyHeader(String key) {
+    if (_trackedKey == key) return;
+    unregisterStickyBlock(key);
   }
 
   /// 注销一个块。
@@ -199,7 +208,7 @@ class _StickyHeaderState extends State<StickyHeader> {
 
   @override
   void dispose() {
-    widget.state.unregisterStickyBlock(widget.blockKey);
+    widget.state.detachStickyHeader(widget.blockKey);
     super.dispose();
   }
 
