@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <a href="https://gitee.com/westanke/dsh-Chat/releases/tag/v1.0.57"><code>下载 v1.0.57 · APK / HAP</code></a>
+  <a href="https://gitee.com/westanke/dsh-Chat/releases/tag/v1.0.58"><code>下载 v1.0.58 · APK / HAP</code></a>
 </p>
 
 <p align="center">
   <a href="./README.en.md">English</a> ·
-  <img alt="Version" src="https://img.shields.io/badge/version-1.0.57-087f8c">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.0.58-087f8c">
   <img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-2da44e">
   <img alt="Platforms" src="https://img.shields.io/badge/platform-Android%20%7C%20iOS%20%7C%20HarmonyOS-586069">
   <img alt="Built with Flutter" src="https://img.shields.io/badge/built%20with-Flutter-02569B">
@@ -95,19 +95,19 @@
 | **iOS** | 原生桥已补齐 IANA 时区、私有目录、通知、TTS、分享、选图、打开文件；CI 已构建出未签名 IPA。**未在 iPhone 真机验证**；安装/更新走 App Store |
 | **HarmonyOS** | **Flutter-OH 版已真机验证**（API 26，HUAWEI Mate X6）：配对、聊天、会话、分享、TTS、选图、通知与点击回跳均通过；**iroh 隧道走 dart:ffi 进程内**，真机已连上（设置页显示 `已连接 http://127.0.0.1:<port>` 即为隧道）。正式 release HAP 需 AGC 正式签名 |
 
-当前版本：`app/pubspec.yaml` 为 `1.0.57+58`，tag `v1.0.57`。
+当前版本：`app/pubspec.yaml` 为 `1.0.58+59`，tag `v1.0.58`。
 
 未验证的功能不会被写成“已完成”。真机截图是唯一验收证据。
 
 ## 下载安装
 
-最新版 **v1.0.57**（Gitee 主站；GitHub 镜像同步同一 tag）：
+最新版 **v1.0.58**（Gitee 主站；GitHub 镜像同步同一 tag）：
 
 | 产物 | 大小 | SHA-256 |
 |---|---|---|
-| [APK](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.57/dsh-Chat-v1.0.57.apk) | 17,829,057 字节 | `31657389c1f17956a638c8fb0186e5bb68b04e4e4f2f905e376fd22efbee1a0f` |
-| [HAP](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.57/dsh-Chat-v1.0.57-unsigned.hap) | 44,038,693 字节 | `28e1ac3dbeca9e1a49cc7add94c2fd5dcf3f2253ab40baa996998bca4034e523`（未签名，本机验证用） |
-| [APP](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.57/dsh-Chat-v1.0.57-harmony.app) | 20,708,863 字节 | `a97e80066e094ea30af8a6257687a3f5bffa4ce012870dd56d7f535d974c1872` |
+| [APK](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.58/dsh-Chat-v1.0.58.apk) | 17,835,989 字节 | `a1c6435b5a29a8ea3f2f7c385126ad58085436a074e650c20aa037b50ee47f8b` |
+| [HAP](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.58/dsh-Chat-v1.0.58-unsigned.hap) | 44,055,265 字节 | `9ae8c1bd30ca3804deb150d216378781645ea38dbb45f8d0df1713dab385657d`（未签名，本机验证用） |
+| [APP](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.58/dsh-Chat-v1.0.58-harmony.app) | 20,712,792 字节 | `300acec170256613dc87359700f76c7400d053478f5aac3dc198e5ab7377f990` |
 
 - Android：直接安装 APK；部分机型会弹风险拦截页，勾选确认后继续。
 - HarmonyOS：`.app` 是上架包（发布证书签名，AppGallery 侧发布）；`.hap` 是安装包，
