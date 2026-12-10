@@ -1,9 +1,10 @@
 /// 抽屉底部主机卡片（2026-11-22 对齐 dsh-go `sessions_drawer` 底部一行）：
-/// 主机图标 + 设备名 + 「连接服务 · host:port」+ 连接状态点，右侧齿轮开设置。
+/// 主机图标 + 设备名 + 「连接服务 · host:port」+ 连接状态点；
+/// 右侧两颗按钮：「切换主机」与「设置」（多服务端后两者是不同入口，不能再共用一个齿轮）。
 ///
 /// 点色语义（真机反馈第五轮）：绿点 = 桥连接正常（GatewayState.ready），
 /// 红点 = 未连接（connecting/closed/authFailed 等一切非 ready 态）。
-/// 整行也可点——用户不必精确点到齿轮。
+/// 整行点「切换主机」——卡片讲的就是当前这台桥，点它换一台最直观。
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +19,7 @@ class SessionsDrawerFooter extends StatelessWidget {
     required this.connectionLabel,
     required this.connected,
     required this.onOpenSettings,
+    required this.onSwitchHost,
     required this.onClose,
   });
 
@@ -30,6 +32,9 @@ class SessionsDrawerFooter extends StatelessWidget {
   /// 桥是否连接正常（GatewayState.ready）；false 显示红点。
   final bool connected;
   final VoidCallback onOpenSettings;
+
+  /// 打开主机列表（多服务端切换）。
+  final VoidCallback onSwitchHost;
 
   /// 推挤式抽屉关闭回调（见 SessionsDrawer.onClose 注释）。
   final VoidCallback onClose;
@@ -50,7 +55,7 @@ class SessionsDrawerFooter extends StatelessWidget {
         child: InkWell(
           onTap: () {
             onClose();
-            onOpenSettings();
+            onSwitchHost();
           },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -113,6 +118,18 @@ class SessionsDrawerFooter extends StatelessWidget {
                 ),
                 // dsh-go 底部还有一颗「四宫格」（应用启动器）——本仓没有应用
                 // 抽屉这种东西，不放占位假入口；288dp 抽屉里它也把设备名挤断。
+                IconButton(
+                  tooltip: '切换主机',
+                  icon: Icon(
+                    Icons.dns_outlined,
+                    size: 20,
+                    color: colors.labelSecondary,
+                  ),
+                  onPressed: () {
+                    onClose();
+                    onSwitchHost();
+                  },
+                ),
                 IconButton(
                   tooltip: '设置',
                   icon: Icon(

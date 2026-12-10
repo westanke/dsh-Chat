@@ -309,6 +309,8 @@ class SessionsDrawerState extends State<SessionsDrawer> {
                     connectionLabel: state.connectionLabel,
                     connected: state.connectionState == GatewayState.ready,
                     onOpenSettings: widget.onOpenSettings,
+                    onSwitchHost:
+                        widget.onSwitchHost ?? widget.onOpenSettings,
                     onClose: widget.onClose,
                   ),
           ],
