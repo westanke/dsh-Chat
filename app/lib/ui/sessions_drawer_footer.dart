@@ -72,26 +72,32 @@ class SessionsDrawerFooter extends StatelessWidget {
           },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            child: Row(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 主机图标（dsh-go 用笔记本图标占左侧）。
-                SizedBox.square(
-                  dimension: DsSpacing.drawerRoundButtonSize,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: colors.chipSelectedBg,
+                // 第一行只放「图标 + 主机名」，把整行宽度让给名字。
+                // 之前两颗按钮和名字挤在同一行，288dp 抽屉里 `Def-4C8G11700`
+                // 这类名字必被截成 `Def-4C8G1...`。
+                Row(
+                  children: [
+                    SizedBox.square(
+                      dimension: DsSpacing.drawerRoundButtonSize,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: colors.chipSelectedBg,
+                        ),
+                        child: Icon(
+                          Icons.computer,
+                          size: 18,
+                          color: colors.brand,
+                        ),
+                      ),
                     ),
-                    child: Icon(Icons.computer, size: 18, color: colors.brand),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
                         label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -100,72 +106,75 @@ class SessionsDrawerFooter extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Container(
-                            width: DsSpacing.drawerStatusDot,
-                            height: DsSpacing.drawerStatusDot,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: connected
-                                  ? const Color(0xFF34C759)
-                                  : const Color(0xFFFF3B30),
-                            ),
-                          ),
-                          const SizedBox(width: 5),
-                          Expanded(
-                            child: Text(
-                              _statusText,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: DsTypography.caption.copyWith(
-                                color: colors.labelSecondary,
-                              ),
-                            ),
-                          ),
-                        ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                // 第二行：状态点 + 连接地址，右端两颗入口按钮。
+                Row(
+                  children: [
+                    const SizedBox(width: 2),
+                    Container(
+                      width: DsSpacing.drawerStatusDot,
+                      height: DsSpacing.drawerStatusDot,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: connected
+                            ? const Color(0xFF34C759)
+                            : const Color(0xFFFF3B30),
                       ),
-                    ],
-                  ),
-                ),
-                // dsh-go 底部还有一颗「四宫格」（应用启动器）——本仓没有应用
-                // 抽屉这种东西，不放占位假入口；288dp 抽屉里它也把设备名挤断。
-                IconButton(
-                  tooltip: '切换主机',
-                  padding: EdgeInsets.zero,
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 40,
-                    height: 40,
-                  ),
-                  icon: Icon(
-                    Icons.dns_outlined,
-                    size: 20,
-                    color: colors.labelSecondary,
-                  ),
-                  onPressed: () {
-                    onClose();
-                    onSwitchHost();
-                  },
-                ),
-                IconButton(
-                  tooltip: '设置',
-                  padding: EdgeInsets.zero,
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints.tightFor(
-                    width: 40,
-                    height: 40,
-                  ),
-                  icon: Icon(
-                    Icons.settings_outlined,
-                    size: 20,
-                    color: colors.labelSecondary,
-                  ),
-                  onPressed: () {
-                    onClose();
-                    onOpenSettings();
-                  },
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        _statusText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: DsTypography.caption.copyWith(
+                          color: colors.labelSecondary,
+                        ),
+                      ),
+                    ),
+                    // dsh-go 底部还有一颗「四宫格」（应用启动器）——本仓没有应用
+                    // 抽屉这种东西，不放占位假入口。两颗按钮是不同入口：
+                    // 「切换主机」= 主机列表，「设置」= 设置页。
+                    IconButton(
+                      tooltip: '切换主机',
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 36,
+                        height: 36,
+                      ),
+                      icon: Icon(
+                        Icons.dns_outlined,
+                        size: 20,
+                        color: colors.labelSecondary,
+                      ),
+                      onPressed: () {
+                        onClose();
+                        onSwitchHost();
+                      },
+                    ),
+                    IconButton(
+                      tooltip: '设置',
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 36,
+                        height: 36,
+                      ),
+                      icon: Icon(
+                        Icons.settings_outlined,
+                        size: 20,
+                        color: colors.labelSecondary,
+                      ),
+                      onPressed: () {
+                        onClose();
+                        onOpenSettings();
+                      },
+                    ),
+                  ],
                 ),
               ],
             ),
