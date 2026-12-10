@@ -407,7 +407,7 @@ ioCard/轮尾行/思考行全部复用既有语义色（mdCodeBlockBg/borderL1/b
 |---|---|---|---|
 | 图形列宽度 | `DsSpacing.thinkLeadWidth` | 24 | dsh-go `StreamRow.lead` |
 | 图形列与文字列间距 | `DsSpacing.thinkColumnGap` | 8 | dsh-go `StreamRow.gap` |
-| 展开正文左缩进 | `DsSpacing.thinkBodyIndent` | 32 | dsh-go `StreamRow.indent`（图形列 + 间距） |
+| 展开正文左缩进 | `DsSpacing.thinkBodyIndent` | 32 | 仅用来把竖线定位到图形列中线（`_Thread._railX`）；正文本身**不再**缩进，宽度跟正文列一致（2026-12-10 用户口径：思考按页面宽度比例，不要固定值） |
 | 展开正文上下留白 | `DsSpacing.thinkBodyPadTop` / `thinkBodyPadBottom` | 4 / 8 | dsh-go ThinkingPill body padding |
 | 展开内容左侧细线宽 | `DsSpacing.thinkRailWidth` | 1 | dsh-go `_RailPainter` |
 | 实时窗口行数 | `DsSpacing.thinkTickerRows` | 3 | dsh-go `ThinkingTicker.rows` |

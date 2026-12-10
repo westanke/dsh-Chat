@@ -396,33 +396,39 @@ class _SweepLabelState extends State<_SweepLabel>
   }
 }
 
-/// 展开区：一条 1px 细线走图形列的中线，内容从文字列起（缩进 32）。
+/// 展开区：一条 1px 细线走图形列的中线，正文吃满文字列宽。
+///
+/// 正文不再额外缩进 32（那个缩进在宽屏下让思考块比正文窄一截，用户
+/// 2026-12-10 反馈「思考要按页面宽度比例、不要固定值」）：外层 Row 的
+/// 图形列 + 间距已经把正文推到文字列，竖线于是画到负 x —— 它落在图形列的
+/// 中线上，与标题图标对齐。
 class _Thread extends StatelessWidget {
   const _Thread({required this.colors, required this.child});
 
   final DsColors colors;
   final Widget child;
 
+  /// 竖线的局部 x：本盒子从文字列开始，图形列中线在它左边一整个缩进处。
+  double get _railX =>
+      DsSpacing.thinkLeadWidth / 2 - DsSpacing.thinkBodyIndent;
+
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
-      painter: _RailPainter(colors.borderL2),
-      child: Padding(
-        padding: const EdgeInsets.only(left: DsSpacing.thinkBodyIndent),
-        child: child,
-      ),
+      painter: _RailPainter(colors.borderL2, x: _railX),
+      child: child,
     );
   }
 }
 
 class _RailPainter extends CustomPainter {
-  const _RailPainter(this.color);
+  const _RailPainter(this.color, {required this.x});
 
   final Color color;
+  final double x;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final x = DsSpacing.thinkLeadWidth / 2;
     canvas.drawLine(
       Offset(x, 4),
       Offset(x, size.height - 4),
@@ -434,7 +440,7 @@ class _RailPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RailPainter old) => old.color != color;
+  bool shouldRepaint(_RailPainter old) => old.color != color || old.x != x;
 }
 
 /// 实时窗口：最多三行，写满一行匀速往上滑一行，高度不变。
