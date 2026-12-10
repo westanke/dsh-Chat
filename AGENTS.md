@@ -417,6 +417,11 @@ CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工�
 - `releases/latest 不是版本号最高` —— Gitee 的 `releases/latest` 取**最后创建**的那条，不是语义化版本最高的。2026-12-04 为腾附件配额重建了 v1.0.23–v1.0.28 六个旧 Release，`latest` 立刻变成 v1.0.28（且没有 APK），客户端据此判「已是最新」，更新检查静默失效、界面无异常。口径：客户端先拉**发布列表**、按语义化版本挑最高且有 APK 的那条（`release_check.dart` 的 `_newestWithApk`），`latest` 只作列表失败时的退路；服务端重建旧 Release 后必须**再把最新版本也重建一次**，让它重新成为「最后创建」。
 - `鸿蒙发版版本未同步` —— `scripts/harmony-release.sh` 把 `AppScope/app.json5` 的 `versionCode`/`versionName` 与 `pubspec` 的一致性当**硬闸门**（AGC 会拒收同版本号），版本 bump 后忘了同步会直接报「AppScope/app.json5 版本(…) 与 pubspec(…) 不一致，先同步」并中止 `.app` 打包。**发版阶段 A 之前先同步 `app/ohos/AppScope/app.json5`**（上一个版本也是在发版提交里同步的）；跑 `scripts/release.sh` 前必须 `source tools/env.sh`，否则走系统 `/usr/lib/android-sdk` 报 `LicenceNotAcceptedException: ndk;28.2.13676358`。
 
+- `AtomGit Release 正文改不了` —— AtomGit 的 Release 列表**不返回 id**，`PATCH /releases/tags/<tag>` 回 405，
+  所以发布后再想补「变更要点」只能改 Gitee/GitHub（这两家都有 id 或允许按 tag PATCH）。发版脚本生成的正文
+  里只有产物字节数与 SHA，要写人话的变更说明得在**建 Release 之前**准备（或接受 AtomGit 那站只有产物清单）。
+  2026-12-11 v1.0.58 实测：Gitee `PATCH /releases/<id>` 还必须同时带 `tag_name` + `name`，只传 `body` 报 400。
+
 - `历史里的隐私文件` —— 含真名/资质的材料一旦进过库，`git rm` 只治 HEAD 不治历史，
   而 GitHub 从站的 `push --mirror` 会把老 ref 原样搬过去。清理口径：仓库外备份（文件 + `git bundle --all`）
   → `git filter-branch --prune-empty --tag-name-filter cat --index-filter 'git rm --cached --ignore-unmatch -q -- <路径>' -- --all`
