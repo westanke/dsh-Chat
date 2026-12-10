@@ -135,6 +135,7 @@ void main() {
 
   group('StickyCollapseBar', () {
     testWidgets('显示标题与「收起」按钮，点击收起回调', (tester) async {
+      // 点「收起」要真的回调出来（顶栏唯一的功能按钮）。
       var collapsed = false;
       await tester.pumpWidget(
         MaterialApp(
@@ -160,12 +161,11 @@ void main() {
   test('标题行被回收后仍保持跟踪（顶栏不闪没）', () {
     final host = _Host();
     host.setStickyVisible(true);
-    var collapsed = false;
     host.registerStickyBlock(
       'k1',
       StickyBlockEntry(
         title: '运行命令 · 长输出',
-        onCollapse: () => collapsed = true,
+        onCollapse: () {},
         isExpanded: () => true,
         headerKey: GlobalKey(),
         bodyKey: GlobalKey(),

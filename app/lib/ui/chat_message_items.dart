@@ -16,7 +16,6 @@ import 'chat_expand_state.dart';
 import 'chat_image.dart';
 import 'chat_media.dart';
 import 'chat_state.dart';
-import 'chat_sticky_collapse.dart';
 import 'chat_thinking.dart';
 import 'file_open.dart';
 import 'md_view.dart';
@@ -136,8 +135,7 @@ class MessageItem extends StatelessWidget {
           turnRunning &&
           detail.foldCompletedTurns &&
           !state.isForceOpenDismissed(key);
-      // 粘性收起条：展开的组滑出视口顶后，顶部留一条「收起」快捷条。
-      final stickyKey = 'proc$key';
+      // 粘性收起条只给组内**单条命令行**（用户 2026-12-10：过程组可以不接）。
       bool isOpen() => state.isGroupExpanded(key) || forceOpen;
       return DsProcessGroup(
         group: message,
@@ -145,20 +143,10 @@ class MessageItem extends StatelessWidget {
         detail: detail,
         expanded: state.isGroupExpanded(key),
         forceOpen: forceOpen,
-        onToggle: () {
-          // 展开时跟踪该块（旧的解除锁定但保持展开）。
-          final opening = !isOpen();
-          state.toggleProcessGroup(key, open: isOpen());
-          if (opening) state.trackStickyBlock(stickyKey);
-        },
+        onToggle: () => state.toggleProcessGroup(key, open: isOpen()),
         reasoningHint: _reasoningHint(turn, index),
         answerable: _answerable,
-        sticky: StickyCollapseWiring(
-          state: state,
-          blockKey: stickyKey,
-          onCollapse: () => state.collapseProcessGroup(key),
-          isExpanded: isOpen,
-        ),
+        stickyState: state,
       );
     }
     // 文件卡（第四轮反馈 6）：present 工具交付的文件列表。

@@ -52,7 +52,7 @@ class DsProcessGroup extends StatelessWidget {
     required this.onToggle,
     this.reasoningHint,
     this.answerable,
-    this.sticky,
+    this.stickyState,
   });
 
   final ChatMessage group; // role == 'process'
@@ -72,8 +72,8 @@ class DsProcessGroup extends StatelessWidget {
   /// ask_user_question 的 answerable 查询（HITL 挂起表里有同 callId 提问）。
   final bool Function(String callId)? answerable;
 
-  /// 粘性收起条接线（顶层会话列表传；单测/预览可不给）。
-  final StickyCollapseWiring? sticky;
+  /// 粘性收起条宿主：组内每条命令行各自钉顶（组头不钉）。
+  final StickyCollapseState? stickyState;
 
   @override
   Widget build(BuildContext context) {
@@ -83,7 +83,8 @@ class DsProcessGroup extends StatelessWidget {
     final running = calls.any(isCallRunning);
     // 运行中标题弱化（官方弱化色；无 shimmer 组件不新增大组件）。
     final headColor = failed || running ? c.labelTertiary : c.labelSecondary;
-    final canExpand = detail != WorkStepsDetail.concise &&
+    final canExpand =
+        detail != WorkStepsDetail.concise &&
         (calls.isNotEmpty || group.thoughts.isNotEmpty);
     final open = expanded || forceOpen;
     final title = processGroupTitle(
@@ -101,20 +102,13 @@ class DsProcessGroup extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Padding(
-              padding: const EdgeInsets.only(
-                right: DsSpacing.processIconGap,
-              ),
-              child: ToolGlyph(
-                colors: c,
-                kind: _groupActivityKind(group),
-              ),
+              padding: const EdgeInsets.only(right: DsSpacing.processIconGap),
+              child: ToolGlyph(colors: c, kind: _groupActivityKind(group)),
             ),
             // 官方 ProcessGroupHeader：chevron 紧跟图标、都在标题左侧。
             if (canExpand)
               Padding(
-                padding: const EdgeInsets.only(
-                  right: DsSpacing.chipIconGap,
-                ),
+                padding: const EdgeInsets.only(right: DsSpacing.chipIconGap),
                 child: Icon(
                   open ? Icons.expand_less : Icons.expand_more,
                   size: 16,
@@ -136,31 +130,28 @@ class DsProcessGroup extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // 标题行接粘性收起条：滑出视口顶后顶栏接管「收起」。
-        if (sticky != null)
-          sticky!.wrapHeader(title: title, child: header)
-        else
-          header,
+        // 组头不接粘性条（用户 2026-12-10 口径：过程组可以不接）：
+        // 展开体里的单条命令行各自钉顶，见下方 DsToolRow。
+        header,
         if (canExpand && open)
-          KeyedSubtree(
-            key: sticky?.bodyKey,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 4, bottom: 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 思考与工具**按到达顺序混排**（dsh-go 折叠列表就是这么排的）。
-                  // processRows 为空时（老装配路径/纯工具组）退回「先思考后工具」。
-                  for (final t in _rowsOf(group))
-                    DsToolRow(
-                      call: t,
-                      colors: c,
-                      // standard 只到工具行（标题+摘要），不渲染详情。
-                      allowDetail: detail != WorkStepsDetail.standard,
-                      answerable: answerable,
-                    ),
-                ],
-              ),
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 思考与工具**按到达顺序混排**（dsh-go 折叠列表就是这么排的）。
+                // processRows 为空时（老装配路径/纯工具组）退回「先思考后工具」。
+                for (final t in _rowsOf(group))
+                  DsToolRow(
+                    call: t,
+                    colors: c,
+                    // standard 只到工具行（标题+摘要），不渲染详情。
+                    allowDetail: detail != WorkStepsDetail.standard,
+                    answerable: answerable,
+                    stickyState: stickyState,
+                    stickyKey: 'tool${t.callId}',
+                  ),
+              ],
             ),
           ),
       ],
@@ -287,17 +278,17 @@ class _DsToolRowState extends State<DsToolRow> {
     final String? stickyKey = widget.stickyKey;
     final StickyCollapseWiring? wiring =
         stickyState == null || stickyKey == null
-            ? null
-            : StickyCollapseWiring(
-                state: stickyState,
-                blockKey: stickyKey,
-                onCollapse: () {
-                  if (!mounted || !_detail) return;
-                  setState(() => _detail = false);
-                  stickyState.untrackStickyBlock(stickyKey);
-                },
-                isExpanded: () => _detail && widget.allowDetail,
-              );
+        ? null
+        : StickyCollapseWiring(
+            state: stickyState,
+            blockKey: stickyKey,
+            onCollapse: () {
+              if (!mounted || !_detail) return;
+              setState(() => _detail = false);
+              stickyState.untrackStickyBlock(stickyKey);
+            },
+            isExpanded: () => _detail && widget.allowDetail,
+          );
 
     // 进行中的思考行用多行滚动预览（dsh-go thinking_pill 的 ticker）。
     final liveThought =
@@ -308,213 +299,220 @@ class _DsToolRowState extends State<DsToolRow> {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: DsSpacing.streamMinHeight),
       child: Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: DsSpacing.streamBleed,
-        vertical: 4,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _stickyWrap(
-            wiring,
-            '${toolTitle(call.name)}'
-            '${summary != null && summary.isNotEmpty ? ' · $summary' : ''}',
-            Semantics(
-            // 官方 visuallyHidden 状态文案（读屏可用，屏幕上不显示）。
-            label: _a11yLabel(
-              call,
-              rowState,
-              widget.answerable ?? (_) => false,
-            ),
-            button: expandable,
-            child: MouseRegion(
-              onEnter: (_) => setState(() => _hover = true),
-              onExit: (_) => setState(() => _hover = false),
-              child: InkWell(
-                onTap: expandable
-                    ? () {
-                        final opening = !_detail;
-                        setState(() => _detail = opening);
-                        if (opening) wiring?.track();
-                      }
-                    : null,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // 图形列固定 24 宽、图标在其中居中（streamLead）。
-                    SizedBox(
-                      width: DsSpacing.streamLead,
-                      child: Center(
-                        child: ToolGlyph(
-                          colors: c,
-                          kind: kind,
-                          failed: call.failed,
-                          // 进行中的思考行底块呼吸（dsh-go ThinkingOrb）。
-                          pulsing:
-                              kind == ToolActivityKind.thinking &&
-                              isToolRowLive(call),
+        padding: const EdgeInsets.symmetric(
+          horizontal: DsSpacing.streamBleed,
+          vertical: 4,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _stickyWrap(
+              wiring,
+              '${toolTitle(call.name)}'
+              '${summary != null && summary.isNotEmpty ? ' · $summary' : ''}',
+              Semantics(
+                // 官方 visuallyHidden 状态文案（读屏可用，屏幕上不显示）。
+                label: _a11yLabel(
+                  call,
+                  rowState,
+                  widget.answerable ?? (_) => false,
+                ),
+                button: expandable,
+                child: MouseRegion(
+                  onEnter: (_) => setState(() => _hover = true),
+                  onExit: (_) => setState(() => _hover = false),
+                  child: InkWell(
+                    onTap: expandable
+                        ? () {
+                            final opening = !_detail;
+                            setState(() => _detail = opening);
+                            if (opening) wiring?.track();
+                          }
+                        : null,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // 图形列固定 24 宽、图标在其中居中（streamLead）。
+                        SizedBox(
+                          width: DsSpacing.streamLead,
+                          child: Center(
+                            child: ToolGlyph(
+                              colors: c,
+                              kind: kind,
+                              failed: call.failed,
+                              // 进行中的思考行底块呼吸（dsh-go ThinkingOrb）。
+                              pulsing:
+                                  kind == ToolActivityKind.thinking &&
+                                  isToolRowLive(call),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: DsSpacing.streamGap),
-                    Expanded(
-                      child: liveThought
-                          ? Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  toolTitle(call.name),
+                        const SizedBox(width: DsSpacing.streamGap),
+                        Expanded(
+                          child: liveThought
+                              ? Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      toolTitle(call.name),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: DsTypography.small.copyWith(
+                                        fontSize: 14,
+                                        height: 1.3,
+                                        color: c.labelSecondary,
+                                      ),
+                                    ),
+                                    // 思考进行中：多行滚动预览（dsh-go ticker）。
+                                    ThinkingTicker(
+                                      colors: c,
+                                      text: call.resultText ?? '',
+                                    ),
+                                  ],
+                                )
+                              : Text.rich(
+                                  TextSpan(
+                                    children: [
+                                      TextSpan(
+                                        text: toolTitle(call.name),
+                                        style: DsTypography.small.copyWith(
+                                          fontSize: 14,
+                                          height: 1.3,
+                                          color: c.labelSecondary,
+                                        ),
+                                      ),
+                                      // 标题与摘要之间的 2px 圆点分隔（官方 .sep，
+                                      // 色 label-caption → 近似 labelTertiary）。
+                                      if (summary != null &&
+                                          summary.isNotEmpty) ...[
+                                        WidgetSpan(
+                                          alignment:
+                                              PlaceholderAlignment.middle,
+                                          child: Container(
+                                            width: DsSpacing.sepDot,
+                                            height: DsSpacing.sepDot,
+                                            margin: const EdgeInsets.symmetric(
+                                              horizontal: DsSpacing.sepGap,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: c.labelTertiary,
+                                              borderRadius:
+                                                  BorderRadius.circular(1),
+                                            ),
+                                          ),
+                                        ),
+                                        TextSpan(
+                                          text: summary,
+                                          // dsh-go thinking_pill：思考预览是常规体
+                                          // bodySmall 13 / 1.3 / textTertiary，不是等宽体；
+                                          // 工具行摘要仍用等宽体。
+                                          style:
+                                              kind == ToolActivityKind.thinking
+                                              ? DsTypography.small.copyWith(
+                                                  fontSize: 13,
+                                                  height: 1.3,
+                                                  color: summaryColor,
+                                                )
+                                              : DsTypography.codeBlockLabel
+                                                    .copyWith(
+                                                      color: summaryColor,
+                                                    ),
+                                        ),
+                                      ],
+                                      // diff 增删统计：官方只在展开或 hover 时显色
+                                      //（折叠态继承行色）。
+                                      if (diff != null) ...[
+                                        const TextSpan(text: '  '),
+                                        TextSpan(
+                                          text:
+                                              '+${_countDiff(diff, CodeDiffLineType.add)}',
+                                          style: DsTypography.codeBlockLabel
+                                              .copyWith(
+                                                color: highlighted
+                                                    ? c.diffAdd
+                                                    : c.labelTertiary,
+                                              ),
+                                        ),
+                                        const TextSpan(text: ' '),
+                                        TextSpan(
+                                          text:
+                                              '-${_countDiff(diff, CodeDiffLineType.del)}',
+                                          style: DsTypography.codeBlockLabel
+                                              .copyWith(
+                                                color: highlighted
+                                                    ? c.diffRemove
+                                                    : c.labelTertiary,
+                                              ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: DsTypography.small.copyWith(
-                                    fontSize: 14,
-                                    height: 1.3,
-                                    color: c.labelSecondary,
+                                ),
+                        ),
+                        // 行尾退出徽标（官方 ExitCodeBadge：红点恒红 + 标签）。
+                        if (badge != null)
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              left: DsSpacing.exitBadgeGapLeft,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: DsSpacing.exitBadgeDot,
+                                  height: DsSpacing.exitBadgeDot,
+                                  decoration: BoxDecoration(
+                                    color: c.danger,
+                                    shape: BoxShape.circle,
                                   ),
                                 ),
-                                // 思考进行中：多行滚动预览（dsh-go ticker）。
-                                ThinkingTicker(
-                                  colors: c,
-                                  text: call.resultText ?? '',
+                                const SizedBox(width: DsSpacing.exitBadgeGap),
+                                Text(
+                                  badge,
+                                  style: DsTypography.codeBlockLabel.copyWith(
+                                    color: badgeColor,
+                                  ),
                                 ),
                               ],
-                            )
-                          : Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: toolTitle(call.name),
-                              style: DsTypography.small.copyWith(
-                                fontSize: 14,
-                                height: 1.3,
-                                color: c.labelSecondary,
-                              ),
                             ),
-                            // 标题与摘要之间的 2px 圆点分隔（官方 .sep，
-                            // 色 label-caption → 近似 labelTertiary）。
-                            if (summary != null && summary.isNotEmpty) ...[
-                              WidgetSpan(
-                                alignment: PlaceholderAlignment.middle,
-                                child: Container(
-                                  width: DsSpacing.sepDot,
-                                  height: DsSpacing.sepDot,
-                                  margin: const EdgeInsets.symmetric(
-                                    horizontal: DsSpacing.sepGap,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: c.labelTertiary,
-                                    borderRadius: BorderRadius.circular(1),
-                                  ),
-                                ),
-                              ),
-                              TextSpan(
-                                text: summary,
-                                // dsh-go thinking_pill：思考预览是常规体
-                                // bodySmall 13 / 1.3 / textTertiary，不是等宽体；
-                                // 工具行摘要仍用等宽体。
-                                style: kind == ToolActivityKind.thinking
-                                    ? DsTypography.small.copyWith(
-                                        fontSize: 13,
-                                        height: 1.3,
-                                        color: summaryColor,
-                                      )
-                                    : DsTypography.codeBlockLabel.copyWith(
-                                        color: summaryColor,
-                                      ),
-                              ),
-                            ],
-                            // diff 增删统计：官方只在展开或 hover 时显色
-                            //（折叠态继承行色）。
-                            if (diff != null) ...[
-                              const TextSpan(text: '  '),
-                              TextSpan(
-                                text:
-                                    '+${_countDiff(diff, CodeDiffLineType.add)}',
-                                style: DsTypography.codeBlockLabel.copyWith(
-                                  color: highlighted
-                                      ? c.diffAdd
-                                      : c.labelTertiary,
-                                ),
-                              ),
-                              const TextSpan(text: ' '),
-                              TextSpan(
-                                text:
-                                    '-${_countDiff(diff, CodeDiffLineType.del)}',
-                                style: DsTypography.codeBlockLabel.copyWith(
-                                  color: highlighted
-                                      ? c.diffRemove
-                                      : c.labelTertiary,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                          ),
+                        // 官方 ToolRow：run-state 文案走 visuallyHidden，只给读屏
+                        // 引擎，行上不渲染「运行中/失败/已停止」文字（状态靠图标
+                        // 色彩、TextShimmer、摘要红字表达）。
+                        // dsh-go StreamChevron：16 号箭头，280ms 旋转半圈表示展开。
+                        if (expandable) ...[
+                          const SizedBox(width: 4),
+                          AnimatedRotation(
+                            turns: _detail ? 0.5 : 0,
+                            duration: const Duration(milliseconds: 280),
+                            curve: Curves.easeInOutCubic,
+                            child: Icon(
+                              Icons.expand_more,
+                              size: 16,
+                              color: c.labelTertiary,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                    // 行尾退出徽标（官方 ExitCodeBadge：红点恒红 + 标签）。
-                    if (badge != null)
-                      Padding(
-                        padding: const EdgeInsets.only(
-                          left: DsSpacing.exitBadgeGapLeft,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: DsSpacing.exitBadgeDot,
-                              height: DsSpacing.exitBadgeDot,
-                              decoration: BoxDecoration(
-                                color: c.danger,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: DsSpacing.exitBadgeGap),
-                            Text(
-                              badge,
-                              style: DsTypography.codeBlockLabel.copyWith(
-                                color: badgeColor,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    // 官方 ToolRow：run-state 文案走 visuallyHidden，只给读屏
-                    // 引擎，行上不渲染「运行中/失败/已停止」文字（状态靠图标
-                    // 色彩、TextShimmer、摘要红字表达）。
-                    // dsh-go StreamChevron：16 号箭头，280ms 旋转半圈表示展开。
-                    if (expandable) ...[
-                      const SizedBox(width: 4),
-                      AnimatedRotation(
-                        turns: _detail ? 0.5 : 0,
-                        duration: const Duration(milliseconds: 280),
-                        curve: Curves.easeInOutCubic,
-                        child: Icon(
-                          Icons.expand_more,
-                          size: 16,
-                          color: c.labelTertiary,
-                        ),
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
               ),
             ),
-            ),
-          ),
-          if (_detail && widget.allowDetail)
-            KeyedSubtree(
-              key: wiring?.bodyKey,
-              child: _ToolDetail(
-                call: call,
-                colors: c,
-                answerable: widget.answerable,
+            if (_detail && widget.allowDetail)
+              KeyedSubtree(
+                key: wiring?.bodyKey,
+                child: _ToolDetail(
+                  call: call,
+                  colors: c,
+                  answerable: widget.answerable,
+                ),
               ),
-            ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }
@@ -535,9 +533,5 @@ int _countDiff(CodeDiff diff, CodeDiffLineType type) =>
     diff.lines.where((l) => l.type == type).length;
 
 /// 把标题行包进粘性收起条（没有 sticky 接线时原样返回）。
-Widget _stickyWrap(
-  StickyCollapseWiring? wiring,
-  String title,
-  Widget child,
-) =>
+Widget _stickyWrap(StickyCollapseWiring? wiring, String title, Widget child) =>
     wiring == null ? child : wiring.wrapHeader(title: title, child: child);

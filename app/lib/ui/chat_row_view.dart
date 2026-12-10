@@ -17,7 +17,6 @@ import 'chat_expand_state.dart';
 import 'chat_message_items.dart';
 import 'chat_rows.dart';
 import 'chat_state.dart';
-import 'chat_sticky_collapse.dart';
 import 'chat_thinking.dart';
 import 'md_view.dart';
 import 'process_group.dart';
@@ -301,9 +300,7 @@ class _StreamingProcessGroup extends StatelessWidget {
     bool answerable(String callId) => state.hitl
         .sessionQuestions(state.sessionId)
         .any((q) => q.callId == callId);
-    // 粘性收起条：流式组同样支持钉顶收起（收起走 collapseProcessGroup，
-    // 会写 _forceDismissed，后续不再强推展开）。
-    final stickyKey = 'stream$key';
+    // 粘性收起条只给组内单条命令行（组头不钉）。
     bool isOpen() => state.isGroupExpanded(key) || forceOpen;
     return DsProcessGroup(
       group: group,
@@ -311,19 +308,10 @@ class _StreamingProcessGroup extends StatelessWidget {
       detail: detail,
       expanded: state.isGroupExpanded(key),
       forceOpen: forceOpen,
-      onToggle: () {
-        final opening = !isOpen();
-        state.toggleProcessGroup(key, open: isOpen());
-        if (opening) state.trackStickyBlock(stickyKey);
-      },
+      onToggle: () => state.toggleProcessGroup(key, open: isOpen()),
       // reasoning 兜底不接：流式思考在 _StreamingText 的 ThinkingRow 展示。
       answerable: answerable,
-      sticky: StickyCollapseWiring(
-        state: state,
-        blockKey: stickyKey,
-        onCollapse: () => state.collapseProcessGroup(key),
-        isExpanded: isOpen,
-      ),
+      stickyState: state,
     );
   }
 }

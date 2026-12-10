@@ -305,9 +305,10 @@ CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工�
   思考正文不再额外缩进 `thinkBodyIndent`（那样宽屏下比正文窄一截），竖线靠 `_Thread._railX` 画回图形列中线。
 
 - `粘性收起条要覆盖单条命令行` —— 2026-12-10 用户反馈「思考内容或命令超出屏幕后没有钉住」。根因两条：
-  ① verbose（`WorkStepGrouping.none`）下逐条 `DsToolRow` 没有过程组包着，原来只有过程组/思考/流式正文接了
-  `StickyCollapseWiring`，单条命令行的详情展开后没有顶栏；现在 `DsToolRow` 也收 `stickyState`/`stickyKey`
-  （key `tool<callId>`），展开时 `track()`、顶栏「收起」回调自己折回。
+  ① 原来只有过程组/思考/流式正文接了 `StickyCollapseWiring`，单条命令行的详情展开后没有顶栏；
+  **用户 2026-12-10 口径：单条命令也接粘性条，过程组可以不接**。现在 `DsProcessGroup` 只把
+  `stickyState` 传给它展开体里的每个 `DsToolRow`（key `tool<callId>`），组头自己不再钉；
+  行展开时 `track()`、顶栏「收起」回调自己折回。
   ② `StickyHeader.dispose()` 里直接 `unregisterStickyBlock`，行一旦滑出缓存区被回收，顶栏就闪没；
   现在改 `detachStickyHeader`：被跟踪的块保留登记，`_updateSticky` 在标题行取不到时按「已展开」判可见。
   回归用例：`app/test/chat_sticky_collapse_test.dart` 的「标题行被回收后仍保持跟踪」。
