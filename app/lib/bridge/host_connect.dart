@@ -60,6 +60,15 @@ bool canAutoPairOverIroh(String? ticket, [TargetPlatform? platform]) {
   return t != null && irohPlatformSupported(platform);
 }
 
+/// 连接阶段：给「连接进度」面板用的四步，顺序就是用户看到的上到下。
+///
+/// 放在 bridge 层是为了让进度**来自真实动作**（探活、握手），而不是 UI 猜时间轴；
+/// UI 只负责把阶段翻译成文案。
+enum ConnectPhase { verifyDevice, pickRoute, secureChannel, loadWorkspace }
+
+/// 阶段回调；[detail] 是这一步的补充（命中的地址、iroh 隧道、失败原因等）。
+typedef ConnectPhaseSink = void Function(ConnectPhase phase, [String? detail]);
+
 /// 直连地址全失败后，要不要起 iroh 兜底。
 ///
 /// 2026-12-10 用户口径：**局域网能连就必须走局域网**，iroh 只作兜底 —— 它要经中继打洞
@@ -261,7 +270,9 @@ Future<HostConnectResult> connectHost(
   DshHost host, {
   Duration probeTimeout = kEndpointProbeTimeout,
   void Function(String message)? onProgress,
+  ConnectPhaseSink? onPhase,
 }) async {
+  onPhase?.call(ConnectPhase.verifyDevice);
   final token = host.token;
   if (token == null || token.isEmpty) {
     throw HostConnectException('这条记录没有配对 token，请重新配对');
@@ -275,6 +286,7 @@ Future<HostConnectResult> connectHost(
   final failures = <String>[];
   var directUnreachable = false;
   if (shouldProbeCandidates(candidates)) {
+    onPhase?.call(ConnectPhase.pickRoute, '探活 ${candidates.length} 条候选地址');
     onProgress?.call('正在探活 ${candidates.length} 条候选地址…');
     selection = await selectEndpoint(
       candidates,
@@ -282,6 +294,10 @@ Future<HostConnectResult> connectHost(
       timeout: probeTimeout,
     );
     onProgress?.call(selection.note);
+    onPhase?.call(
+      ConnectPhase.pickRoute,
+      selection.chosen == null ? '所有地址都不通' : _shortUrl(selection.chosen!),
+    );
     final chosen = selection.chosen;
     if (chosen == null) {
       directUnreachable = true;
@@ -290,6 +306,7 @@ Future<HostConnectResult> connectHost(
     }
   }
   if (!directUnreachable) {
+    onPhase?.call(ConnectPhase.secureChannel, _shortUrl(target));
     try {
       return await _retry(
         host: refreshed,
@@ -313,6 +330,7 @@ Future<HostConnectResult> connectHost(
         settingEnabled: appSettings.irohEnabled,
         ticket: refreshed.irohTicket,
       )) {
+    onPhase?.call(ConnectPhase.pickRoute, 'iroh 隧道');
     onProgress?.call('改用 iroh 隧道…');
     final fallback = await _startIrohTunnel(
       refreshed.irohTicket,
@@ -320,6 +338,7 @@ Future<HostConnectResult> connectHost(
       onProgress: onProgress,
     );
     if (fallback != null) {
+      onPhase?.call(ConnectPhase.secureChannel, 'iroh 隧道');
       try {
         return await _connectOverIroh(refreshed, fallback, token);
       } on Object catch (e) {
@@ -373,7 +392,9 @@ Future<HostConnectResult> _connectOverIroh(
 Future<HostConnectResult> pairDiscoveredBridge(
   GiteeDiscovery found, {
   void Function(String message)? onProgress,
+  ConnectPhaseSink? onPhase,
 }) async {
+  onPhase?.call(ConnectPhase.verifyDevice, '用账号里的配对密钥换设备令牌');
   final addresses = [
     for (final a in found.addresses)
       if (a.trim().isNotEmpty) a.trim(),
@@ -382,6 +403,7 @@ Future<HostConnectResult> pairDiscoveredBridge(
   String? token;
   String? base;
   for (final address in addresses) {
+    onPhase?.call(ConnectPhase.pickRoute, _shortUrl(address));
     onProgress?.call('正在连接 ${_shortUrl(address)} 配对…');
     try {
       token = await autoPairWithBridge(address, found.autoPairKey,
@@ -397,6 +419,7 @@ Future<HostConnectResult> pairDiscoveredBridge(
   // 只开了 iroh 的桥在局域网/公网都不可达，但清单里有 ticket —— 起隧道在回环上配对。
   var overIroh = false;
   if (token == null || base == null) {
+    onPhase?.call(ConnectPhase.pickRoute, 'iroh 隧道');
     final via = await autoPairOverIroh(
       found.irohTicket ?? '',
       key: found.autoPairKey,

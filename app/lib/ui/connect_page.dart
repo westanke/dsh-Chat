@@ -13,6 +13,7 @@ import '../bridge/device.dart';
 import '../bridge/gitee_account.dart';
 import '../bridge/gateway.dart';
 import '../bridge/host_connect.dart';
+import 'connect_progress.dart';
 import '../bridge/hosts.dart';
 import '../bridge/pairing_link.dart';
 import '../bridge/rendezvous.dart';
@@ -21,7 +22,7 @@ import '../design/tokens.dart';
 class ConnectPage extends StatefulWidget {
   const ConnectPage({super.key, required this.onReady, required this.colors});
 
-  final ValueChanged<GatewayClient> onReady;
+  final void Function(GatewayClient gateway, DshHost? host) onReady;
   final DsColors colors;
 
   @override
@@ -43,6 +44,10 @@ class _ConnectPageState extends State<ConnectPage> {
       'dsh-chat-${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}';
   bool _busy = false;
   _ConnectSection? _open = _ConnectSection.rendezvous;
+
+  /// 用户有没有手动展开过分组：有历史主机时默认全收起（省一屏高度），
+  /// 但用户自己点开的不能被后面的异步加载又收回去。
+  bool _openTouched = false;
   String? _error;
   String? _probeNote; // 探活诊断：试了哪几条、哪条成了（IKX5KQ）
 
@@ -80,7 +85,13 @@ class _ConnectPageState extends State<ConnectPage> {
       }
     });
     DshHosts.load().then((hosts) {
-      if (mounted) setState(() => _hosts = hosts);
+      if (!mounted) return;
+      setState(() {
+        _hosts = hosts;
+        // 有历史主机（一台或多台）时默认全收起：主机卡已经在上面把「连哪台」
+        // 说完，下面的会合/配置码/手动填写都是低频入口。
+        if (hosts.isNotEmpty && !_openTouched) _open = null;
+      });
     });
   }
 
@@ -120,7 +131,7 @@ class _ConnectPageState extends State<ConnectPage> {
       ),
     );
     if (!mounted) return;
-    widget.onReady(gateway);
+    widget.onReady(gateway, host);
   }
 
   Future<void> _connect() async {
@@ -214,13 +225,21 @@ class _ConnectPageState extends State<ConnectPage> {
       _busy = true;
       _error = null;
       _failedHost = null;
-      _probeNote = host.candidates.length > 1
-          ? '正在探活 ${host.candidates.length} 条候选地址…'
-          : null;
+      _probeNote = null;
     });
+    final sheet = ConnectProgressHost(
+      context,
+      c,
+      hostName: host.displayName.isEmpty ? '这台桥' : host.displayName,
+    )..open();
+    final progress = sheet.progress;
     try {
       // 候选表探活择优 + 失败换下一条（IKX5KQ）；单地址老码行为不变。
-      final r = await connectHost(host, onProgress: _onProgress).timeout(
+      final r = await connectHost(
+        host,
+        onProgress: _onProgress,
+        onPhase: progress.go,
+      ).timeout(
         _connectBudget,
         onTimeout: () =>
             throw HostConnectException('连接超时：探活或握手在 2 分钟内没有结果，请检查网络后重试'),
@@ -230,6 +249,15 @@ class _ConnectPageState extends State<ConnectPage> {
         return;
       }
       setState(() => _probeNote = r.note);
+      progress.allDone();
+      // 让「已连接」露一下再进聊天页：进页后会话列表由 ChatState 自己拉，
+      // 这里不再重复等一次往返。
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      await sheet.close();
+      if (!mounted) {
+        r.gateway.dispose();
+        return;
+      }
       await _enterWith(
         r.gateway,
         r.gateway.baseUrl,
@@ -237,6 +265,9 @@ class _ConnectPageState extends State<ConnectPage> {
         host: r.host,
       );
     } on HostConnectException catch (e) {
+      progress.fail(e);
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      await sheet.close();
       if (!mounted) return;
       setState(() {
         _busy = false;
@@ -245,6 +276,9 @@ class _ConnectPageState extends State<ConnectPage> {
         _probeNote = e.note.isEmpty ? '（没有可用的探活结果；可再试一次或重新配对）' : e.note;
       });
     } on Object catch (e) {
+      progress.fail(e);
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      await sheet.close();
       if (!mounted) return;
       setState(() {
         _busy = false;
@@ -749,7 +783,10 @@ class _ConnectPageState extends State<ConnectPage> {
   ) {
     final open = _open == section;
     return InkWell(
-      onTap: () => setState(() => _open = open ? null : section),
+      onTap: () => setState(() {
+        _openTouched = true;
+        _open = open ? null : section;
+      }),
       borderRadius: BorderRadius.circular(12),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),

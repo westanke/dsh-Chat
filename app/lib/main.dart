@@ -21,6 +21,7 @@ import 'bridge/device.dart';
 import 'bridge/device_tools_binder.dart';
 import 'bridge/device_tools_controller.dart';
 import 'bridge/asset_cache.dart';
+import 'bridge/bridge_version.dart';
 import 'bridge/dlog.dart';
 import 'bridge/gateway.dart';
 import 'bridge/gitee_account.dart';
@@ -33,6 +34,7 @@ import 'design/tokens.dart';
 import 'ui/chat_page.dart';
 import 'ui/chat_state.dart';
 import 'ui/connect_page.dart';
+import 'ui/connect_progress.dart';
 import 'ui/consent_gate.dart';
 import 'ui/host_picker.dart';
 import 'ui/notify_prefs.dart';
@@ -195,7 +197,7 @@ class _AppRootState extends State<_AppRoot> {
           r.gateway.dispose();
           return;
         }
-        _onReady(r.gateway);
+        _onReady(r.gateway, host: r.host);
         return;
       }
       final gateway = GatewayClient(baseUrl: base)..token = token;
@@ -207,7 +209,7 @@ class _AppRootState extends State<_AppRoot> {
     }
   }
 
-  void _onReady(GatewayClient gateway) {
+  void _onReady(GatewayClient gateway, {DshHost? host}) {
     // 手机能力（device-tools）：每次网关就绪都重建——租约按连接记，重连必须重新登记。
     // 没有原生实现的平台（桌面/iOS 未做）由 binder 自己降级，不登记也不报错。
     _deviceTools?.dispose();
@@ -218,6 +220,8 @@ class _AppRootState extends State<_AppRoot> {
     _deviceTools = binder;
     unawaited(binder.start());
     final state = ChatState(gateway)..deviceTools = binder;
+    final hostName = host?.displayName.trim() ?? '';
+    if (hostName.isNotEmpty) state.hostLabel = hostName;
     _notifyWatcher?.dispose();
     _notifyWatcher = NotifyWatcher(state)
       ..onOpenSession = (sid) => state.openSessionById(sid);
@@ -299,69 +303,80 @@ class _AppRootState extends State<_AppRoot> {
   ///
   /// 旧顺序是「先 dispose 旧的、再 setState」—— ChatPage 还挂着旧状态的监听，
   /// 旧网关也在同一帧被关掉，切换后界面空白/报错就出在这里。
-  void _replaceConnection(GatewayClient gateway) {
+  void _replaceConnection(GatewayClient gateway, {DshHost? host}) {
     final oldState = _chatState;
     final oldGateway = _gateway;
-    _onReady(gateway);
+    _onReady(gateway, host: host);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       oldState?.dispose();
       oldGateway?.dispose();
     });
   }
 
-  /// 挡住界面做一次带进度的连接（配对/切换都可能要十几秒）。
-  Future<T?> _withBusy<T>(String title, Future<T> Function() run) async {
-    final navigator = Navigator.of(context, rootNavigator: true);
-    var dialogOpen = true;
-    unawaited(
-      showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => PopScope(
-          canPop: false,
-          child: AlertDialog(
-            content: Row(
-              children: [
-                const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                const SizedBox(width: 16),
-                Expanded(child: Text(title)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+  /// 连一次主机并播出「四步进度」面板。
+  ///
+  /// 进度不是定时器猜的：`ConnectPhase` 由 `connectHost`/`pairDiscoveredBridge`
+  /// 在探活、选中地址、握手、iroh 隧道处真实回调；最后一步「读取工作区」
+  /// 等 `loadSessions()` 真跑完才算完成（用户 2026-12-10：切换服务端要能看到卡在哪）。
+  Future<void> _connectWithProgress(
+    String hostName,
+    Future<HostConnectResult> Function(ConnectPhaseSink onPhase) run,
+  ) async {
+    final sheet = ConnectProgressHost(
+      context,
+      widget.colors,
+      hostName: hostName,
+    )..open();
+    final progress = sheet.progress;
     try {
-      return await run();
+      final result = await run(progress.go);
+      if (!mounted) {
+        result.gateway.dispose();
+        return;
+      }
+      _replaceConnection(result.gateway, host: result.host);
+      progress.go(ConnectPhase.loadWorkspace);
+      unawaited(_fillBridgeVersion(progress, result.gateway.baseUrl));
+      try {
+        await _chatState?.loadSessions();
+      } on Object {
+        // 会话拉失败不该把「已连上」判成失败：聊天页自身有重试入口。
+      }
+      if (!mounted) return;
+      progress.allDone();
+      await Future<void>.delayed(const Duration(milliseconds: 450));
+    } on Object catch (e) {
+      progress.fail(e);
+      // 停一下让用户看清卡在哪一步，再交给调用方弹 SnackBar。
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      rethrow;
     } finally {
-      if (dialogOpen && navigator.canPop()) navigator.pop();
-      dialogOpen = false;
+      await sheet.close();
     }
+  }
+
+  /// 版本行是锦上添花：读不到就留空，不阻塞连接。
+  Future<void> _fillBridgeVersion(ConnectProgress progress, String baseUrl) async {
+    final v = await fetchRunningBridgeVersion(baseUrl);
+    if (v != null && v.isNotEmpty) progress.setVersionLine('桥 $v');
   }
 
   /// 账号下发现、本机还没配对的桥：自动配对 → 连上 → 替换当前连接。
   Future<void> _pairAndSwitch(GiteeDiscovery found) async {
     final name = found.deviceName.isEmpty ? '这台桥' : found.deviceName;
     try {
-      final result = await _withBusy('正在配对 $name…', () async {
-        final r = await pairDiscoveredBridge(found);
-        await DshCredentials.save(
-          baseUrl: r.host.baseUrl,
-          token: r.host.token ?? '',
-        );
-        await DshHosts.upsert(r.host);
-        return r;
-      });
-      if (result == null) return;
-      if (!mounted) {
-        result.gateway.dispose();
-        return;
-      }
-      _replaceConnection(result.gateway);
+      await _connectWithProgress(
+        name,
+        (onPhase) async {
+          final r = await pairDiscoveredBridge(found, onPhase: onPhase);
+          await DshCredentials.save(
+            baseUrl: r.host.baseUrl,
+            token: r.host.token ?? '',
+          );
+          await DshHosts.upsert(r.host);
+          return r;
+        },
+      );
     } on Object catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -382,18 +397,18 @@ class _AppRootState extends State<_AppRoot> {
     }
     final name = host.displayName.isEmpty ? '主机' : host.displayName;
     try {
-      final result = await _withBusy('正在连接 $name…', () async {
-        final r = await connectHost(host.copyWith(token: token));
-        await DshCredentials.save(baseUrl: r.host.baseUrl, token: token);
-        await DshHosts.upsert(r.host);
-        return r;
-      });
-      if (result == null) return;
-      if (!mounted) {
-        result.gateway.dispose();
-        return;
-      }
-      _replaceConnection(result.gateway);
+      await _connectWithProgress(
+        name,
+        (onPhase) async {
+          final r = await connectHost(
+            host.copyWith(token: token),
+            onPhase: onPhase,
+          );
+          await DshCredentials.save(baseUrl: r.host.baseUrl, token: token);
+          await DshHosts.upsert(r.host);
+          return r;
+        },
+      );
     } on Object catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -408,9 +423,9 @@ class _AppRootState extends State<_AppRoot> {
       MaterialPageRoute<void>(
         builder: (routeContext) => ConnectPage(
           colors: widget.colors,
-          onReady: (gateway) {
+          onReady: (gateway, host) {
             Navigator.of(routeContext).pop();
-            _replaceConnection(gateway);
+            _replaceConnection(gateway, host: host);
           },
         ),
       ),
@@ -455,7 +470,10 @@ class _AppRootState extends State<_AppRoot> {
         onSwitchHost: _openHosts,
       );
     }
-    return ConnectPage(onReady: _replaceConnection, colors: widget.colors);
+    return ConnectPage(
+      onReady: (gateway, host) => _replaceConnection(gateway, host: host),
+      colors: widget.colors,
+    );
   }
 
   @override
