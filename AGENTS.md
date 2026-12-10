@@ -393,6 +393,30 @@ CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工�
   跑完用 `git log --all --find-object=<旧blob>` 与 `git cat-file -e <旧blob>` 双查是否真的没了；
   fork 网络里旧对象仍可能被他人 fork 保留，只能删掉自仓引用、无法回收别人的。
 
+**鸿蒙真机验证（2026-12-10 实跑口径）**：
+
+- 签名：`HAP_KEYSTORE_PWD=dshchat2026 HAP_PROFILE_KIND=debug bash scripts/sign-hap.sh \`
+  `app/build/ohos/hap/entry-default-unsigned.hap artifacts/dsh-Chat-<ver>-harmony-debug.hap`
+  （p12 口令默认值见 `scripts/harmony-release.sh` 的 `dshchat2026` 回退）；装机
+  `hdc -t <serial> install -r <hap>`，启动 `hdc shell aa start -a EntryAbility -b com.dsh.dshchat`。
+- 真机当前是 HUAWEI Mate X6（`ICL-AL10`，HarmonyOS 6，`hdc list targets` 的 `3AX0225103005398`）。
+- 截图：`hdc shell snapshot_display -f /data/local/tmp/x.jpeg` + `hdc file recv`（没有 `adb screencap`）。
+- 交互：`hdc shell uitest uiInput click|swipe|keyEvent|inputText|text`。
+  **`inputText`/`text` 对长串不落库**（只进了剪贴板，IME 里会出现「来自剪贴板」chip）——
+  长文本（如 `DSH1:` 配置）要「先点中输入框 → `inputText` 把内容塞进剪贴板 → 点 IME 的剪贴板 chip」，
+  短串（几十字符）才能直接 `text`。坐标按截图 1080×2440 与预览等比换算。
+- **`/data/local/tmp` 禁 exec**：往那儿推自己编的 ELF 会 `Permission denied`，
+  所以「用 shell 跑一个小 harness 验 `.so`」这条路在鸿蒙上不通；验 FFI 只能走 App 自己的入口。
+- **Rust 的 `println!` 不进 hilog**：鸿蒙端 `[ffi] ...` 日志看不到，判断隧道有没有起来要看
+  Dart 侧（`[iroh] 隧道已建立` / 设置页「已连接 http://127.0.0.1:<port>」，端口落在回环上就是走隧道）。
+- 鸿蒙 iroh 整链已验证（2026-12-10）：DSH1 带 ticket → 设置开关打开 → 连接页显示
+  `已连接 http://127.0.0.1:43777`（回环 = 隧道），会话列表/桥版本都从隧道取到。
+- 桥侧对齐：`/manage/*` 在 Cloudflare 隧道运行时会返回 `TUNNEL_MODE_ADMIN_DISABLED`；
+  临时造配对码可直接写 `workspace.sqlite` 的 `pairings` 表（`code_hash = sha256(去非字母数字并大写)`，
+  `roots_json` 必须是 `roots.id`）再 `POST /api/v1/pairings/exchange`。
+- `iroh` 隧道在桥侧会自己停（`/manage/iroh/status` 的 `running=false`），
+  重新 `POST /manage/iroh/start` 后 ticket 才有值（第一次读可能还是 null，再读一次）。
+
 **Flutter-OH 构建坑位（`app/ohos/`，2026-11-25 实跑踩出，全部已修）**：
 
 - `ohos SDK 必须 API 26` —— API 18 编不过；本机装 `tools/ohos-sdk`（HarmonyOS 26.0.0.105）。
