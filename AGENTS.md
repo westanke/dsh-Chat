@@ -313,6 +313,11 @@ CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工�
   现在改 `detachStickyHeader`：被跟踪的块保留登记，`_updateSticky` 在标题行取不到时按「已展开」判可见。
   回归用例：`app/test/chat_sticky_collapse_test.dart` 的「标题行被回收后仍保持跟踪」。
 
+- `多题提问卡要分页` —— 2026-12-11 用户口径：「回答问题的卡片问题大于等于 2 个时分页显示，下一题、上一题」。
+  `ui/question_card.dart` 的 `_QuestionCard` 现在每题一页：顶部「第 n / m 题」+ 上一题/下一题（首/末题按钮置灰），
+  只有一题时不显分页条。答题状态按 `question.id` 存在 `_selected` / `_custom`，翻页不丢；
+  「提交」仍在页脚、未答完时置灰并提示「还有 N 题未选择」。回归用例 `app/test/question_card_paging_test.dart`。
+
 - `iroh 探活超时` —— 隧道起来后要先经公网中继建 QUIC 再打洞，首字节实测 1.5–5.4s（同网段 direct 10–20ms）。
   `IrohLauncher` 原来单次探活 3s（`_defaultProbe(..., Duration(seconds:3))`）必然判死、
   拖到 `probeTimeout` 20s 后回落地址表，表现为「界面一直停在『正在建立 iroh 隧道…』、桥侧一条

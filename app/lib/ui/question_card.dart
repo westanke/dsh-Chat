@@ -278,6 +278,14 @@ class _QuestionCardState extends State<_QuestionCard> {
   /// 自定义回答输入框（key=question.id）。
   final Map<String, TextEditingController> _custom = {};
 
+  /// 分页游标：题目 ≥2 时一次只显示一题（用户 2026-12-11 口径）。
+  int _index = 0;
+
+  int get _total => widget.question.questions.length;
+
+  /// 是否分页：只有一道题时保持原样（不显页码与上一题/下一题）。
+  bool get _paged => _total >= 2;
+
   DsColors get c => widget.colors;
 
   @override
@@ -296,6 +304,22 @@ class _QuestionCardState extends State<_QuestionCard> {
       if (picked.isEmpty && text.isEmpty) return false;
     }
     return true;
+  }
+
+  /// 还没作答的题数（分页时给一句提示，避免「提交」灰着让人猜原因）。
+  int get _unanswered {
+    var n = 0;
+    for (final q in widget.question.questions) {
+      final picked = _selected[q.id] ?? const {};
+      final text = _custom[q.id]?.text.trim() ?? '';
+      if (picked.isEmpty && text.isEmpty) n++;
+    }
+    return n;
+  }
+
+  void _goTo(int index) {
+    if (index < 0 || index >= _total) return;
+    setState(() => _index = index);
   }
 
   void _submit() {
@@ -330,18 +354,57 @@ class _QuestionCardState extends State<_QuestionCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final q in widget.question.questions) _oneQuestion(q),
+          if (_paged) _pager(),
+          // 分页时只渲染当前题；答题状态按 id 存在 map 里，翻页不丢。
+          _oneQuestion(widget.question.questions[_index]),
           const SizedBox(height: DsSpacing.liGap),
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: _canSubmit ? c.link : c.drawerGroupLabel,
-                foregroundColor: c.onBrand,
+          Row(
+            children: [
+              if (_paged && !_canSubmit)
+                Expanded(
+                  child: Text(
+                    '还有 $_unanswered 题未选择',
+                    style: DsTypography.caption.copyWith(
+                      color: c.drawerGroupLabel,
+                    ),
+                  ),
+                )
+              else
+                const Spacer(),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: _canSubmit ? c.link : c.drawerGroupLabel,
+                  foregroundColor: c.onBrand,
+                ),
+                onPressed: _canSubmit ? _submit : null,
+                child: const Text('提交'),
               ),
-              onPressed: _canSubmit ? _submit : null,
-              child: const Text('提交'),
-            ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 页码 + 上一题/下一题（只在 ≥2 题时出现）。
+  Widget _pager() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: DsSpacing.chipIconGap),
+      child: Row(
+        children: [
+          Text(
+            '第 ${_index + 1} / $_total 题',
+            style: DsTypography.caption.copyWith(color: c.drawerGroupLabel),
+          ),
+          const Spacer(),
+          TextButton(
+            onPressed: _index > 0 ? () => _goTo(_index - 1) : null,
+            child: const Text('上一题'),
+          ),
+          const SizedBox(width: DsSpacing.chipGap),
+          TextButton(
+            onPressed: _index < _total - 1 ? () => _goTo(_index + 1) : null,
+            child: const Text('下一题'),
           ),
         ],
       ),
