@@ -120,6 +120,12 @@ class SessionsDrawerFooter extends StatelessWidget {
                 // 抽屉这种东西，不放占位假入口；288dp 抽屉里它也把设备名挤断。
                 IconButton(
                   tooltip: '切换主机',
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 40,
+                    height: 40,
+                  ),
                   icon: Icon(
                     Icons.dns_outlined,
                     size: 20,
@@ -132,6 +138,12 @@ class SessionsDrawerFooter extends StatelessWidget {
                 ),
                 IconButton(
                   tooltip: '设置',
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 40,
+                    height: 40,
+                  ),
                   icon: Icon(
                     Icons.settings_outlined,
                     size: 20,

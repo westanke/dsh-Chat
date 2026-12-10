@@ -10,6 +10,7 @@ import '../bridge/device.dart';
 import '../bridge/dlog.dart';
 import '../bridge/device_tools_binder.dart';
 import '../bridge/gateway.dart';
+import '../bridge/hosts.dart';
 import '../bridge/gateway_upload.dart';
 import '../bridge/mobile_frames.dart';
 import '../bridge/models.dart';
@@ -72,6 +73,30 @@ class ChatState extends ChangeNotifier
     // 不依赖 reloadHistory「碰巧」触发（2026-11-16 真机：replay 晚于 reloadHistory 时提问卡永不出现）。
     hitl.addListener(notifyUi);
     appSettings.addListener(notifyUi); // 通用设置变更直达会话页（列表读 appSettings）
+    unawaited(_resolveHostLabel());
+  }
+
+  /// 当前主机的名字（抽屉底部的主标题）：多服务端之后「设备名」不够用了 ——
+  /// 两台桥下设备名都是同一台手机，看不出现在连的是哪台。按当前 baseUrl 匹配本地记录，
+  /// 匹配不到（用户手填地址没走过配对）就保持空，界面回落设备名。
+  String hostLabel = '';
+
+  Future<void> _resolveHostLabel() async {
+    final base = _gateway.baseUrl;
+    try {
+      final hosts = await DshHosts.load();
+      for (final h in hosts) {
+        if (h.baseUrl != base && !h.candidates.contains(base)) continue;
+        final name = h.displayName.trim();
+        if (name.isNotEmpty && name != hostLabel) {
+          hostLabel = name;
+          notifyUi();
+        }
+        return;
+      }
+    } on Object {
+      // 本地记录读不到就保持设备名，不因存储异常拖垮抽屉。
+    }
   }
 
   /// 手机能力（device-tools）接线器：`main.dart` 在网关就绪后挂上，随网关重建。

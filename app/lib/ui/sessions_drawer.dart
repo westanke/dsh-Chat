@@ -305,7 +305,7 @@ class SessionsDrawerState extends State<SessionsDrawer> {
                   )
                 : SessionsDrawerFooter(
                     colors: c,
-                    label: state.deviceLabel,
+                    label: state.hostLabel.isNotEmpty ? state.hostLabel : state.deviceLabel,
                     connectionLabel: state.connectionLabel,
                     connected: state.connectionState == GatewayState.ready,
                     onOpenSettings: widget.onOpenSettings,
