@@ -71,7 +71,10 @@ class DrawerToolbar extends StatelessWidget {
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
-                      'dsh-Chat',
+                      // 与启动器显示名一致（Android `android:label`、鸿蒙
+                      // `AppScope` 的 `app_name`、iOS `CFBundleDisplayName` 都是
+                      // `DSH Chat`）；这里曾写成 `dsh-Chat`，看起来像另一个应用。
+                      'DSH Chat',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: DsTypography.smallStrong.copyWith(
