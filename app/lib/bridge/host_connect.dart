@@ -60,16 +60,26 @@ bool canAutoPairOverIroh(String? ticket, [TargetPlatform? platform]) {
   return t != null && irohPlatformSupported(platform);
 }
 
-/// 地址表全失败后，要不要再兜底试一次 iroh（设置关着也算「该试」）。
+/// 直连地址全失败后，要不要起 iroh 兜底。
+///
+/// 2026-12-10 用户口径：**局域网能连就必须走局域网**，iroh 只作兜底 —— 它要经中继打洞
+/// （首字节 1.5–5.4s，同网段 direct 10–20ms），在局域网里绕一圈既慢又费流量。
+/// 所以这里不再有「设置开着就抢在地址前面」的语义：设置开关 = 允许在地址全灭时起隧道。
 bool shouldFallbackToIroh({
   required bool settingEnabled,
-  required bool alreadyTried,
   String? ticket,
   TargetPlatform? platform,
 }) =>
-    !settingEnabled &&
-    !alreadyTried &&
-    canAutoPairOverIroh(ticket, platform);
+    settingEnabled && canAutoPairOverIroh(ticket, platform);
+
+/// 令牌/鉴权类失败换地址也一样，别再花 20s 起隧道去撞同一堵墙。
+bool _looksAuthFailure(String message) {
+  final m = message.toLowerCase();
+  return m.contains('token_invalid') ||
+      m.contains('令牌') ||
+      m.contains('unauthorized') ||
+      m.contains('401');
+}
 
 /// iroh 隧道能给出的本地 baseUrl；不该用/用不了时返回 null。
 ///
@@ -129,13 +139,6 @@ Future<String?> _startIrohTunnel(
     return null;
   }
 }
-
-/// [connectHost] 的优先路径：设置里开着才先走 iroh。
-Future<String?> _irohBaseUrl(
-  DshHost host, {
-  void Function(String message)? onProgress,
-}) =>
-    _startIrohTunnel(host.irohTicket, onProgress: onProgress);
 
 /// 首次连接（还没有设备令牌）时，用会合点下发的 ticket 起隧道，在本地回环上自动配对。
 ///
@@ -263,27 +266,14 @@ Future<HostConnectResult> connectHost(
   if (token == null || token.isEmpty) {
     throw HostConnectException('这条记录没有配对 token，请重新配对');
   }
-  // iroh 隧道（实验性）：设置里开着且这张配置带 ticket 就先走它。失败一律回落下面的地址表。
-  var irohTried = false;
-  final irohBase = await _irohBaseUrl(host, onProgress: onProgress);
-  if (irohBase != null) {
-    irohTried = true;
-    try {
-      return await _connectOverIroh(host, irohBase, token);
-    } on Object catch (e) {
-      // 隧道通了但桥拒了（token 被吊销/桥没起来）：回落地址表，让用户看到的
-      // 仍是老路径的失败原因，而不是一句 iroh 专属错误。
-      debugPrint('[iroh] 隧道连接失败，回落地址表: $e');
-      onProgress?.call('iroh 隧道连不上，改走地址');
-      await stopIrohTunnel();
-    }
-  }
-
-  // 会合服务：连接前把桥此刻上报的地址并进候选表；拉不到就用缓存/老地址，绝不阻塞连接。
+  // 直连优先（2026-12-10 用户要求）：会合刷新后的局域网/公网地址能连就走地址，
+  // iroh 只在**直连全部不通**时兜底。
   final refreshed = await _withGiteeAccount(await applyRendezvous(host));
   final candidates = refreshed.candidates;
   EndpointSelection? selection;
   var target = refreshed.baseUrl;
+  final failures = <String>[];
+  var directUnreachable = false;
   if (shouldProbeCandidates(candidates)) {
     onProgress?.call('正在探活 ${candidates.length} 条候选地址…');
     selection = await selectEndpoint(
@@ -294,43 +284,62 @@ Future<HostConnectResult> connectHost(
     onProgress?.call(selection.note);
     final chosen = selection.chosen;
     if (chosen == null) {
-      // 地址都不通时兜底：设置里没开 iroh 也试一次（会合点带了 ticket 才有这条）。
-      if (shouldFallbackToIroh(
+      directUnreachable = true;
+    } else {
+      target = chosen;
+    }
+  }
+  if (!directUnreachable) {
+    try {
+      return await _retry(
+        host: refreshed,
+        token: token,
+        candidates: candidates,
+        start: target,
+        selection: selection,
+        failures: failures,
+      );
+    } on HostConnectException catch (e) {
+      debugPrint('[iroh] 直连失败，准备兜底: $e');
+      onProgress?.call('地址连不上，看看能不能走 iroh 隧道…');
+      failures.add(e.message);
+    }
+  }
+
+  // 只有一种情况值得起隧道：地址全灭（探活或握手都不通），且不是鉴权问题。
+  final authBlocked = failures.any(_looksAuthFailure);
+  if (!authBlocked &&
+      shouldFallbackToIroh(
         settingEnabled: appSettings.irohEnabled,
-        alreadyTried: irohTried,
         ticket: refreshed.irohTicket,
       )) {
-        onProgress?.call('地址都探不通，改用 iroh 隧道…');
-        final fallback = await _startIrohTunnel(
-          refreshed.irohTicket,
-          force: true,
-          onProgress: onProgress,
-        );
-        if (fallback != null) {
-          try {
-            return await _connectOverIroh(refreshed, fallback, token);
-          } on Object catch (e) {
-            debugPrint('[iroh] 兜底连接失败，回落到报错: $e');
-            onProgress?.call('iroh 隧道连不上：$e');
-            await stopIrohTunnel();
-          }
-        }
+    onProgress?.call('改用 iroh 隧道…');
+    final fallback = await _startIrohTunnel(
+      refreshed.irohTicket,
+      force: true,
+      onProgress: onProgress,
+    );
+    if (fallback != null) {
+      try {
+        return await _connectOverIroh(refreshed, fallback, token);
+      } on Object catch (e) {
+        debugPrint('[iroh] 兜底连接失败: $e');
+        onProgress?.call('iroh 隧道连不上：$e');
+        await stopIrohTunnel();
+        failures.add('iroh 隧道：$e');
       }
-      // 探活全失败就别再白等握手超时：直接说清是哪一层不通。
-      throw HostConnectException(
-        '这些地址都探不通（/api/v1/healthz 无响应）',
-        note: selection.note,
-      );
     }
-    target = chosen;
+  } else if (directUnreachable &&
+      !authBlocked &&
+      refreshed.irohTicket != null) {
+    failures.add('iroh 隧道未启用（设置里打开「启用 iroh 隧道」）');
   }
-  return _retry(
-    host: refreshed,
-    token: token,
-    candidates: candidates,
-    start: target,
-    selection: selection,
-    failures: <String>[],
+
+  throw HostConnectException(
+    directUnreachable
+        ? '这些地址都探不通（/api/v1/healthz 无响应）'
+        : (failures.isEmpty ? '连接失败' : failures.join('；')),
+    note: selection?.note ?? '',
   );
 }
 

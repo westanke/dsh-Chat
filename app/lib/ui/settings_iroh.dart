@@ -22,7 +22,7 @@ class _IrohSection extends StatelessWidget {
         _SwitchRow(
           colors: c,
           title: '启用 iroh 隧道',
-          description: '有 iroh ticket 的桥会先在 App 内建 iroh 隧道，失败自动回落地址表。',
+          description: '局域网/公网地址都连不上时，再用 iroh 隧道兜底；地址能连就只走地址。',
           value: appSettings.irohEnabled,
           onChanged: (v) {
             appSettings.setIrohEnabled(v);
@@ -44,6 +44,7 @@ class _IrohSection extends StatelessWidget {
           ),
           child: Text(
             'iroh 只在配置码带 ticket 时可用（桥开启并已拿到 ticket）。'
+            '局域网能直连时不走隧道，它只作兜底。'
             '自建中继必须是 https 地址；数据经中继时中继能看到流量元信息。',
             style: DsTypography.caption.copyWith(color: c.labelTertiary),
           ),

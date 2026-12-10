@@ -292,6 +292,13 @@ CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工�
   `POST /api/v1/devices/auto-pair`；设置开关只决定**优先顺序**，地址全灭时关着也要兜底。
   新建主机的 id 用桥上报的那条地址做种子 —— iroh 回环端口每次启动都变，拿它当 id 会每次都新建记录。
 
+- `局域网优先，iroh 只兜底` —— 2026-12-10 用户口径：「在局域网下，走 iroh 和之前的要求不一致」。
+  旧实现是「设置里开着 iroh 且记录带 ticket 就先起隧道」，于是手机明明和桥同网段也绕中继打洞
+  （抽屉底部会显示 `iroh 隧道` 而不是局域网地址）。口径：`connectHost` 先按候选表探活并连直连地址，
+  **只有直连全灭**（探活或握手都失败）才尝试 iroh；鉴权类失败（`TOKEN_INVALID`/令牌/401）不再起隧道
+  白等 20s。设置开关语义随之改为「允许在地址全灭时兜底」，关掉时错误文案会提示去打开。
+  回归用例：`app/test/host_connect_iroh_test.dart` 的 `shouldFallbackToIroh` 组。
+
 - `iroh 探活超时` —— 隧道起来后要先经公网中继建 QUIC 再打洞，首字节实测 1.5–5.4s（同网段 direct 10–20ms）。
   `IrohLauncher` 原来单次探活 3s（`_defaultProbe(..., Duration(seconds:3))`）必然判死、
   拖到 `probeTimeout` 20s 后回落地址表，表现为「界面一直停在『正在建立 iroh 隧道…』、桥侧一条

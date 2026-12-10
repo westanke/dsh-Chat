@@ -36,7 +36,26 @@ void main() {
   testWidgets('显示传入的主机名与连接地址', (tester) async {
     await pumpFooter(tester, label: 'wangke-PC');
     expect(find.text('wangke-PC'), findsOneWidget);
-    expect(find.text('192.168.1.126:3090'), findsOneWidget);
+    expect(find.text('192.168.1.126'), findsOneWidget);
+  });
+
+  testWidgets('非默认端口才显示端口', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SessionsDrawerFooter(
+            colors: const DsColors(false),
+            label: 'Def-4C8G11700',
+            connectionLabel: '10.22.29.60:1838',
+            connected: true,
+            onOpenSettings: () {},
+            onSwitchHost: () {},
+            onClose: () {},
+          ),
+        ),
+      ),
+    );
+    expect(find.text('10.22.29.60:1838'), findsOneWidget);
   });
 
   testWidgets('回环地址显示成「iroh 隧道」', (tester) async {

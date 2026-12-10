@@ -39,14 +39,17 @@ class SessionsDrawerFooter extends StatelessWidget {
   /// 推挤式抽屉关闭回调（见 SessionsDrawer.onClose 注释）。
   final VoidCallback onClose;
 
-  /// 第二行的文字：左边那颗绿/红点已经表示「连上了」，不再重复「连接服务」四个字
-  /// （288dp 抽屉里它会把地址挤成 `127....`）。回环地址意味着走 iroh 隧道、端口没意义，
-  /// 所以只写「iroh 隧道」；其余显示 host:port。
+  /// 第二行的文字（288dp 抽屉只有 ~285px 可用，放不下 `host:port` 整段）：
+  /// - 回环地址 = 走 iroh 隧道，端口每次启动都变，写「iroh 隧道」；
+  /// - 其余只写 host，`3090`（默认端口）不写，避免被截成 `192.168.1.126:...`。
   String get _statusText {
-    final host = connectionLabel.split(':').first;
-    final loopback = host == '127.0.0.1' || host == 'localhost' ||
-        host == '[::1]';
-    return loopback ? 'iroh 隧道' : connectionLabel;
+    final parts = connectionLabel.split(':');
+    final host = parts.first;
+    if (host == '127.0.0.1' || host == 'localhost' || host == '[::1]') {
+      return 'iroh 隧道';
+    }
+    final port = parts.length > 1 ? parts.last : '';
+    return port.isEmpty || port == '3090' ? host : '$host:$port';
   }
 
   @override

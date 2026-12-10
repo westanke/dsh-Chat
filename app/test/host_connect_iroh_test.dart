@@ -28,11 +28,10 @@ void main() {
   });
 
   group('shouldFallbackToIroh', () {
-    test('设置关着、还没试过、有 ticket 才兜底', () {
+    test('设置开着、有 ticket 才兜底', () {
       expect(
         shouldFallbackToIroh(
-          settingEnabled: false,
-          alreadyTried: false,
+          settingEnabled: true,
           ticket: 'abc@1.2.3.4:4433',
           platform: TargetPlatform.android,
         ),
@@ -40,20 +39,10 @@ void main() {
       );
     });
 
-    test('设置开着时那条优先路径已经试过，不再重复', () {
-      expect(
-        shouldFallbackToIroh(
-          settingEnabled: true,
-          alreadyTried: false,
-          ticket: 'abc@1.2.3.4:4433',
-          platform: TargetPlatform.android,
-        ),
-        isFalse,
-      );
+    test('设置关着就不起隧道（错误文案会提示去打开）', () {
       expect(
         shouldFallbackToIroh(
           settingEnabled: false,
-          alreadyTried: true,
           ticket: 'abc@1.2.3.4:4433',
           platform: TargetPlatform.android,
         ),
@@ -64,9 +53,16 @@ void main() {
     test('没有 ticket 时不空转起隧道', () {
       expect(
         shouldFallbackToIroh(
-          settingEnabled: false,
-          alreadyTried: false,
+          settingEnabled: true,
           ticket: null,
+          platform: TargetPlatform.android,
+        ),
+        isFalse,
+      );
+      expect(
+        shouldFallbackToIroh(
+          settingEnabled: true,
+          ticket: '   ',
           platform: TargetPlatform.android,
         ),
         isFalse,
