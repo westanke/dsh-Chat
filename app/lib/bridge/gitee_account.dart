@@ -107,6 +107,9 @@ class GiteeDiscovery {
     required this.updatedAt,
     required this.autoPairKey,
     this.irohTicket,
+    this.deviceId = '',
+    this.bridgeVersion = '',
+    this.manifestPath,
   });
 
   final GiteeTokens tokens;
@@ -114,6 +117,15 @@ class GiteeDiscovery {
   final String deviceName;
   final String updatedAt;
   final String autoPairKey;
+
+  /// 桥的 deviceId（会合文件里的稳定 id）：多服务端时用它区分「同一台桥的新旧记录」。
+  final String deviceId;
+
+  /// 桥版本（只用于列表展示，老桥没有就是空串）。
+  final String bridgeVersion;
+
+  /// 这台桥的清单文件路径（`hosts/<hash>.json`）；老桥回落 `state.json` 时是它。
+  final String? manifestPath;
 
   /// 桥当前 iroh 端点的 ticket（`endpoint…`）。会合文件里带了就用，
   /// 不带说明 bridge 没开隧道（或刚开还没拿到）——此时照旧只走地址。
@@ -199,33 +211,42 @@ Future<GiteeDiscovery> loginWithGiteeToken(String token) async {
         DateTime.now().add(const Duration(days: 3650)).millisecondsSinceEpoch,
     login: login,
   );
-  final state = await _fetchState(tokens);
+  final hosts = await _fetchHostList(tokens);
   await GiteeAccountStore.save(tokens);
-  return GiteeDiscovery(
-    tokens: tokens,
-    addresses: state.addresses,
-    deviceName: state.deviceName,
-    updatedAt: state.updatedAt,
-    autoPairKey: state.autoPairKey,
-    irohTicket: state.irohTicket,
+  return hosts.first;
+}
+
+/// 令牌模式：一次拿回该账号下全部桥（多服务端），按更新时间从新到旧。
+Future<List<GiteeDiscovery>> loginWithGiteeTokenHosts(String token) async {
+  final access = token.trim();
+  if (access.isEmpty) throw GiteeAccountException('请填写 Gitee 令牌');
+  final login = await _fetchLogin(access);
+  final tokens = GiteeTokens(
+    accessToken: access,
+    refreshToken: '',
+    expiresAt:
+        DateTime.now().add(const Duration(days: 3650)).millisecondsSinceEpoch,
+    login: login,
   );
+  final hosts = await _fetchHostList(tokens);
+  await GiteeAccountStore.save(tokens);
+  return hosts;
 }
 
 /// 已登录则直接拉地址；令牌过期先 refresh。
 Future<GiteeDiscovery> discoverRendezvous() async {
+  final hosts = await discoverRendezvousHosts();
+  return hosts.first;
+}
+
+/// 已登录则拉回该账号下全部桥（多服务端）：先列 `hosts/`，老桥回落 `state.json`。
+Future<List<GiteeDiscovery>> discoverRendezvousHosts() async {
   var tokens = await GiteeAccountStore.load();
   if (tokens == null) throw GiteeAccountException('还没有登录 Gitee');
   tokens = await _ensureFresh(tokens);
-  final state = await _fetchState(tokens);
+  final hosts = await _fetchHostList(tokens);
   await GiteeAccountStore.save(tokens);
-  return GiteeDiscovery(
-    tokens: tokens,
-    addresses: state.addresses,
-    deviceName: state.deviceName,
-    updatedAt: state.updatedAt,
-    autoPairKey: state.autoPairKey,
-    irohTicket: state.irohTicket,
-  );
+  return hosts;
 }
 
 /// 用私有仓库下发的 autoPairKey 直接换设备令牌（不需要一次性配对码）。
@@ -395,7 +416,11 @@ class _RendezvousState {
     this.updatedAt,
     this.autoPairKey, {
     this.irohTicket,
+    this.deviceId = '',
+    this.bridgeVersion = '',
+    this.manifestPath,
   });
+
   final List<String> addresses;
   final String deviceName;
   final String updatedAt;
@@ -403,21 +428,88 @@ class _RendezvousState {
 
   /// `state.json` 的 `iroh.ticket`；没有该字段就是 null（桥没开隧道）。
   final String? irohTicket;
+  final String deviceId;
+  final String bridgeVersion;
+  final String? manifestPath;
+
+  GiteeDiscovery toDiscovery(GiteeTokens tokens) => GiteeDiscovery(
+    tokens: tokens,
+    addresses: addresses,
+    deviceName: deviceName,
+    updatedAt: updatedAt,
+    autoPairKey: autoPairKey,
+    irohTicket: irohTicket,
+    deviceId: deviceId,
+    bridgeVersion: bridgeVersion,
+    manifestPath: manifestPath,
+  );
 }
 
-Future<_RendezvousState> _fetchState(GiteeTokens tokens) async {
-  final path = '/api/v5/repos/${tokens.login}/$giteeRendezvousRepo/contents/state.json';
-  Map<String, dynamic> json;
+/// 该账号下**全部**桥：先列 `hosts/`（多服务端，每台一份），再补 `state.json`。
+///
+/// `state.json` 只有一份、会被后发布的桥覆盖，所以它只当「还没升级的老桥」兜底；
+/// 按 `deviceId` 去重时它不会顶掉 `hosts/` 里的同一条。
+Future<List<GiteeDiscovery>> _fetchHostList(GiteeTokens tokens) async {
+  final base = '/api/v5/repos/${tokens.login}/$giteeRendezvousRepo/contents';
+  Map<String, dynamic>? legacy;
+  GiteeAccountException? legacyError;
   try {
-    json = await _giteeGet(path, tokens.accessToken);
+    legacy = await _giteeGet('$base/state.json', tokens.accessToken);
   } on GiteeAccountException catch (e) {
-    if (e.message.contains('404')) {
+    legacyError = e;
+  }
+
+  final out = <GiteeDiscovery>[];
+  final seen = <String>{};
+  dynamic dir;
+  try {
+    dir = await _giteeGetRaw('$base/hosts', tokens.accessToken);
+  } on GiteeAccountException {
+    dir = null; // 老账号还没有 hosts/：正常回落 state.json
+  }
+  if (dir is List) {
+    for (final entry in dir.whereType<Map>()) {
+      final path = entry['path'] as String?;
+      final type = entry['type'] as String?;
+      if (path == null || !path.endsWith('.json')) continue;
+      if (type != null && type != 'file') continue;
+      try {
+        final file = await _giteeGet('$base/$path', tokens.accessToken);
+        final state = _stateFromContent(file, manifestPath: path);
+        if (state.deviceId.isNotEmpty && !seen.add(state.deviceId)) continue;
+        out.add(state.toDiscovery(tokens));
+      } on GiteeAccountException {
+        continue; // 单份坏文件不拖垮整张表
+      }
+    }
+  }
+  if (legacy != null) {
+    try {
+      final state = _stateFromContent(legacy, manifestPath: 'state.json');
+      if (state.deviceId.isEmpty || seen.add(state.deviceId)) {
+        out.add(state.toDiscovery(tokens));
+      }
+    } on GiteeAccountException {
+      // 坏 state.json 不影响 hosts/ 的结果
+    }
+  }
+  if (out.isEmpty) {
+    if (legacyError != null && legacyError.message.contains('404')) {
       throw GiteeAccountException(
         '找不到会合仓库 ${tokens.login}/$giteeRendezvousRepo，先在桥面板登录同一账号',
       );
     }
-    rethrow;
+    throw GiteeAccountException('会合仓库里还没有服务端清单：先在桥面板开启上报');
   }
+  out.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  return out;
+}
+
+/// contents API 的单份文件 → 明文 state（`content` 是 base64，可能带换行）。
+_RendezvousState _stateFromContent(
+  Map<String, dynamic> json, {
+  required String manifestPath,
+}) {
   final content = json['content'] as String? ?? '';
   final decoded = utf8.decode(base64.decode(content.replaceAll('\n', '')));
   final state = jsonDecode(decoded);
@@ -441,7 +533,32 @@ Future<_RendezvousState> _fetchState(GiteeTokens tokens) async {
     state['updatedAt'] as String? ?? '',
     autoPairKey,
     irohTicket: irohTicket,
+    deviceId: state['deviceId'] as String? ?? '',
+    bridgeVersion: state['bridge'] as String? ?? '',
+    manifestPath: manifestPath,
   );
+}
+
+dynamic _giteeGetRaw(String path, String access) async {
+  final client = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 15);
+  try {
+    final request = await client.getUrl(Uri.parse('https://gitee.com$path'));
+    request.headers.set('Authorization', 'token $access');
+    final response = await request.close();
+    final body = await response.transform(utf8.decoder).join();
+    if (response.statusCode != 200) {
+      final message = response.statusCode == 401
+          ? 'Gitee 令牌无效或没有私有仓库读权限（令牌需勾选 projects）'
+          : response.statusCode == 404
+              ? 'Gitee 返回 404'
+              : 'Gitee 接口返回 ${response.statusCode}';
+      throw GiteeAccountException(message);
+    }
+    return jsonDecode(body);
+  } finally {
+    client.close(force: true);
+  }
 }
 
 Future<Map<String, dynamic>> _giteeGet(String path, String access) async {

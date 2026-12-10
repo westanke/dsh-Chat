@@ -52,11 +52,15 @@ class ChatPage extends StatefulWidget {
     required this.state,
     required this.colors,
     required this.onOpenSettings,
+    this.onSwitchHost,
   });
 
   final ChatState state;
   final DsColors colors;
   final VoidCallback onOpenSettings;
+
+  /// 抽屉「切换主机」：打开主机列表（多服务端）。不传时抽屉按老行为回落设置页。
+  final VoidCallback? onSwitchHost;
 
   @override
   State<ChatPage> createState() => _ChatPageState();
@@ -291,6 +295,7 @@ class _ChatPageState extends State<ChatPage>
           state: st,
           colors: c,
           onOpenSettings: widget.onOpenSettings,
+          onSwitchHost: widget.onSwitchHost,
           onClose: _closeDrawer,
           width: cls.sidebarWidth,
         ),

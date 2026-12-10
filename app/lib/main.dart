@@ -251,6 +251,118 @@ class _AppRootState extends State<_AppRoot> {
     unawaited(state.openSessionById(sid));
   }
 
+  /// 抽屉「切换主机」：列本地主机（多服务端），点一台就换过去重连。
+  Future<void> _openHosts() async {
+    final hosts = await DshHosts.load();
+    if (!mounted) return;
+    final action = await showModalBottomSheet<_HostAction>(
+      context: context,
+      backgroundColor: widget.colors.bgLayer1,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.only(bottom: 12),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
+              child: Text(
+                '切换主机',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: widget.colors.labelPrimary,
+                ),
+              ),
+            ),
+            for (final h in hosts)
+              ListTile(
+                leading: Icon(Icons.dns_outlined, color: widget.colors.labelSecondary),
+                title: Text(
+                  h.displayName.isEmpty ? 'DSH Bridge' : h.displayName,
+                  style: TextStyle(color: widget.colors.labelPrimary),
+                ),
+                subtitle: Text(
+                  h.baseUrl,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: widget.colors.labelSecondary),
+                ),
+                trailing: IconButton(
+                  tooltip: '移除',
+                  icon: Icon(Icons.delete_outline, color: widget.colors.labelTertiary),
+                  onPressed: () => Navigator.of(sheet).pop(_HostAction.remove(h)),
+                ),
+                onTap: () => Navigator.of(sheet).pop(_HostAction.switchTo(h)),
+              ),
+            ListTile(
+              leading: Icon(Icons.add, color: widget.colors.labelSecondary),
+              title: Text('添加主机', style: TextStyle(color: widget.colors.labelPrimary)),
+              onTap: () => Navigator.of(sheet).pop(const _HostAction.add()),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    if (action.addNew) {
+      _openConnectPage();
+      return;
+    }
+    final host = action.host;
+    if (host == null) return;
+    if (action.removeHost) {
+      await DshHosts.remove(host);
+      if (!mounted) return;
+      _openHosts();
+      return;
+    }
+    await _switchToHost(host);
+  }
+
+  /// 换一台主机：先连上新桥，成功后再拆旧的（失败时当前会话不丢）。
+  Future<void> _switchToHost(DshHost host) async {
+    final token = (host.token ?? DshCredentials.token)?.trim() ?? '';
+    if (token.isEmpty) {
+      _openConnectPage();
+      return;
+    }
+    try {
+      final result = await connectHost(host.copyWith(token: token));
+      await DshCredentials.save(baseUrl: result.host.baseUrl, token: token);
+      await DshHosts.upsert(result.host);
+      if (!mounted) {
+        result.gateway.dispose();
+        return;
+      }
+      _chatState?.dispose();
+      _gateway?.dispose();
+      _onReady(result.gateway);
+    } on Object catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('连不上 ${host.displayName}：$e')),
+      );
+    }
+  }
+
+  /// 从主机列表进「添加主机」：配对成功后直接替换当前会话。
+  void _openConnectPage() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => ConnectPage(
+          colors: widget.colors,
+          onReady: (gateway) {
+            Navigator.of(routeContext).pop();
+            _chatState?.dispose();
+            _gateway?.dispose();
+            _onReady(gateway);
+          },
+        ),
+      ),
+    );
+  }
+
   /// 从抽屉进入设置页；设置页只读展示 hello 帧里的连接/设备信息。
   void _openSettings() {
     Navigator.of(context).push(
@@ -286,6 +398,7 @@ class _AppRootState extends State<_AppRoot> {
         state: chatState,
         colors: widget.colors,
         onOpenSettings: _openSettings,
+        onSwitchHost: _openHosts,
       );
     }
     return ConnectPage(onReady: _onReady, colors: widget.colors);
@@ -300,4 +413,15 @@ class _AppRootState extends State<_AppRoot> {
     _gateway?.dispose();
     super.dispose();
   }
+}
+
+/// 主机列表里的一次选择：切换 / 移除 / 添加。
+class _HostAction {
+  const _HostAction.switchTo(DshHost this.host) : addNew = false, removeHost = false;
+  const _HostAction.remove(DshHost this.host) : addNew = false, removeHost = true;
+  const _HostAction.add() : host = null, addNew = true, removeHost = false;
+
+  final DshHost? host;
+  final bool addNew;
+  final bool removeHost;
 }

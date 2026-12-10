@@ -168,7 +168,18 @@ Future<({String baseUrl, String token})?> autoPairOverIroh(
 /// `RendezvousPayload.iroh`），客户端只有连之前那一次机会把它落到主机记录里 ——
 /// 少了这一步，`/remote iroh` 那边开着的隧道对手机就等于不存在。
 Future<DshHost> _withGiteeAccount(DshHost host) async {
-  final found = await _discoverIfLoggedIn();
+  final all = await _discoverHostsIfLoggedIn();
+  if (all == null || all.isEmpty) return host;
+  // 多服务端：只认**同一条清单**里的地址。以前无条件并入 `state.json` 的地址，
+  // 两台桥同账号时会把 baseUrl 改成另一台的（令牌随即 4001 TOKEN_INVALID）。
+  GiteeDiscovery? found;
+  for (final h in all) {
+    if (host.rendezvousPath != null && h.manifestPath == host.rendezvousPath) {
+      found = h;
+      break;
+    }
+  }
+  if (found == null && all.length == 1) found = all.first;
   if (found == null) return host;
   final merged = <String>[];
   for (final url in [...found.addresses, ...host.candidates]) {
@@ -184,12 +195,12 @@ Future<DshHost> _withGiteeAccount(DshHost host) async {
   );
 }
 
-/// 已登录就拉一次会合点；没登录、网络失败、令牌失效都返回 null（不打扰连接）。
-Future<GiteeDiscovery?> _discoverIfLoggedIn() async {
+/// 已登录就拉该账号下全部桥；没登录、网络失败、令牌失效都返回 null（不打扰连接）。
+Future<List<GiteeDiscovery>?> _discoverHostsIfLoggedIn() async {
   final tokens = await GiteeAccountStore.load();
   if (tokens == null) return null;
   try {
-    return await discoverRendezvous();
+    return await discoverRendezvousHosts();
   } on Object {
     return null;
   }

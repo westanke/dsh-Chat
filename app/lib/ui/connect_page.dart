@@ -397,6 +397,58 @@ class _ConnectPageState extends State<ConnectPage> {
     return [...usable.map((p) => p.address), ...dead];
   }
 
+  /// 多服务端：让用户从该账号下的桥里挑一台。返回 null 表示取消。
+  Future<GiteeDiscovery?> _pickRendezvousHost(List<GiteeDiscovery> hosts) async {
+    return showModalBottomSheet<GiteeDiscovery>(
+      context: context,
+      backgroundColor: c.bgLayer1,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(0, 4, 0, 12),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+              child: Text(
+                '发现 ${hosts.length} 台服务端',
+                style: TextStyle(
+                  fontSize: DsTypography.h4.fontSize,
+                  fontWeight: FontWeight.w600,
+                  color: c.labelPrimary,
+                ),
+              ),
+            ),
+            for (final h in hosts)
+              ListTile(
+                leading: Icon(
+                  Icons.dns_outlined,
+                  color: c.labelSecondary,
+                ),
+                title: Text(
+                  h.deviceName.isEmpty ? 'DSH Bridge' : h.deviceName,
+                  style: TextStyle(color: c.labelPrimary),
+                ),
+                subtitle: Text(
+                  [
+                    if (h.bridgeVersion.isNotEmpty) '桥 ${h.bridgeVersion}',
+                    '${h.addresses.length} 个地址',
+                    if (h.updatedAt.length >= 16)
+                      h.updatedAt.substring(0, 16).replaceFirst('T', ' '),
+                  ].join(' · '),
+                  style: TextStyle(color: c.labelSecondary),
+                ),
+                trailing: h.irohTicket != null
+                    ? Icon(Icons.bolt, size: 18, color: c.labelSecondary)
+                    : null,
+                onTap: () => Navigator.of(sheetContext).pop(h),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// 用同一个 Gitee 账号自动拉地址：登录 → 读私有仓库 `state.json`。
   /// 首次仍要配对一次（桥面板的配对码），之后地址变了自动跟上。
   Future<void> _giteeDiscover() => _discoverConnect(useToken: false);
@@ -413,9 +465,9 @@ class _ConnectPageState extends State<ConnectPage> {
       _probeNote = useToken ? '正在用令牌读会合仓库…' : '正在登录 Gitee…';
     });
     try {
-      late final GiteeDiscovery found;
+      late final List<GiteeDiscovery> foundHosts;
       if (useToken) {
-        found = await loginWithGiteeToken(_giteeToken.text);
+        foundHosts = await loginWithGiteeTokenHosts(_giteeToken.text);
         await RendezvousStore.saveToken(_giteeToken.text.trim());
       } else {
         final saved = await GiteeAccountStore.load();
@@ -424,33 +476,68 @@ class _ConnectPageState extends State<ConnectPage> {
         }
         if (!mounted) return;
         setState(() => _probeNote = '正在拉取会合地址…');
-        found = await discoverRendezvous();
+        foundHosts = await discoverRendezvousHosts();
       }
       if (!mounted) return;
+      // 同一个 Gitee 账号下可能有多台桥：列出名字/版本让用户挑，别默认连最近的
+      // 那台（另一台才是他要的时，自动选等于替他做错决定）。
+      final GiteeDiscovery found;
+      if (foundHosts.length > 1) {
+        final picked = await _pickRendezvousHost(foundHosts);
+        if (!mounted) return;
+        if (picked == null) {
+          setState(() {
+            _busy = false;
+            _probeNote = null;
+          });
+          return;
+        }
+        found = picked;
+        setState(() => _probeNote = '正在连接 ${found.deviceName}…');
+      } else {
+        found = foundHosts.first;
+      }
       final firstAddress = found.addresses.isEmpty ? '' : found.addresses.first;
       if (firstAddress.isNotEmpty) _host.text = firstAddress;
-      final connected = _hosts
+      // 只有**同一台**桥的历史记录才能复用它的令牌：多服务端时拿别的桥的
+      // 令牌去连这一台，必然 401「配对令牌已失效」（真机踩过）。按清单路径认，
+      // 老记录没有路径时只在「账号下只有一台」的情况下复用。
+      final withToken = _hosts
           .where((h) => (h.token ?? '').isNotEmpty)
           .toList();
-      if (connected.isNotEmpty) {
+      DshHost? saved;
+      for (final h in withToken) {
+        if (h.rendezvousPath != null && h.rendezvousPath == found.manifestPath) {
+          saved = h;
+          break;
+        }
+      }
+      if (saved == null &&
+          withToken.length == 1 &&
+          (found.manifestPath == null ||
+              found.manifestPath == 'state.json' ||
+              withToken.first.rendezvousPath == null)) {
+        saved = withToken.first;
+      }
+      if (saved != null) {
         final fallbackBase = firstAddress.isNotEmpty
             ? firstAddress
-            : connected.first.baseUrl;
+            : saved.baseUrl;
         final merged = DshHost(
-          id: connected.first.id,
-          displayName: connected.first.displayName,
+          id: saved.id,
+          displayName: found.deviceName.isNotEmpty
+              ? found.deviceName
+              : saved.displayName,
           baseUrl: fallbackBase,
-          token: connected.first.token,
-          lastUsedAt: connected.first.lastUsedAt,
+          token: saved.token,
+          lastUsedAt: saved.lastUsedAt,
           endpoints: [
             ...found.addresses,
-            ...connected.first.candidates.where(
-              (c) => !found.addresses.contains(c),
-            ),
+            ...saved.candidates.where((c) => !found.addresses.contains(c)),
           ],
           preferredEndpoint: fallbackBase,
-          rendezvousPath: connected.first.rendezvousPath,
-          irohTicket: found.irohTicket ?? connected.first.irohTicket,
+          rendezvousPath: found.manifestPath ?? saved.rendezvousPath,
+          irohTicket: found.irohTicket ?? saved.irohTicket,
         );
         await _connectHost(merged);
       } else {
@@ -514,6 +601,7 @@ class _ConnectPageState extends State<ConnectPage> {
             if (overIroh && !found.addresses.contains(base)) base,
           ],
           preferredEndpoint: base,
+          rendezvousPath: found.manifestPath,
           irohTicket: found.irohTicket,
         );
         await _connectHost(host);
