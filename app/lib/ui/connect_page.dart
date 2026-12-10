@@ -325,6 +325,28 @@ class _ConnectPageState extends State<ConnectPage> {
     }
   }
 
+  /// 地址全不通时的最后一手：用会合点的 iroh ticket 起隧道，在本地回环上自动配对。
+  ///
+  /// 开关关着也试——设置里的「iroh」管的是优先顺序，不是「允许不允许」；
+  /// 不试的话，只有 iroh 的桥永远拿不到设备令牌（用户 2026-12-10 的现场）。
+  Future<({String baseUrl, String token})?> _autoPairOverIroh(
+    GiteeDiscovery found,
+  ) async {
+    if (!canAutoPairOverIroh(found.irohTicket)) return null;
+    _onProgress('地址都连不上，正在用 iroh 隧道配对…');
+    try {
+      return await autoPairOverIroh(
+        found.irohTicket!,
+        key: found.autoPairKey,
+        deviceName: DshDevice.displayName,
+        onProgress: _onProgress,
+      );
+    } on Object catch (e) {
+      _onProgress('iroh 隧道配对失败：$e');
+      return null;
+    }
+  }
+
   /// 先探活再排序：谁快用谁。IPv6 可直连时给一点偏好（同城/同网通常快于绕隧道的
   /// 公网往返）：只要 IPv6 的 RTT 不比最快的慢超过 60ms，就排到前面。
   /// 全部不可达时保持原顺序返回，让后续逐条尝试并报每条的原因。
@@ -405,15 +427,19 @@ class _ConnectPageState extends State<ConnectPage> {
         found = await discoverRendezvous();
       }
       if (!mounted) return;
-      _host.text = found.addresses.first;
+      final firstAddress = found.addresses.isEmpty ? '' : found.addresses.first;
+      if (firstAddress.isNotEmpty) _host.text = firstAddress;
       final connected = _hosts
           .where((h) => (h.token ?? '').isNotEmpty)
           .toList();
       if (connected.isNotEmpty) {
+        final fallbackBase = firstAddress.isNotEmpty
+            ? firstAddress
+            : connected.first.baseUrl;
         final merged = DshHost(
           id: connected.first.id,
           displayName: connected.first.displayName,
-          baseUrl: found.addresses.first,
+          baseUrl: fallbackBase,
           token: connected.first.token,
           lastUsedAt: connected.first.lastUsedAt,
           endpoints: [
@@ -422,7 +448,7 @@ class _ConnectPageState extends State<ConnectPage> {
               (c) => !found.addresses.contains(c),
             ),
           ],
-          preferredEndpoint: found.addresses.first,
+          preferredEndpoint: fallbackBase,
           rendezvousPath: connected.first.rendezvousPath,
           irohTicket: found.irohTicket ?? connected.first.irohTicket,
         );
@@ -449,6 +475,17 @@ class _ConnectPageState extends State<ConnectPage> {
             failures.add('$address：连不上');
           }
         }
+        // 另一台电脑的桥常常只开了 iroh（局域网/公网入口都不可达），
+        // 这时地址全灭但会合点带着 ticket —— 起隧道在回环上配对，别让用户卡死。
+        var overIroh = false;
+        if (token == null || base == null) {
+          final via = await _autoPairOverIroh(found);
+          if (via != null) {
+            token = via.token;
+            base = via.baseUrl;
+            overIroh = true;
+          }
+        }
         if (!mounted) return;
         if (token == null || base == null) {
           setState(() {
@@ -459,15 +496,23 @@ class _ConnectPageState extends State<ConnectPage> {
           });
           return;
         }
+        // iroh 的 baseUrl 每次启动端口都变，不能拿它当主机 id：
+        // 用桥上报的第一条地址做稳定 id，下次启动仍落到同一条记录。
+        final idSeed = overIroh
+            ? (firstAddress.isEmpty ? found.deviceName : firstAddress)
+            : base;
         final host = DshHost(
-          id: DshHost.stableId(base),
+          id: DshHost.stableId(idSeed),
           displayName: found.deviceName.isEmpty
               ? 'DSH Bridge'
               : found.deviceName,
           baseUrl: base,
           token: token,
           lastUsedAt: DateTime.now().millisecondsSinceEpoch,
-          endpoints: found.addresses,
+          endpoints: [
+            ...found.addresses,
+            if (overIroh && !found.addresses.contains(base)) base,
+          ],
           preferredEndpoint: base,
           irohTicket: found.irohTicket,
         );

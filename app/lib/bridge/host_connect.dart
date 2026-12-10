@@ -49,17 +49,40 @@ Future<void> stopIrohTunnel() async {
   await t?.stop();
 }
 
+/// 自动配对阶段能不能用会合点的 ticket 起 iroh。
+///
+/// 判据只看「有没有 ticket + 平台能不能跑」：设置开关管的是**优先**，不是**允许**——
+/// 另一台电脑的桥只开了 iroh 时，开关默认关着也必须能配对，否则用户永远拿不到设备令牌
+/// （连接页就停在「地址拿到了，但自动配对失败」）。
+bool canAutoPairOverIroh(String? ticket, [TargetPlatform? platform]) {
+  final t = DshHost.cleanTicket(ticket);
+  return t != null && irohPlatformSupported(platform);
+}
+
+/// 地址表全失败后，要不要再兜底试一次 iroh（设置关着也算「该试」）。
+bool shouldFallbackToIroh({
+  required bool settingEnabled,
+  required bool alreadyTried,
+  String? ticket,
+  TargetPlatform? platform,
+}) =>
+    !settingEnabled &&
+    !alreadyTried &&
+    canAutoPairOverIroh(ticket, platform);
+
 /// iroh 隧道能给出的本地 baseUrl；不该用/用不了时返回 null。
 ///
 /// 判据顺序（任何一条不满足就回落旧路径，绝不让实验通道把连接搞挂）：
-/// 设置里开着 → 主机记录里有 ticket → 平台能 fork/exec → sidecar 起来且端到端能打通。
-Future<String?> _irohBaseUrl(
-  DshHost host, {
+/// 有 ticket → 平台能 fork/exec（或进程内 JNI/FFI）→ sidecar 起来且端到端能打通。
+/// [force] 为真时忽略设置开关，只在「地址都不通」的兜底路径里用。
+Future<String?> _startIrohTunnel(
+  String? rawTicket, {
+  bool force = false,
   void Function(String message)? onProgress,
 }) async {
-  if (!appSettings.irohEnabled) return null;
-  final ticket = host.irohTicket;
-  if (ticket == null || ticket.isEmpty) return null;
+  final ticket = DshHost.cleanTicket(rawTicket);
+  if (ticket == null) return null;
+  if (!force && !appSettings.irohEnabled) return null;
   if (!irohPlatformSupported()) {
     onProgress?.call('当前平台不支持 iroh 隧道，改走地址');
     return null;
@@ -69,6 +92,12 @@ Future<String?> _irohBaseUrl(
   if (relayMode == IrohRelayMode.custom && !validIrohRelayUrl(relayUrl)) {
     onProgress?.call('自建中继地址无效（必须 https），改走地址');
     return null;
+  }
+  // 同一个 ticket 的隧道还活着就复用：自动配对刚起过一条，紧接着的 connectHost
+  // 别把它停掉重建（重建要再等一次 QUIC 打洞）。
+  final active = _activeIroh;
+  if (active != null && active.running && active.ticket == ticket) {
+    return active.baseUrl;
   }
   await stopIrohTunnel();
   // Android 走 App 进程内的 JNI（子进程拿不到 Android context，iroh 的网卡枚举会 panic）；
@@ -96,6 +125,38 @@ Future<String?> _irohBaseUrl(
   } on IrohLaunchException catch (e) {
     debugPrint('[iroh] $e');
     onProgress?.call('iroh 隧道失败：$e，改走地址');
+    return null;
+  }
+}
+
+/// [connectHost] 的优先路径：设置里开着才先走 iroh。
+Future<String?> _irohBaseUrl(
+  DshHost host, {
+  void Function(String message)? onProgress,
+}) =>
+    _startIrohTunnel(host.irohTicket, onProgress: onProgress);
+
+/// 首次连接（还没有设备令牌）时，用会合点下发的 ticket 起隧道，在本地回环上自动配对。
+///
+/// 为什么不能只靠 [connectHost]：那条路要求已有 token；而「地址拿到了但自动配对失败」
+/// 正是另一台电脑的桥只开了 iroh、直连地址全不可达的现场，此时没有别的地方能用 ticket。
+Future<({String baseUrl, String token})?> autoPairOverIroh(
+  String ticket, {
+  required String key,
+  required String deviceName,
+  void Function(String message)? onProgress,
+}) async {
+  final base = await _startIrohTunnel(
+    ticket,
+    force: true,
+    onProgress: onProgress,
+  );
+  if (base == null) return null;
+  try {
+    final token = await autoPairWithBridge(base, key, deviceName);
+    return (baseUrl: base, token: token);
+  } on GiteeAccountException catch (e) {
+    onProgress?.call('iroh 隧道上自动配对失败：${e.message}');
     return null;
   }
 }
@@ -190,26 +251,13 @@ Future<HostConnectResult> connectHost(
   if (token == null || token.isEmpty) {
     throw HostConnectException('这条记录没有配对 token，请重新配对');
   }
-  // iroh 隧道（实验性）：开着且这张配置带 ticket 就先走它。失败一律回落下面的地址表。
+  // iroh 隧道（实验性）：设置里开着且这张配置带 ticket 就先走它。失败一律回落下面的地址表。
+  var irohTried = false;
   final irohBase = await _irohBaseUrl(host, onProgress: onProgress);
   if (irohBase != null) {
+    irohTried = true;
     try {
-      // iroh 隧道是本地回环地址，会被归成 lan（10s/8s）；但第一条请求要等 QUIC
-      // 打到对端（中继 1.3–2.5s + 打洞），实测首字节 1.5–5.4s，局域网预算偏紧。
-      const budget = EndpointTimeouts(
-        connect: Duration(seconds: 20),
-        hello: Duration(seconds: 15),
-      );
-      final gateway = GatewayClient(
-        baseUrl: irohBase,
-        connectTimeout: budget.connect,
-        helloTimeout: budget.hello,
-      )..token = token;
-      await gateway.connect();
-      return HostConnectResult(
-        gateway: gateway,
-        host: host.copyWith(baseUrl: irohBase, preferredEndpoint: irohBase),
-      );
+      return await _connectOverIroh(host, irohBase, token);
     } on Object catch (e) {
       // 隧道通了但桥拒了（token 被吊销/桥没起来）：回落地址表，让用户看到的
       // 仍是老路径的失败原因，而不是一句 iroh 专属错误。
@@ -234,6 +282,28 @@ Future<HostConnectResult> connectHost(
     onProgress?.call(selection.note);
     final chosen = selection.chosen;
     if (chosen == null) {
+      // 地址都不通时兜底：设置里没开 iroh 也试一次（会合点带了 ticket 才有这条）。
+      if (shouldFallbackToIroh(
+        settingEnabled: appSettings.irohEnabled,
+        alreadyTried: irohTried,
+        ticket: refreshed.irohTicket,
+      )) {
+        onProgress?.call('地址都探不通，改用 iroh 隧道…');
+        final fallback = await _startIrohTunnel(
+          refreshed.irohTicket,
+          force: true,
+          onProgress: onProgress,
+        );
+        if (fallback != null) {
+          try {
+            return await _connectOverIroh(refreshed, fallback, token);
+          } on Object catch (e) {
+            debugPrint('[iroh] 兜底连接失败，回落到报错: $e');
+            onProgress?.call('iroh 隧道连不上：$e');
+            await stopIrohTunnel();
+          }
+        }
+      }
       // 探活全失败就别再白等握手超时：直接说清是哪一层不通。
       throw HostConnectException(
         '这些地址都探不通（/api/v1/healthz 无响应）',
@@ -249,6 +319,28 @@ Future<HostConnectResult> connectHost(
     start: target,
     selection: selection,
     failures: <String>[],
+  );
+}
+
+/// 走 iroh 隧道建会话：首字节要等 QUIC 打洞，预算比局域网宽。
+Future<HostConnectResult> _connectOverIroh(
+  DshHost host,
+  String base,
+  String token,
+) async {
+  const budget = EndpointTimeouts(
+    connect: Duration(seconds: 20),
+    hello: Duration(seconds: 15),
+  );
+  final gateway = GatewayClient(
+    baseUrl: base,
+    connectTimeout: budget.connect,
+    helloTimeout: budget.hello,
+  )..token = token;
+  await gateway.connect();
+  return HostConnectResult(
+    gateway: gateway,
+    host: host.copyWith(baseUrl: base, preferredEndpoint: base),
   );
 }
 
