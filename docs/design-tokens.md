@@ -212,7 +212,6 @@ App 实测墨迹高（density 3.0）：H1 71px、H2 61px、H3 57px、正文 45px
 | 缩略图删除键直径 | `DsSpacing.composerImageRemoveSize` | 18.0 | 2026-12-03「预览不好点，一点就删除了」：缩略图点击改为看大图，删图只认这枚叉，故从 20 收小一档，把图面留给预览 |
 | 缩略图删除键命中区 | `DsSpacing.composerImageRemoveHit` | 24.0 | 原来补到 32，在 56dp 缩略图上等于盖住右上大半个方块，想点图预览却落在叉上。收成 24（Material 最小可点尺寸），只占角落一块 |
 | 「重新生成 / 失败重试」 | `ChatRetry.kt`（重发最后一条有正文用户消息） | 协议无 regenerate 帧、未接 fork → 采用「重新提问」语义；`lastUserTextBefore()` 纯函数跳过空正文，`regenerateAt(int)` / `retryLast()` |
-| 钉住的本轮提问卡 | `ChatItems.kt` 的 pinned prompt（对照 asulada/dsh-chat） | `DsSpacing.questionPinTopGap=4` / `questionPinPadV=6` / `questionPinPadH=10` / `questionPinRadius=10` / `questionPinMaxFraction=0.45`（展开态最多占视口 45%）/ `pinFadeHeight=18`（展开态底部渐隐）/ `questionPinLaneHeight=34`（正文视口让出的高度，卡片不盖行）；底色 `bgLayer1`、边框 `labelTertiary`、展开正文 `labelSecondary`、`small` 字号 |
 | 媒体块间距（图/视频/文件） | `DsSpacing.mediaGap` | 8.0 | 2026-12-08 视频内嵌批次：单条助手消息里多个媒体块（同轮抽的多帧）之间的竖向间距，与 `tabChipGap` 同档；视频控件行内间距也复用它 |
 | 停止运行 | `ChatHeader.kt` → WS `session-cancel` | `GatewayClient.cancelTurn(sessionId)` → `request('session-cancel', {'sessionId'})`；应答 `session-cancelled` 会回显 requestId（不在排除表）可 await |
 | 朗读 / 分享 | companion 无对应能力（全仓 grep 核实） | 官方 App 像素图标保留视觉，但明确 SnackBar「暂不支持」，不留 `() {}` 空实现 |

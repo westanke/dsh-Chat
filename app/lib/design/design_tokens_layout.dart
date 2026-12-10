@@ -69,17 +69,6 @@ class DsSpacing {
 
   // ── 钉住的本轮提问卡（2026-12-08，对照 asulada/dsh-chat）──
   /// 卡片距正文区顶部的距离。
-  static const questionPinTopGap = 4.0;
-  static const questionPinPadV = 6.0;
-  static const questionPinPadH = 10.0;
-  static const questionPinRadius = 10.0;
-  /// 展开态最多占视口比例（超过就在卡片内部滚）。
-  static const questionPinMaxFraction = 0.45;
-  /// 展开态底部渐隐带高度。
-  static const pinFadeHeight = 18.0;
-  /// 卡片出现时正文视口让出的高度（折叠态卡高 + 顶部间距）；
-  /// 让正文从卡片下方开始，卡片不盖住任何行。
-  static const questionPinLaneHeight = questionPinTopGap + 30.0;
 
   // ---- 输入条（官方 ref/md-shot-2-lists.png 像素实测）----
   /// 容器左右外边距：容器左缘 x36px≈12dp。

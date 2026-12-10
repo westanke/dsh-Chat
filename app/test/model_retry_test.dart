@@ -100,6 +100,7 @@ void main() {
           hasMoreHistory: false,
           historyTruncated: false,
           streamingProcess: null,
+          streamReasoning: '',
           maxTokensNotice: false,
           linkError: null,
         ),

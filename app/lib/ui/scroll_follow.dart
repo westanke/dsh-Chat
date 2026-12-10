@@ -95,39 +95,6 @@ bool shouldRepinAfterSettle({
   return extentNow > extentWhenScrollStarted + 0.5;
 }
 
-/// 一条提问行在**内容坐标**里的位置（上沿、下沿都相对内容起点）。
-///
-/// 用内容坐标而不是视口坐标：行滚远了会被回收（`currentContext` 变 null），
-/// 那时只能靠上一次量到的值判断「它是否已经翻到视口上方」。
-class QuestionPinCandidate {
-  const QuestionPinCandidate({
-    required this.key,
-    required this.top,
-    required this.bottom,
-  });
-
-  final String key;
-  final double top;
-  final double bottom;
-}
-
-/// 该在顶部钉哪一条提问：[candidates] 按行序（先旧后新）给出，返回**最后一条
-/// 已完全滚到视口上方**的提问主键，都没有则 null。
-///
-/// 往上翻历史时卡片要跟着换：翻到哪一轮，顶部就该是那一轮的提问，
-/// 而不是永远挂着最新的那句。
-String? pickPinnedQuestion({
-  required List<QuestionPinCandidate> candidates,
-  required double scrollOffset,
-}) {
-  String? picked;
-  for (final c in candidates) {
-    // 半行还露在视口里不算「看不见」：和 [`isBlockOffscreen`] 同一口径。
-    if (c.bottom <= scrollOffset) picked = c.key;
-  }
-  return picked;
-}
-
 /// 一个块是否整块滑出视口。
 bool isBlockOffscreen({
   required double top,

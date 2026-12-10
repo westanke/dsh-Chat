@@ -37,7 +37,6 @@ import 'chat_row_gap.dart';
 import 'window_class.dart';
 import 'chat_row_view.dart';
 import 'quote_preview.dart';
-import 'pinned_question.dart';
 import 'chat_rows.dart';
 import 'chat_state.dart';
 import 'chat_sticky_collapse.dart';
@@ -160,23 +159,8 @@ class _ChatListState extends State<ChatList> {
   /// 视口高度（anchor 要用）。
   double _viewport = 0;
 
-  // ---- 钉住的本轮提问（2026-12-08）----
-
-  /// 当前钉住的提问行主键（null = 没有卡片）。
-  String? _questionKey;
-  String _questionText = '';
-  int _questionImages = 0;
-  bool _questionExpanded = false;
-
-  /// 卡片此刻是否真的露出来（被粘性条让位时是 true 但不显示）。
-  bool _questionStuck = false;
-
   /// 正文里最近一次选中的文字（选段引用的「引用」菜单项取它）。
   String _selectedText = '';
-
-  /// 量到过的提问行内容坐标位置：行滚远了会被回收，靠它继续判断方位。
-  final Map<String, ({double top, double bottom})> _questionSpan = {};
-  bool _questionSyncScheduled = false;
 
   @override
   void initState() {
@@ -225,12 +209,6 @@ class _ChatListState extends State<ChatList> {
     _scannedTurns = const [];
     _dirEntries = const [];
     _dirSignature = null;
-    _questionKey = null;
-    _questionText = '';
-    _questionImages = 0;
-    _questionExpanded = false;
-    _questionStuck = false;
-    _questionSpan.clear();
     _scrollToBottomDeferred(animated: false);
   }
 
@@ -244,7 +222,6 @@ class _ChatListState extends State<ChatList> {
       maxScrollExtent: pos.maxScrollExtent,
       pixels: pos.pixels,
     );
-    _scheduleQuestionPinSync();
     if (atBottom != _atBottom) {
       final wasAtBottom = _atBottom;
       _atBottom = atBottom;
@@ -301,117 +278,6 @@ class _ChatListState extends State<ChatList> {
         },
       ),
     );
-  }
-
-  /// 帧末量一次钉住卡（同一帧里多次请求只排一次）。
-  void _scheduleQuestionPinSync() {
-    if (_questionSyncScheduled) return;
-    _questionSyncScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _questionSyncScheduled = false;
-      _syncQuestionPin();
-    });
-  }
-
-  /// 全部提问行（按行序，先旧后新）。
-  List<({String key, String text, int images})> get _questionRows {
-    final out = <({String key, String text, int images})>[];
-    for (final r in _rows) {
-      if (r is UserRow) {
-        out.add((
-          key: r.key,
-          text: r.message.text,
-          images: r.message.images.length,
-        ));
-      }
-    }
-    return out;
-  }
-
-  /// 量提问行的位置，决定顶部钉哪一条（没有就收起卡片）。
-  ///
-  /// 判据是纯函数 [pickPinnedQuestion]（有单测）；这里只负责取几何、落状态。
-  /// 行滚远了会被回收，所以每条量到的位置都按内容坐标记进 [_questionSpan]，
-  /// 回收之后仍能判断它是否已经翻到视口上方。
-  void _syncQuestionPin() {
-    if (!mounted || !_scroll.hasClients) return;
-    final questions = _questionRows;
-    if (questions.isEmpty) {
-      _applyQuestionPin(null);
-      return;
-    }
-    final stackBox =
-        _stackKey.currentContext?.findRenderObject() as RenderBox?;
-    if (stackBox == null || !stackBox.hasSize) return;
-    final offset = _scroll.offset;
-    // 先记下「最靠前那条还在场的行」的下标：列表按行序连续构建，比它更靠前
-    // 的行一定在视口上方（已被回收），这样没构建出来的提问行也能判出方位。
-    var firstBuiltIndex = -1;
-    for (final entry in _rowKeys.entries) {
-      final index = _index[entry.key];
-      if (index == null) continue;
-      final box = entry.value.currentContext?.findRenderObject();
-      if (box is! RenderBox || !box.hasSize) continue;
-      if (firstBuiltIndex < 0 || index < firstBuiltIndex) {
-        firstBuiltIndex = index;
-      }
-    }
-    // 再把当前真被构建的提问行量一遍（回收后靠 [_questionSpan] 继续判断）。
-    for (final q in questions) {
-      final box = _rowKeys[q.key]?.currentContext?.findRenderObject();
-      if (box is! RenderBox || !box.hasSize) continue;
-      final bottomLocal =
-          box.localToGlobal(Offset.zero, ancestor: stackBox).dy +
-          box.size.height;
-      final top = offset + bottomLocal - box.size.height;
-      _questionSpan[q.key] = (top: top, bottom: offset + bottomLocal);
-    }
-    // 一行都没构建出来时判不了，保持现状，别把卡片无端撤掉。
-    if (firstBuiltIndex < 0) return;
-    final candidates = <QuestionPinCandidate>[];
-    for (final q in questions) {
-      final span = _questionSpan[q.key];
-      if (span != null) {
-        candidates.add(
-          QuestionPinCandidate(key: q.key, top: span.top, bottom: span.bottom),
-        );
-      } else if ((_index[q.key] ?? -1) >= 0 &&
-          _index[q.key]! < firstBuiltIndex) {
-        // 从没被构建过、但排在最前那条在场行之前 —— 它一定在视口上方。
-        candidates.add(
-          QuestionPinCandidate(
-            key: q.key,
-            top: double.negativeInfinity,
-            bottom: double.negativeInfinity,
-          ),
-        );
-      }
-    }
-    _applyQuestionPin(
-      pickPinnedQuestion(candidates: candidates, scrollOffset: offset),
-    );
-  }
-
-  /// 把「该钉哪条」落到状态上；只有真的变了才重建。
-  void _applyQuestionPin(String? key) {
-    ({String key, String text, int images})? row;
-    for (final q in _questionRows) {
-      if (q.key == key) {
-        row = q;
-        break;
-      }
-    }
-    final stuck = row != null;
-    final changed = row?.key != _questionKey;
-    if (!changed && stuck == _questionStuck) return;
-    setState(() {
-      _questionKey = row?.key;
-      _questionText = row?.text ?? '';
-      _questionImages = row?.images ?? 0;
-      _questionStuck = stuck;
-      // 换了内容、或提问又回到视野：卡片收起，别拿旧展开态挡着正文。
-      if (changed || !stuck) _questionExpanded = false;
-    });
   }
 
   /// 收起粘性块：折叠后补偿滚动位置，视线不跳。
@@ -590,6 +456,7 @@ class _ChatListState extends State<ChatList> {
           CapabilityGate.enabled(state.gateway, DsCapabilities.history),
       historyTruncated: state.historyTruncated,
       streamingProcess: state.streamingProcess,
+      streamReasoning: state.streamReasoning,
       maxTokensNotice: state.maxTokensNotice,
       linkError: state.lastError,
       // B：仅 bridge 明确 retryable 的错误给动作；429 已由 reportError 转成
@@ -650,11 +517,6 @@ class _ChatListState extends State<ChatList> {
     _publishDirectory(_directoryEntries());
 
     final showFab = shouldShowFab(atBottom: _atBottom, scrolling: _scrolling);
-    // 钉住卡：每帧布局完量一次（行可能刚被构建/回收，位置只有这时才准）。
-    _scheduleQuestionPinSync();
-    // 顶部已经有粘性收起条时让位给它：两块都钉在顶栏下沿会叠在一起。
-    final stickyShown = state.stickyVisible && state.trackedEntry != null;
-    final pinVisible = _questionStuck && !stickyShown;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -677,15 +539,7 @@ class _ChatListState extends State<ChatList> {
               onNotification: _onScrollNotification,
               // SelectionArea（第二轮反馈 E）：长按可选字复制，assistant 的
               // gpt_markdown 内部 SelectableAdapter 注册到最近的 SelectionContainer。
-              // 钉住卡不吃正文的点击：卡片出现时正文视口整体让出一条 lane，
-              // 内容从卡片下方开始，行本身不被盖住。
-              child: AnimatedPadding(
-                duration: DsMotion.fabFade,
-                curve: DsMotion.composerExpandCurve,
-                padding: EdgeInsets.only(
-                  top: pinVisible ? DsSpacing.questionPinLaneHeight : 0,
-                ),
-                child: SelectionArea(
+              child: SelectionArea(
                   contextMenuBuilder: _buildSelectionMenu,
                   onSelectionChanged: (content) {
                     final text = content?.plainText ?? '';
@@ -729,7 +583,6 @@ class _ChatListState extends State<ChatList> {
                 ),
               ),
             ),
-            ),
               // 右侧把手：点一下弹「正文目录」（按轮次列出、点一条跳过去）。
               // 2026-12-02 用户反馈「右侧完全没有提示」——原来只有一条透明的
               // 命中区，等于没有入口；现在挂一颗看得见的小胶囊，命中区覆盖
@@ -770,44 +623,6 @@ class _ChatListState extends State<ChatList> {
                   );
                 },
               ),
-              // 钉住的本轮提问：提问行整块滑出视口后，正文最上方浮一张小字卡片。
-              // 它不进 sliver 布局，正文不会因为卡片出现而跳位（让位靠上面的
-              // AnimatedPadding lane）。
-              if (_questionKey != null)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: DsSpacing.questionPinTopGap,
-                  child: IgnorePointer(
-                    ignoring: !pinVisible,
-                    child: AnimatedOpacity(
-                      opacity: pinVisible ? 1.0 : 0.0,
-                      duration: DsMotion.fabFade,
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: columnMax),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: DsSpacing.screenPad,
-                            ),
-                            child: PinnedQuestionCard(
-                              text: _questionText,
-                              images: _questionImages,
-                              colors: colors,
-                              expanded: _questionExpanded,
-                              maxExpandedHeight: _viewport > 0
-                                  ? _viewport * DsSpacing.questionPinMaxFraction
-                                  : 0,
-                              onToggle: () => setState(() {
-                                _questionExpanded = !_questionExpanded;
-                              }),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
               // 跳转最新 FAB：!atBottom && !scrolling 时渐显，点击只滚到底。
               Positioned(
               right: DsSpacing.fabMargin,

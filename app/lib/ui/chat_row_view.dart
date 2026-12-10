@@ -133,6 +133,16 @@ Widget chatRowView(
         colors: colors,
         group: r.group,
       );
+    case StreamingThinkingRow():
+      return ThinkingRow(
+        text: state.streamReasoning,
+        colors: colors,
+        streaming: true,
+        // 正文一出来就收成一行摘要（「思考完自动收缩」），命令组仍在它下面。
+        answerStarted: state.streamText.isNotEmpty,
+        stickyState: state,
+        stickyKey: 'thinkStream',
+      );
     case StreamingTextRow():
       return _StreamingText(state: state, colors: colors);
     case MaxTokensRow():
@@ -337,16 +347,6 @@ class _StreamingText extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: WaitingDots(colors: colors),
-          ),
-        if (state.streamReasoning.isNotEmpty)
-          ThinkingRow(
-            text: state.streamReasoning,
-            colors: colors,
-            streaming: true,
-            // 正文还没开始就是「思考中」；正文一旦出来，实时窗口收成一行摘要。
-            answerStarted: state.streamText.isNotEmpty,
-            stickyState: state,
-            stickyKey: 'thinkStream',
           ),
         DsMarkdownView(
           text: state.streamText,

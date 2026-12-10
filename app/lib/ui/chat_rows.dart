@@ -208,6 +208,19 @@ final class StreamingProcessRow extends ChatRow {
   bool get cacheable => false;
 }
 
+/// 流式思考：**排在流式工具组前面**（2026-12-10 用户口径：思考过程中调用的
+/// 命令要显示在思考下面，不能盖在思考上面）。思考结束（正文开始）后这一行
+/// 收成一行摘要，命令组仍在它下面，页面高度自然回落。
+final class StreamingThinkingRow extends ChatRow {
+  const StreamingThinkingRow();
+
+  @override
+  String get key => 'sth';
+
+  @override
+  bool get cacheable => false;
+}
+
 /// 流式正文。
 final class StreamingTextRow extends ChatRow {
   const StreamingTextRow();
@@ -249,6 +262,7 @@ class ChatRowsInput {
     required this.hasMoreHistory,
     required this.historyTruncated,
     required this.streamingProcess,
+    required this.streamReasoning,
     required this.maxTokensNotice,
     required this.linkError,
     this.errorRetry,
@@ -260,6 +274,8 @@ class ChatRowsInput {
   final bool hasMoreHistory;
   final bool historyTruncated;
   final ChatMessage? streamingProcess;
+  /// 本轮还在输出的思考文本（空 = 没有思考，不出思考行）。
+  final String streamReasoning;
   final bool maxTokensNotice;
   final String? linkError;
 
@@ -276,6 +292,7 @@ class ChatRowsInput {
     hasMoreHistory,
     historyTruncated,
     streamingProcess == null ? 0 : identityHashCode(streamingProcess),
+    streamReasoning,
     maxTokensNotice,
     linkError,
     errorRetry != null,
@@ -325,6 +342,11 @@ List<ChatRow> deriveRows(ChatRowsInput input) {
     }
   }
 
+  // 顺序：思考 → 工具组 → 正文。思考在上面（它在描述「为什么调用」），
+  // 命令跟在下面；思考结束自动收成一行，页面随之回缩。
+  if (input.streaming && input.streamReasoning.trim().isNotEmpty) {
+    rows.add(const StreamingThinkingRow());
+  }
   final streamingGroup = input.streamingProcess;
   if (streamingGroup != null) rows.add(StreamingProcessRow(streamingGroup));
   if (input.streaming) rows.add(const StreamingTextRow());
