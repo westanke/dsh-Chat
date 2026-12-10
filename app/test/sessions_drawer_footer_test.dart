@@ -36,7 +36,26 @@ void main() {
   testWidgets('显示传入的主机名与连接地址', (tester) async {
     await pumpFooter(tester, label: 'wangke-PC');
     expect(find.text('wangke-PC'), findsOneWidget);
-    expect(find.text('连接服务 · 192.168.1.126:3090'), findsOneWidget);
+    expect(find.text('192.168.1.126:3090'), findsOneWidget);
+  });
+
+  testWidgets('回环地址显示成「iroh 隧道」', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SessionsDrawerFooter(
+            colors: const DsColors(false),
+            label: 'wangke-PC',
+            connectionLabel: '127.0.0.1:38201',
+            connected: true,
+            onOpenSettings: () {},
+            onSwitchHost: () {},
+            onClose: () {},
+          ),
+        ),
+      ),
+    );
+    expect(find.text('iroh 隧道'), findsOneWidget);
   });
 
   testWidgets('切换主机与设置是两颗独立按钮', (tester) async {

@@ -39,6 +39,16 @@ class SessionsDrawerFooter extends StatelessWidget {
   /// 推挤式抽屉关闭回调（见 SessionsDrawer.onClose 注释）。
   final VoidCallback onClose;
 
+  /// 第二行的文字：左边那颗绿/红点已经表示「连上了」，不再重复「连接服务」四个字
+  /// （288dp 抽屉里它会把地址挤成 `127....`）。回环地址意味着走 iroh 隧道、端口没意义，
+  /// 所以只写「iroh 隧道」；其余显示 host:port。
+  String get _statusText {
+    final host = connectionLabel.split(':').first;
+    final loopback = host == '127.0.0.1' || host == 'localhost' ||
+        host == '[::1]';
+    return loopback ? 'iroh 隧道' : connectionLabel;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -103,7 +113,7 @@ class SessionsDrawerFooter extends StatelessWidget {
                           const SizedBox(width: 5),
                           Expanded(
                             child: Text(
-                              '连接服务 · $connectionLabel',
+                              _statusText,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: DsTypography.caption.copyWith(
