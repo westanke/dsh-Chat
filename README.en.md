@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <a href="https://gitee.com/westanke/dsh-Chat/releases/tag/v1.0.56"><code>Download v1.0.56 · APK / HAP</code></a>
+  <a href="https://gitee.com/westanke/dsh-Chat/releases/tag/v1.0.57"><code>Download v1.0.57 · APK / HAP</code></a>
 </p>
 
 <p align="center">
   <a href="./README.md">中文</a> ·
-  <img alt="Version" src="https://img.shields.io/badge/version-1.0.56-087f8c">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.0.57-087f8c">
   <img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-2da44e">
   <img alt="Platforms" src="https://img.shields.io/badge/platform-Android%20%7C%20iOS%20%7C%20HarmonyOS-586069">
   <img alt="Built with Flutter" src="https://img.shields.io/badge/built%20with-Flutter-02569B">
@@ -75,6 +75,13 @@ Right: settings, with connection state, device permissions, appearance and notif
 - **Endpoint probing on reconnect**: LAN, virtual networks (Tailscale etc.), Cloudflare tunnel and
   direct IPv6 (`http://[<IPv6>]:3090`) can all be candidates; the app probes them and picks the
   fastest reachable one, with the failure reason shown inline. Global-unicast IPv6 counts as public.
+- **Multiple bridges**: when one Gitee account has several bridges (home, office, and more later),
+  the connect page lists all of them (name / bridge version / address count / updated) so you pick one
+  before pairing; once connected, **Switch host** at the bottom of the session drawer moves you to
+  another, and the same sheet adds or removes hosts. Switching connects to the new bridge first and
+  only then tears down the old one, so a failure leaves the current session untouched.
+  **Every bridge must run ≥ 2.27.0** to show up in that list; a bridge that has not upgraded still
+  comes from the legacy single-file path and the client de-duplicates it.
 - **Device capabilities**: local notifications (done / failed / waiting for approval / waiting for an
   answer), TTS, system sharing, photo picker, file opening and a private app directory. Android also
   supports in-app download/install; iOS and HarmonyOS update through their stores.
@@ -85,21 +92,21 @@ Right: settings, with connection state, device permissions, appearance and notif
 
 | Platform | Status |
 |---|---|
-| **Android** | **Verified on Android hardware**: pairing, auto-reconnect, streaming, Markdown, tool details, process groups, thinking, question cards, drawer, dark mode and sharing. v1.0.39 APK is 26.8 MB |
+| **Android** | **Verified on Android hardware**: pairing, auto-reconnect, streaming, Markdown, tool details, process groups, thinking, question cards, drawer, dark mode and sharing. v1.0.57 APK is 17.8 MB |
 | **iOS** | Native bridge covers IANA time zone, private directory, notifications, TTS, sharing, image picker and file opening. CI builds an unsigned IPA. **Not verified on an iPhone**; updates go through the App Store |
 | **HarmonyOS** | **Flutter-OH build verified on HarmonyOS hardware / API 26**: pairing, chat, sessions, sharing, TTS, picker and notifications (including tap-to-return) passed. Release distribution needs an AGC certificate/profile |
 
-Current version: `app/pubspec.yaml` is `1.0.56+57`, tag `v1.0.56`.
+Current version: `app/pubspec.yaml` is `1.0.57+58`, tag `v1.0.57`.
 
 ## Download and install
 
-Latest **v1.0.56** (Gitee primary; GitHub mirrors the same tag):
+Latest **v1.0.57** (Gitee primary; GitHub mirrors the same tag):
 
 | Artifact | Size | SHA-256 |
 |---|---|---|
-| [APK](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.56/dsh-Chat-v1.0.56.apk) | 17,819,945 bytes | `98b1dd24b64250dad7e43a032c7dd47cef835e7ea049f7f253fc44909ae6397f` |
-| [HAP](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.56/dsh-Chat-v1.0.56-unsigned.hap) | 44,038,693 bytes | `34d0ceceb052898158b0b9063612228c6128c52c0cfa97889527880414dbdac6` (unsigned, for local verification) |
-| [APP](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.56/dsh-Chat-v1.0.56-harmony.app) | 20,700,263 bytes | `64a8f5c524391dc42235a0439272e5413e00135ee96922334b76a8f07621ad17` |
+| [APK](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.57/dsh-Chat-v1.0.57.apk) | 17,829,057 bytes | `31657389c1f17956a638c8fb0186e5bb68b04e4e4f2f905e376fd22efbee1a0f` |
+| [HAP](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.57/dsh-Chat-v1.0.57-unsigned.hap) | 44,038,693 bytes | `28e1ac3dbeca9e1a49cc7add94c2fd5dcf3f2253ab40baa996998bca4034e523` (unsigned, for local verification) |
+| [APP](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.57/dsh-Chat-v1.0.57-harmony.app) | 20,708,863 bytes | `a97e80066e094ea30af8a6257687a3f5bffa4ce012870dd56d7f535d974c1872` |
 
 - Android: install the APK directly. Some Android builds show a risk-interception page; confirm and continue.
 - HarmonyOS: the `.app` is the store package (signed with the release cert, published on
@@ -116,6 +123,11 @@ Latest **v1.0.56** (Gitee primary; GitHub mirrors the same tag):
    `adb reverse tcp:3090 tcp:3090` and use `http://127.0.0.1:3090`.
 3. Paste the one-time pairing code and tap **Pair and connect**. Credentials are stored locally and
    the app reconnects automatically afterwards.
+
+   If the bridge runs the rendezvous service (**Phone settings → Public services → Rendezvous**), you
+   can skip steps 2 and 3: tap **Fetch address with Gitee account**, sign in with the same Gitee
+   account, and the app pulls the address and pairs itself — and keeps following it when it changes.
+   With several bridges on the account it asks which one first (see **Multiple bridges** above).
 
 ## Remote access over IPv6 (optional)
 

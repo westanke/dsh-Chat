@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <a href="https://gitee.com/westanke/dsh-Chat/releases/tag/v1.0.56"><code>下载 v1.0.56 · APK / HAP</code></a>
+  <a href="https://gitee.com/westanke/dsh-Chat/releases/tag/v1.0.57"><code>下载 v1.0.57 · APK / HAP</code></a>
 </p>
 
 <p align="center">
   <a href="./README.en.md">English</a> ·
-  <img alt="Version" src="https://img.shields.io/badge/version-1.0.56-087f8c">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.0.57-087f8c">
   <img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-2da44e">
   <img alt="Platforms" src="https://img.shields.io/badge/platform-Android%20%7C%20iOS%20%7C%20HarmonyOS-586069">
   <img alt="Built with Flutter" src="https://img.shields.io/badge/built%20with-Flutter-02569B">
@@ -77,6 +77,11 @@
   打不通再经中继 —— 只有 4G/5G、没有公网 IP 也能连。ticket 由会合服务随地址一起下发，
   手机上把「设置 → iroh 隧道」打开即可，**不用再抄 `DSH1:` 长码**。隧道起不来自动回落
   地址表，永远不会因此连不上桥。
+- **多服务端**：同一个 Gitee 账号下挂着几台桥（家里一台、公司一台、以后更多）时，连接页会把它们
+  都列出来（名字 / 桥版本 / 地址数 / 更新时间），选一台再配对；连上以后在会话抽屉底部
+  「切换主机」里换另一台，也能「添加主机」「移除」。切换是**先连上新桥、成功才拆旧的**，
+  失败只弹提示，当前会话不动。**要看到账号下全部机器，每台桥都需要 ≥ 2.27.0**
+  （没升级的那台仍走老的单文件路径，客户端会自动去重）。
 - **设备能力**：本地通知（回答完成/失败/待审批/待回答）、TTS 朗读、系统分享、相册选图、
   打开文件、私有目录；Android 支持 App 内下载更新，iOS / 鸿蒙走 App Store / AppGallery。
 - **深色模式、侧边抽屉、失败可见、自动重连**：跟随系统两套色板；抽屉即时搜索 + 日期分组 + 设备账号栏；
@@ -86,23 +91,23 @@
 
 | 平台 | 现在到哪一步 |
 |---|---|
-| **Android** | **已真机验证**：配对、自动重连、流式对话、Markdown、工具行五态与详情、过程组四档、思考预览、提问卡、抽屉、深色模式、分享。v1.0.56 APK 28 MB 级 |
+| **Android** | **已真机验证**：配对、自动重连、流式对话、Markdown、工具行五态与详情、过程组四档、思考预览、提问卡、抽屉、深色模式、分享。v1.0.57 APK 17.8 MB |
 | **iOS** | 原生桥已补齐 IANA 时区、私有目录、通知、TTS、分享、选图、打开文件；CI 已构建出未签名 IPA。**未在 iPhone 真机验证**；安装/更新走 App Store |
 | **HarmonyOS** | **Flutter-OH 版已真机验证**（API 26，HUAWEI Mate X6）：配对、聊天、会话、分享、TTS、选图、通知与点击回跳均通过；**iroh 隧道走 dart:ffi 进程内**，真机已连上（设置页显示 `已连接 http://127.0.0.1:<port>` 即为隧道）。正式 release HAP 需 AGC 正式签名 |
 
-当前版本：`app/pubspec.yaml` 为 `1.0.56+57`，tag `v1.0.56`。
+当前版本：`app/pubspec.yaml` 为 `1.0.57+58`，tag `v1.0.57`。
 
 未验证的功能不会被写成“已完成”。真机截图是唯一验收证据。
 
 ## 下载安装
 
-最新版 **v1.0.56**（Gitee 主站；GitHub 镜像同步同一 tag）：
+最新版 **v1.0.57**（Gitee 主站；GitHub 镜像同步同一 tag）：
 
 | 产物 | 大小 | SHA-256 |
 |---|---|---|
-| [APK](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.56/dsh-Chat-v1.0.56.apk) | 17,819,945 字节 | `98b1dd24b64250dad7e43a032c7dd47cef835e7ea049f7f253fc44909ae6397f` |
-| [HAP](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.56/dsh-Chat-v1.0.56-unsigned.hap) | 44,038,693 字节 | `34d0ceceb052898158b0b9063612228c6128c52c0cfa97889527880414dbdac6`（未签名，本机验证用） |
-| [APP](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.56/dsh-Chat-v1.0.56-harmony.app) | 20,700,263 字节 | `64a8f5c524391dc42235a0439272e5413e00135ee96922334b76a8f07621ad17` |
+| [APK](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.57/dsh-Chat-v1.0.57.apk) | 17,829,057 字节 | `31657389c1f17956a638c8fb0186e5bb68b04e4e4f2f905e376fd22efbee1a0f` |
+| [HAP](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.57/dsh-Chat-v1.0.57-unsigned.hap) | 44,038,693 字节 | `28e1ac3dbeca9e1a49cc7add94c2fd5dcf3f2253ab40baa996998bca4034e523`（未签名，本机验证用） |
+| [APP](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.57/dsh-Chat-v1.0.57-harmony.app) | 20,708,863 字节 | `a97e80066e094ea30af8a6257687a3f5bffa4ce012870dd56d7f535d974c1872` |
 
 - Android：直接安装 APK；部分机型会弹风险拦截页，勾选确认后继续。
 - HarmonyOS：`.app` 是上架包（发布证书签名，AppGallery 侧发布）；`.hap` 是安装包，
@@ -121,6 +126,10 @@
    （局域网形如 `http://<主机地址>:3090`，IPv6 写成 `http://[<IPv6>]:3090`；Android 也可用
    `adb reverse tcp:3090 tcp:3090` 后填 `http://127.0.0.1:3090`）。
 3. 粘贴桌面端生成的一次性配对码，点「配对并连接」。配对成功后凭证落本地，之后自动重连。
+
+  如果桌面端开了「会合服务」（`手机设置 → 公网服务 → 会合服务`），也可以第 2、3 步一起省掉：
+  点「用 Gitee 账号自动获取地址」，登录同一个 Gitee 账号，App 自己拉地址、自己配对；
+  地址变了会跟着变。账号下有多台桥时会先让你选一台（见上方「多服务端」）。
 
 ## iroh 隧道（实验性，不需要公网 IP）
 
