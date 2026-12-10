@@ -7,6 +7,7 @@ library;
 import 'package:flutter/foundation.dart';
 
 import '../design/app_settings.dart';
+import 'device.dart';
 import 'endpoint_select.dart';
 import 'gateway.dart';
 import 'gitee_account.dart';
@@ -352,6 +353,79 @@ Future<HostConnectResult> _connectOverIroh(
   return HostConnectResult(
     gateway: gateway,
     host: host.copyWith(baseUrl: base, preferredEndpoint: base),
+  );
+}
+
+/// 账号下发现、但本机还没有令牌的桥：先自动配对，再连上它。
+///
+/// 为什么单独一条路：会合清单只带地址与 autoPairKey，**不带设备令牌**；
+/// 拿当前连着的另一台桥的令牌去连它必然 4001 TOKEN_INVALID（真机踩过）。
+/// 这里按清单地址逐条配对，全灭但有 iroh ticket 时再起隧道在回环上配对。
+Future<HostConnectResult> pairDiscoveredBridge(
+  GiteeDiscovery found, {
+  void Function(String message)? onProgress,
+}) async {
+  final addresses = [
+    for (final a in found.addresses)
+      if (a.trim().isNotEmpty) a.trim(),
+  ];
+  final failures = <String>[];
+  String? token;
+  String? base;
+  for (final address in addresses) {
+    onProgress?.call('正在连接 ${_shortUrl(address)} 配对…');
+    try {
+      token = await autoPairWithBridge(address, found.autoPairKey,
+          DshDevice.displayName);
+      base = address;
+      break;
+    } on GiteeAccountException catch (e) {
+      failures.add('${_shortUrl(address)}：${e.message}');
+    } on Object {
+      failures.add('${_shortUrl(address)}：连不上');
+    }
+  }
+  // 只开了 iroh 的桥在局域网/公网都不可达，但清单里有 ticket —— 起隧道在回环上配对。
+  var overIroh = false;
+  if (token == null || base == null) {
+    final via = await autoPairOverIroh(
+      found.irohTicket ?? '',
+      key: found.autoPairKey,
+      deviceName: DshDevice.displayName,
+      onProgress: onProgress,
+    );
+    if (via != null) {
+      token = via.token;
+      base = via.baseUrl;
+      overIroh = true;
+    }
+  }
+  if (token == null || base == null) {
+    throw HostConnectException(
+      '自动配对失败（已试 ${failures.length} 条地址）',
+      note: failures.join('；'),
+    );
+  }
+  // iroh 回环端口每次启动都变，主机 id 不能用它做种子（否则每次切换都新建一条记录）。
+  final seed = overIroh
+      ? (addresses.isEmpty ? found.deviceName : addresses.first)
+      : base;
+  final host = DshHost(
+    id: DshHost.stableId(seed),
+    displayName: found.deviceName.isEmpty ? 'DSH Bridge' : found.deviceName,
+    baseUrl: base,
+    token: token,
+    lastUsedAt: DateTime.now().millisecondsSinceEpoch,
+    endpoints: [...addresses, if (overIroh) base],
+    preferredEndpoint: base,
+    rendezvousPath: found.manifestPath,
+    irohTicket: found.irohTicket,
+  );
+  final result = await connectHost(host, onProgress: onProgress);
+  return HostConnectResult(
+    gateway: result.gateway,
+    host: result.host.copyWith(token: token),
+    selection: result.selection,
   );
 }
 

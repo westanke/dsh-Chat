@@ -82,7 +82,8 @@ class _ChatPageState extends State<ChatPage>
   DsColors get c => widget.colors;
 
   /// 后台任务控制器：跟当前会话绑定，负责基线拉取与推送归并。
-  late final JobsController _jobs;
+  /// 换主机/换状态时会重建，所以不是 final。
+  late JobsController _jobs;
 
   @override
   void initState() {
@@ -122,6 +123,39 @@ class _ChatPageState extends State<ChatPage>
       curve: Curves.easeOutCubic,
       reverseCurve: Curves.easeInCubic,
     );
+  }
+
+  /// 换主机（多服务端切换）时 widget.state 会被换成新 ChatState。
+  ///
+  /// 不重绑就是一套新旧错位的引用：监听还挂在旧状态上（新状态 notify 界面不刷新）、
+  /// 后台任务控制器还握着旧网关（换到另一台桥还在问旧桥要任务）、
+  /// 新状态也没人拉会话清单（抽屉空着，真机反馈「会话加载」就是这样）。
+  @override
+  void didUpdateWidget(covariant ChatPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.state, widget.state)) return;
+    oldWidget.state.removeListener(_onChange);
+    st.addListener(_onChange);
+    _jobs.removeListener(_onJobsChange);
+    _jobs.dispose();
+    _jobs = JobsController(gateway: st.gateway, sessionId: st.sessionId)
+      ..addListener(_onJobsChange);
+    _listRefreshFor = null;
+    final sid = st.sessionId;
+    MessageItem.imageFetcher = sid == null || sid.isEmpty
+        ? null
+        : gatewayImageFetcher(st.gateway, sid);
+    MessageItem.mediaFetcher = MediaFetcher(
+      gateway: st.gateway,
+      cache: AssetCache.instance,
+    );
+    _swipeDx = 0;
+    _drawerSwipeDx = 0;
+    _panelPointerDx = 0;
+    _drawerCtrl.value = 0;
+    _panelCtrl.value = 0;
+    unawaited(st.loadSessions());
+    setState(() {});
   }
 
   @override

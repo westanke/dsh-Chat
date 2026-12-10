@@ -23,6 +23,7 @@ import 'bridge/device_tools_controller.dart';
 import 'bridge/asset_cache.dart';
 import 'bridge/dlog.dart';
 import 'bridge/gateway.dart';
+import 'bridge/gitee_account.dart';
 import 'bridge/host_connect.dart';
 import 'bridge/hosts.dart';
 import 'bridge/rendezvous.dart';
@@ -33,6 +34,7 @@ import 'ui/chat_page.dart';
 import 'ui/chat_state.dart';
 import 'ui/connect_page.dart';
 import 'ui/consent_gate.dart';
+import 'ui/host_picker.dart';
 import 'ui/notify_prefs.dart';
 import 'ui/notify_watcher.dart';
 import 'ui/update_prompt.dart';
@@ -251,97 +253,151 @@ class _AppRootState extends State<_AppRoot> {
     unawaited(state.openSessionById(sid));
   }
 
-  /// 抽屉「切换主机」：列本地主机（多服务端），点一台就换过去重连。
+  /// 抽屉「切换主机」：本机已配对的主机 + 账号下发现但还没配对的桥，点一台换过去。
   Future<void> _openHosts() async {
     final hosts = await DshHosts.load();
+    // 账号下发现的桥要一起列：只列本地记录的话，刚在连接页发现第二台，
+    // 抽屉里却看不见它（真机反馈「列表加载」）。
+    var discovered = const <GiteeDiscovery>[];
+    try {
+      discovered = await discoverRendezvousHosts();
+    } on Object {
+      // 没登录 Gitee / 断网：只列本地已配对的主机，不打扰。
+    }
     if (!mounted) return;
-    final action = await showModalBottomSheet<_HostAction>(
-      context: context,
-      backgroundColor: widget.colors.bgLayer1,
-      showDragHandle: true,
-      builder: (sheet) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.only(bottom: 12),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
-              child: Text(
-                '切换主机',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: widget.colors.labelPrimary,
-                ),
-              ),
-            ),
-            for (final h in hosts)
-              ListTile(
-                leading: Icon(Icons.dns_outlined, color: widget.colors.labelSecondary),
-                title: Text(
-                  h.displayName.isEmpty ? 'DSH Bridge' : h.displayName,
-                  style: TextStyle(color: widget.colors.labelPrimary),
-                ),
-                subtitle: Text(
-                  h.baseUrl,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: widget.colors.labelSecondary),
-                ),
-                trailing: IconButton(
-                  tooltip: '移除',
-                  icon: Icon(Icons.delete_outline, color: widget.colors.labelTertiary),
-                  onPressed: () => Navigator.of(sheet).pop(_HostAction.remove(h)),
-                ),
-                onTap: () => Navigator.of(sheet).pop(_HostAction.switchTo(h)),
-              ),
-            ListTile(
-              leading: Icon(Icons.add, color: widget.colors.labelSecondary),
-              title: Text('添加主机', style: TextStyle(color: widget.colors.labelPrimary)),
-              onTap: () => Navigator.of(sheet).pop(const _HostAction.add()),
-            ),
-          ],
-        ),
-      ),
+    final choice = await showHostPicker(
+      context,
+      colors: widget.colors,
+      hosts: hosts,
+      discovered: discovered,
+      currentBaseUrl: _gateway?.baseUrl,
     );
-    if (!mounted || action == null) return;
-    if (action.addNew) {
+    if (!mounted || choice == null) return;
+    if (choice.add) {
       _openConnectPage();
       return;
     }
-    final host = action.host;
-    if (host == null) return;
-    if (action.removeHost) {
+    if (choice.remove) {
+      final host = choice.host;
+      if (host == null) return;
       await DshHosts.remove(host);
       if (!mounted) return;
-      _openHosts();
+      unawaited(_openHosts());
       return;
     }
+    final found = choice.discovered;
+    if (found != null) {
+      await _pairAndSwitch(found);
+      return;
+    }
+    final host = choice.host;
+    if (host == null) return;
     await _switchToHost(host);
   }
 
-  /// 换一台主机：先连上新桥，成功后再拆旧的（失败时当前会话不丢）。
-  Future<void> _switchToHost(DshHost host) async {
-    final token = (host.token ?? DshCredentials.token)?.trim() ?? '';
-    if (token.isEmpty) {
-      _openConnectPage();
-      return;
-    }
+  /// 连上并替换当前连接：先让 ChatPage 绑上新状态，下一帧再拆旧的。
+  ///
+  /// 旧顺序是「先 dispose 旧的、再 setState」—— ChatPage 还挂着旧状态的监听，
+  /// 旧网关也在同一帧被关掉，切换后界面空白/报错就出在这里。
+  void _replaceConnection(GatewayClient gateway) {
+    final oldState = _chatState;
+    final oldGateway = _gateway;
+    _onReady(gateway);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      oldState?.dispose();
+      oldGateway?.dispose();
+    });
+  }
+
+  /// 挡住界面做一次带进度的连接（配对/切换都可能要十几秒）。
+  Future<T?> _withBusy<T>(String title, Future<T> Function() run) async {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    var dialogOpen = true;
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => PopScope(
+          canPop: false,
+          child: AlertDialog(
+            content: Row(
+              children: [
+                const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 16),
+                Expanded(child: Text(title)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
     try {
-      final result = await connectHost(host.copyWith(token: token));
-      await DshCredentials.save(baseUrl: result.host.baseUrl, token: token);
-      await DshHosts.upsert(result.host);
+      return await run();
+    } finally {
+      if (dialogOpen && navigator.canPop()) navigator.pop();
+      dialogOpen = false;
+    }
+  }
+
+  /// 账号下发现、本机还没配对的桥：自动配对 → 连上 → 替换当前连接。
+  Future<void> _pairAndSwitch(GiteeDiscovery found) async {
+    final name = found.deviceName.isEmpty ? '这台桥' : found.deviceName;
+    try {
+      final result = await _withBusy('正在配对 $name…', () async {
+        final r = await pairDiscoveredBridge(found);
+        await DshCredentials.save(
+          baseUrl: r.host.baseUrl,
+          token: r.host.token ?? '',
+        );
+        await DshHosts.upsert(r.host);
+        return r;
+      });
+      if (result == null) return;
       if (!mounted) {
         result.gateway.dispose();
         return;
       }
-      _chatState?.dispose();
-      _gateway?.dispose();
-      _onReady(result.gateway);
+      _replaceConnection(result.gateway);
     } on Object catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('连不上 ${host.displayName}：$e')),
+        SnackBar(content: Text('连不上 $name：$e')),
+      );
+    }
+  }
+
+  /// 换一台主机：只认这台自己的令牌（拿当前那台的令牌去连另一台必然 4001）。
+  Future<void> _switchToHost(DshHost host) async {
+    final token = (host.token ?? '').trim();
+    if (token.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('这台主机没有配对令牌，重新配对一次')),
+      );
+      _openConnectPage();
+      return;
+    }
+    final name = host.displayName.isEmpty ? '主机' : host.displayName;
+    try {
+      final result = await _withBusy('正在连接 $name…', () async {
+        final r = await connectHost(host.copyWith(token: token));
+        await DshCredentials.save(baseUrl: r.host.baseUrl, token: token);
+        await DshHosts.upsert(r.host);
+        return r;
+      });
+      if (result == null) return;
+      if (!mounted) {
+        result.gateway.dispose();
+        return;
+      }
+      _replaceConnection(result.gateway);
+    } on Object catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('连不上 $name：$e')),
       );
     }
   }
@@ -354,9 +410,7 @@ class _AppRootState extends State<_AppRoot> {
           colors: widget.colors,
           onReady: (gateway) {
             Navigator.of(routeContext).pop();
-            _chatState?.dispose();
-            _gateway?.dispose();
-            _onReady(gateway);
+            _replaceConnection(gateway);
           },
         ),
       ),
@@ -401,7 +455,7 @@ class _AppRootState extends State<_AppRoot> {
         onSwitchHost: _openHosts,
       );
     }
-    return ConnectPage(onReady: _onReady, colors: widget.colors);
+    return ConnectPage(onReady: _replaceConnection, colors: widget.colors);
   }
 
   @override
@@ -413,15 +467,4 @@ class _AppRootState extends State<_AppRoot> {
     _gateway?.dispose();
     super.dispose();
   }
-}
-
-/// 主机列表里的一次选择：切换 / 移除 / 添加。
-class _HostAction {
-  const _HostAction.switchTo(DshHost this.host) : addNew = false, removeHost = false;
-  const _HostAction.remove(DshHost this.host) : addNew = false, removeHost = true;
-  const _HostAction.add() : host = null, addNew = true, removeHost = false;
-
-  final DshHost? host;
-  final bool addNew;
-  final bool removeHost;
 }
