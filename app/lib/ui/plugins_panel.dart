@@ -14,6 +14,7 @@ import '../design/tokens.dart';
 import 'chat_state.dart';
 import 'plugin_install_sheet.dart';
 import 'plugin_update_sheet.dart';
+import 'plugins_exemptions_tab.dart';
 import 'plugins_market_tab.dart';
 import 'window_class.dart';
 
@@ -57,7 +58,7 @@ class _PluginsPanelState extends State<PluginsPanel> {
   /// 请求序号：重试时丢弃过期应答。
   int _request = 0;
 
-  /// 顶部分段：0 = 已安装，1 = 发现（issue #9）。
+  /// 顶部分段：0 = 已安装，1 = 发现（issue #9），2 = 豁免（版本豁免，2026-12-11）。
   int _tab = 0;
 
   @override
@@ -281,7 +282,12 @@ class _PluginsPanelState extends State<PluginsPanel> {
       children: <Widget>[
         _segmented(c),
         const SizedBox(height: DsSpacing.liGap),
-        if (_tab == 0) _installedBody(c) else _marketBody(),
+        if (_tab == 0)
+          _installedBody(c)
+        else if (_tab == 1)
+          _marketBody()
+        else
+          PluginsExemptionsTab(center: _center, colors: c),
       ],
     );
   }
@@ -322,6 +328,7 @@ class _PluginsPanelState extends State<PluginsPanel> {
         children: <Widget>[
           item(0, '已安装'),
           item(1, '发现'),
+          item(2, '豁免'),
         ],
       ),
     );

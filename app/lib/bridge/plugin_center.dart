@@ -22,7 +22,11 @@ library;
 import 'gateway.dart';
 import 'plugin_frames.dart';
 import 'plugin_catalog.dart'
-    show PluginInstallCancellation, PluginRegistriesConfig, PluginVersionList;
+    show
+        PluginInstallCancellation,
+        PluginRegistriesConfig,
+        PluginVersionExemptions,
+        PluginVersionList;
 import 'plugin_models.dart'
     show
         ChangeResult,
@@ -44,6 +48,10 @@ class PluginCenter {
            kernelCall ??
            ((String endpoint, Map<String, dynamic>? args) =>
                gateway.kernelCall(endpoint, args: args));
+
+  /// 门面持有的是同一台连接，UI 要顺手读主机版本（`host` 帧）时用它，
+  /// 不必再往页面里传一个 gateway。
+  GatewayClient get gateway => _gateway;
 
   static const listBundlesEndpoint = 'pluginManager/listBundles';
   static const readBundleDetailEndpoint = 'pluginManager/readBundleDetail';
@@ -422,6 +430,42 @@ class PluginCenter {
       return RequestException(code, '插件管理失败：$detail');
     }
     return RequestException(code, '插件管理失败（$code）');
+  }
+
+  /// 列版本豁免（内核 `listVersionExemptions`）。
+  ///
+  /// 豁免 = 「明知版本不兼容，仍然允许它在当前运行时上跑」。内核把不合规的记录
+  /// 放进 `warnings` 而不是整体报错，这里原样透传给界面展示。
+  Future<PluginVersionExemptions> versionExemptions() async {
+    // 能力位与帧的守门都在 `pluginVersionExemptions` 里（`plugin_frames.dart`）。
+    return _gateway.pluginVersionExemptions();
+  }
+
+  /// 授予或撤销一条版本豁免。
+  ///
+  /// [acceptRisk] 在**授予**时必须是 true——内核用它证明用户已确认「可能崩溃与
+  /// 数据丢失」；撤销不需要。界面上这个参数只能来自一次显式勾选，不能默认带上。
+  Future<ChangeResult> setVersionExemption({
+    required String packageVersion,
+    required String runtimeVersion,
+    required bool enabled,
+    bool acceptRisk = false,
+  }) async {
+    if (enabled && !acceptRisk) {
+      // 提前拦下：让内核回 NOT_ACCEPTED 再去解释，用户会以为是自己点错了。
+      throw RequestException(
+        'RISK_NOT_ACCEPTED',
+        '授予豁免需要先确认风险（可能崩溃与数据丢失）',
+      );
+    }
+    final change = await _gateway.pluginVersionExemptionSet(
+      packageVersion: packageVersion,
+      runtimeVersion: runtimeVersion,
+      enabled: enabled,
+      acceptRisk: acceptRisk,
+    );
+    _checkChange(packageVersion, enabled ? '授予豁免' : '撤销豁免', change);
+    return change;
   }
 
   /// 内核列表应答可以是裸数组，也可以是 `{bundles|items|plugins|data: [...]}`。
