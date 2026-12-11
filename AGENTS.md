@@ -513,3 +513,10 @@ CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工�
   `switch (platform)` 缺 `TargetPlatform.ohos` → 鸿蒙端编译失败。已切 CPF ohos fork
   （`gitcode.com/CPF-Flutter/flutter_packages.git` ref `oh-3.47.7-dev`，走 `dependency_overrides`）。
   gpt_markdown 也有一处穷尽 switch，已 vendor 打补丁（`app/vendor/gpt_markdown/README.dsh.md` 记了原因）。
+
+- `Android 构建链版本线` —— Flutter 3.50 的 `DependencyVersionChecker` 校验三件套：warn 线
+  Gradle 9.5.0 / AGP 9.3.1 / KGP 2.4.20（error 线分别是 9.3.1 / 9.1.1 / 更低）。2026-12-11 已升到
+  Gradle 9.5.0（`app/android/gradle/wrapper/gradle-wrapper.properties`，腾讯镜像）+ AGP 9.3.1
+  + KGP 2.4.20（`app/android/settings.gradle.kts`）；Kotlin 2.4.10 的警告即来自这里。
+  **本机 `tools/flutter-oh/packages/flutter_tools/gradle/settings.gradle.kts` 已补阿里云镜像**
+  （mavenCentral / plugins.gradle.org 直连慢或 TLS 被切断；这是本地 SDK 文件，CI 不读、不受影响）。

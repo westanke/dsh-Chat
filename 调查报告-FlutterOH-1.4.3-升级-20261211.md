@@ -57,3 +57,19 @@
 2. Kotlin 2.4.10 升级到 ≥2.4.20 的 warning 建议后续在 Android 壳侧跟进（非本次升级范围）。
 3. 本次改动尚未 commit、未推送；推送需用户明确同意。
 4. SDK 的 `dart-sdk-url.ohos` 本地补丁与手工 artifact 缓存为 UOS 20 环境特有，换机/重装需按 `AGENTS.md` §11 的 glibc 回退口径重做。
+
+## 2026-12-11 补：Android 构建链版本线
+
+Flutter 3.50 的 `DependencyVersionChecker` 会提示 Gradle 9.5.0 / AGP 9.3.1 / KGP 2.4.20 三条建议线
+（error 线分别是 Gradle 9.3.1 / AGP 9.1.1 / 更低，不升级不会失败，但后续 SDK 会转 error）。
+
+已升级：
+
+- `app/android/gradle/wrapper/gradle-wrapper.properties`：Gradle 9.3.1 → **9.5.0**（腾讯镜像）
+- `app/android/settings.gradle.kts`：AGP 9.1.1 → **9.3.1**，KGP 2.4.0 → **2.4.20**
+
+验证：`flutter analyze` 无问题；`flutter test` 1376 全过；`flutter build apk --debug` 成功（75MB，
+增量构建无任何 warning/deprecated 输出）；真机装机启动正常。
+
+环境侧：本机 `tools/flutter-oh/packages/flutter_tools/gradle/settings.gradle.kts` 补了阿里云镜像
+（mavenCentral / plugins.gradle.org 直连慢或 TLS 断），**不入库、CI 不受影响**，口径记在 `AGENTS.md` §11。
