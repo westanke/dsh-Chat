@@ -118,16 +118,16 @@ bash scripts/push-all.sh        # 推 Gitee 主 + AtomGit 备（**须用户同�
 - **工具链根目录（2026-11-25 起，AGENTS.md §7 用户要求「正式使用的非源码类工具统一放 tools/」）**：
   `/media/wangke/OFFICE/workspace/tools/`
   - `env.sh` —— 唯一入口，先 `source` 它再跑任何构建命令。里面设了
-    `FLUTTER_ROOT=$DSH_TOOLS/flutter-oh`（**Flutter-OH 3.50.0+ohos-1.3.3，三端统一 SDK**）、
+    `FLUTTER_ROOT=$DSH_TOOLS/flutter-oh`（**Flutter-OH 3.50.0+ohos-1.4.3，三端统一 SDK**）、
     `JAVA_HOME=$DSH_TOOLS/jdk17`、`ANDROID_HOME=$DSH_TOOLS/sdk`、
     `GRADLE_USER_HOME=$DSH_TOOLS/gradle-home`、`DEVECO_SDK_HOME=$DSH_TOOLS/ohos-sdk/sdk`、
     `HOS_SDK_HOME`、`HDC_HOME`、`DEVECO_HOME`、`DEVECO_NODE_HOME`、
     `FLUTTER_OHOS_STORAGE_BASE_URL=https://flutter-ohos.obs.cn-south-1.myhuaweicloud.com`，
     并把 ohos-sdk 的 bin/ohpm/hvigor/tool/node 与 hdc 加进 PATH。
-  - `flutter-oh/` —— Flutter-OH SDK（atomgit.com/oh-flutter/flutter_flutter，tag `3.50.0+ohos-1.3.3`）。
+  - `flutter-oh/` —— Flutter-OH SDK（atomgit.com/oh-flutter/flutter_flutter，tag `3.50.0+ohos-1.4.3`）。
     **只能用这一个 SDK 跑三端**：material_ui/cupertino_ui 已切 CPF ohos fork（§11 `material_ui 穷尽 switch`），
     上游 Flutter 编译不过 `case TargetPlatform.ohos:`。
-  - `ohos-sdk/` —— HarmonyOS SDK **API 26**（26.0.0.105）。**API 18 不够**，OH-Flutter 1.3.3 要求 26。
+  - `ohos-sdk/` —— HarmonyOS SDK **API 26**（26.0.0.105）。**API 18 不够**，OH-Flutter 1.4.3 要求 26。
   - `sdk/`（Android）、`jdk17/`、`gradle-home/`、`npm-cache/`、`dsh-home/`。
   - gradle 依赖走国内镜像（腾讯 gradle wrapper 镜像），pub 走 flutter-io.cn。
   - ⚠️ **不 source `tools/env.sh` 就构建会踩**：用系统 `/usr/lib/android-sdk` 报
@@ -235,7 +235,7 @@ flutter build hap --debug --no-codesign    # 产物 app/build/ohos/hap/entry-def
 | 闸门 | 命令 | 说明 |
 |---|---|---|
 | 文档 | `bash scripts/ci/docs-check.sh` | STRUCTURE.md 覆盖全部 lib/、app/ohos ets/ts 文件、无死链、无旧仓名 |
-| 代码（Android/iOS/鸿蒙） | `flutter analyze` → `flutter test` | 在 `app/` 下跑；**用 Flutter-OH SDK**（`3.50.0+ohos-1.3.3`，CI 里 clone 自 atomgit + 改 `dart-sdk-url.ohos` 指向 CPF 的 linux-x64 定制 Dart SDK）。**不能用上游 stable**：material_ui/cupertino_ui 的 ohos fork 里 `TargetPlatform.ohos` 有 89 处引用，上游 SDK 直接报 `undefined_enum_constant` |
+| 代码（Android/iOS/鸿蒙） | `flutter analyze` → `flutter test` | 在 `app/` 下跑；**用 Flutter-OH SDK**（`3.50.0+ohos-1.4.3`，CI 里 clone 自 atomgit；1.4.3 起自带 linux-x64 定制 Dart SDK 与 AOT gen_snapshot，不再改清单）。**不能用上游 stable**：material_ui/cupertino_ui 的 ohos fork 里 `TargetPlatform.ohos` 有 89 处引用，上游 SDK 直接报 `undefined_enum_constant` |
 
 刻意不跑 `flutter build apk` 与 `hvigorw assembleHap`：产物不入库，验收在本机真机，
 CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工具链，runner 上没有
@@ -458,14 +458,23 @@ CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工�
 
 - `ohos SDK 必须 API 26` —— API 18 编不过；本机装 `tools/ohos-sdk`（HarmonyOS 26.0.0.105）。
   社区包布局是 `ohos-sdk/{bin,ohpm,hvigor,tool/node,sdk}`，**不是**官方文档写的 `tools/ohpm/bin`。
-- `OH-Flutter 没有 linux-x64 定制 Dart SDK` —— `bin/internal/dart-sdk-url.ohos` 只发 darwin-arm64 /
-  windows-x64 / linux-arm64；官方 Release 上 `dart-sdk-linux-x64-ohos.zip` 全 404。本机 x86_64 Linux 的
-  解法：把该文件里 `dart-sdk-linux-x64.zip` 条目改指 CPF engine 路径
+- `OH-Flutter 没有 linux-x64 定制 Dart SDK`（**1.3.x 及更早的历史坑，1.4.3 起已解决**）——
+  旧版 `bin/internal/dart-sdk-url.ohos` 只发 darwin-arm64 / windows-x64 / linux-arm64，官方
+  Release 上 `dart-sdk-linux-x64-ohos.zip` 全 404，本机 x86_64 Linux 只能把 `dart-sdk-linux-x64.zip`
+  条目改指 CPF engine 的
   `https://flutter-ohos.obs.cn-south-1.myhuaweicloud.com/flutter_infra_release/flutter/d55dc4bdf08dd31de6cb88fd8e56c8bccea7656b/dart-sdk-linux-x64.zip`
   （含 `Abi.ohosArm*`，否则编译 flutter_tools 报 `Error: Member not found: 'ohosArm'`）。
+  **1.4.3 的 Release 直接提供 `dart-sdk-linux-x64-ohos.zip` 与 `dart-sdk-ohos-linux-x64.zip`，
+  清单和 `update_dart_sdk.sh` 都已适配 Linux x64，新版宿主不再需要改清单或手拷运行时。**
+  **但老 glibc 宿主仍要回退**：官方 1.4.3 的 linux-x64 Dart SDK 由较新工具链构建（实测引用
+  `GLIBC_2.29/2.38/2.43`），UOS 20（glibc 2.28）上 `dart --version` 直接报
+  `version 'GLIBC_2.43' not found`；这类机器仍把 `dart-sdk-linux-x64.zip` 指回 CPF 的
+  `d55dc4bd…/dart-sdk-linux-x64.zip`，并把 `bin/cache/dart-sdk/bin/{dartaotruntime,snapshots/frontend_server_aot.dart.snapshot}`
+  拷到 `bin/cache/dart-sdk-ohos/`。CI 的 ubuntu-latest（24.04）走官方 1.4.3 工件，不受影响。
 - `cp -a 进已存在目录会嵌套` —— 换 dart-sdk 前先 `rm -rf`，否则变成 `dart-sdk/dart-sdk`，bootstrap 仍报
   `Member not found: 'ohosArm'`。
-- `dart-sdk-ohos 是 macOS 二进制` —— `bin/cache/dart-sdk-ohos/bin/dartaotruntime` 是 Mach-O arm64，
+- `dart-sdk-ohos 是 macOS 二进制`（1.3.x 历史坑；1.4.3 起 Linux x64 用 Release 里的
+  `dart-sdk-ohos-linux-x64.zip`，不再需要手拷）—— 旧版 `bin/cache/dart-sdk-ohos/bin/dartaotruntime` 是 Mach-O arm64，
   在 Linux 上当脚本执行报 `Syntax error: Unterminated quoted string` → `Target kernel_snapshot_program failed`。
   解法：把 `bin/cache/dart-sdk/bin/dartaotruntime`（Linux x64 ELF）拷过去覆盖。
   `bin/cache/dart-sdk-ohos/bin/snapshots/frontend_server_aot.dart.snapshot` 同理（macOS 版报

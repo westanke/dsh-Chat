@@ -223,7 +223,7 @@ candidates in the probe-and-pick before reconnecting.
 
 ## Build from source
 
-You need Flutter-OH `3.50.0+ohos-1.3.3`, the Android SDK and JDK 17; building the HarmonyOS HAP also
+You need Flutter-OH `3.50.0+ohos-1.4.3`, the Android SDK and JDK 17; building the HarmonyOS HAP also
 needs HarmonyOS SDK API 26. The SDKs are not bundled in this repository.
 
 ```sh

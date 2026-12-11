@@ -363,7 +363,7 @@
 ## app/ohos/（Flutter-OH 鸿蒙宿主工程）
 
 > Flutter 一套代码三平台的**鸿蒙宿主工程**，2026-11-25 起。SDK 是
-> **Flutter-OH `3.50.0+ohos-1.3.3`**（`tools/flutter-oh`），上游 Flutter 编不过
+> **Flutter-OH `3.50.0+ohos-1.4.3`**（`tools/flutter-oh`），上游 Flutter 编不过
 > `case TargetPlatform.ohos:`（`AGENTS.md` §11）。Dart 业务代码在 `app/lib/`，
 > 本目录只有「鸿蒙侧」：工程配置 + 三个自研 MethodChannel 插件。
 > ets 源码按 `ohos/ets/` 内相对路径登记（`scripts/ci/docs-check.sh` 第 1b 条机检）。

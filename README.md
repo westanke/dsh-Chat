@@ -242,7 +242,7 @@ IPv6 直连、Cloudflare 隧道、端口映射都要求「外面能进来」。i
 
 ## 从源码构建
 
-需要 Flutter-OH `3.50.0+ohos-1.3.3`、Android SDK、JDK 17；构建鸿蒙包还需要 HarmonyOS SDK API 26。仓库不附带这些 SDK。
+需要 Flutter-OH `3.50.0+ohos-1.4.3`、Android SDK、JDK 17；构建鸿蒙包还需要 HarmonyOS SDK API 26。仓库不附带这些 SDK。
 
 ```sh
 cd app

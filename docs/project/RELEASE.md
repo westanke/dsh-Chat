@@ -34,7 +34,7 @@ source /media/wangke/OFFICE/workspace/tools/env.sh
 
 | 变量 | 值 | 为什么 |
 |---|---|---|
-| `FLUTTER_ROOT` | `tools/flutter-oh` | **Flutter-OH `3.50.0+ohos-1.3.3`**。三端必须统一用它——上游 Flutter 的 `TargetPlatform` 没有 `ohos` 常量，编不过 ohos fork 的 material_ui（`AGENTS.md` §11 `上游 Flutter 编不过 ohos fork`） |
+| `FLUTTER_ROOT` | `tools/flutter-oh` | **Flutter-OH `3.50.0+ohos-1.4.3`**。三端必须统一用它——上游 Flutter 的 `TargetPlatform` 没有 `ohos` 常量，编不过 ohos fork 的 material_ui（`AGENTS.md` §11 `上游 Flutter 编不过 ohos fork`） |
 | `JAVA_HOME` | `tools/jdk17` | Android 构建 |
 | `ANDROID_HOME` | `tools/sdk` | Android SDK；adb 在 `tools/sdk/platform-tools/adb` |
 | `GRADLE_USER_HOME` | `tools/gradle-home` | gradle 缓存（走腾讯 wrapper 镜像） |
@@ -422,8 +422,8 @@ AGC 上架注意：
 | `204144855 ... modify qualification review task` | 任务 `state=1`（审核中）不能改；`qual-cancel` 退回 `state=0` 再 `qual-update` |
 | `204144692 ... registeredIdType and registeredIdNumber can not be null` | 公开测试要实名信息；`appInfo` 里一起给实名与配额 |
 | skill CLI 报 `Missing AGC credentials` | 在工作区根 `/media/wangke/OFFICE/workspace` 下运行（`.env` 与 SA 凭据在那儿） |
-| `Invalid kernel binary format version (expected 130, found 141)` | `gen_snapshot` 与 patched SDK 的 Dart 版本不配；`scripts/ci/setup-flutter-oh.sh` 已把 `ohos-arm64-release/linux-x64.zip` 指向 CPF 的 Dart 3.14.0 工件，干净环境重跑该脚本即可 |
-| `dartaotruntime: Syntax error: Unterminated quoted string` | `bin/cache/dart-sdk-ohos/bin/dartaotruntime` 是 macOS Mach-O；要从 `bin/cache/dart-sdk/` 拷 Linux 版覆盖（同理 `frontend_server_aot.dart.snapshot`） |
+| `Invalid kernel binary format version (expected 130, found 141)` | `gen_snapshot` 与 patched SDK 的 Dart 版本不配；1.4.3 起 SDK 自带 linux-x64 AOT gen_snapshot（Dart 3.14.0），干净环境重跑 `scripts/ci/setup-flutter-oh.sh` 即可；1.3.x 才需要 CPF 覆盖 |
+| `dartaotruntime: Syntax error: Unterminated quoted string` | 1.3.x 历史坑：`bin/cache/dart-sdk-ohos/bin/dartaotruntime` 是 macOS Mach-O；1.4.3 起 Linux x64 运行时随 Release 发布，删掉 `bin/cache/dart-sdk-ohos` 重新引导即可 |
 | `dart:async is not available on this platform` / `Type 'Color' not found` | release 构建缺 `flutter_patched_sdk_product`；下载 URL **不带 `common/` 这一层** |
 | `Member not found: 'ohosArm'` | SDK 缓存里的 Dart SDK 不是 ohos 定制版；换 SDK 前先 `rm -rf` 旧目录（`cp -a` 进已存在目录会嵌套） |
 | Gitee Release 建出来 40001 | `access_token` 放进了 JSON body；必须挂 query |
