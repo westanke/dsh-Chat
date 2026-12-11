@@ -1,4 +1,4 @@
-# dsh-Chat 产物校验（v1.0.58）
-a1c6435b5a29a8ea3f2f7c385126ad58085436a074e650c20aa037b50ee47f8b  dsh-Chat-v1.0.58.apk
-9ae8c1bd30ca3804deb150d216378781645ea38dbb45f8d0df1713dab385657d  dsh-Chat-v1.0.58-unsigned.hap
-300acec170256613dc87359700f76c7400d053478f5aac3dc198e5ab7377f990  dsh-Chat-v1.0.58-harmony.app
+# dsh-Chat 产物校验（v1.0.59）
+2ab8af355920003a73f0dc89dae81fbaffbd7323734e74e40ffa629330e35d06  dsh-Chat-v1.0.59.apk
+a526d35e64804735e076fa5344e129c7ce0cbb5e7e95c1c0c3f99bb2a76282d1  dsh-Chat-v1.0.59-unsigned.hap
+64733c4aceed7abfa351f0e6d413305c02898c3a3a52bdcd220afd328ac8f791  dsh-Chat-v1.0.59-harmony.app
