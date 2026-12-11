@@ -82,6 +82,9 @@ void main() {
       expect(toolTitle('ask_user_question'), '提问');
       expect(toolTitle('todo_write'), '更新任务清单');
       expect(toolTitle('lsp'), '查询代码符号');
+      // 工作树工具（issue #8）：有自己的中文标题，不该落到「工具调用 · <name>」。
+      expect(toolTitle('create_worktree'), '创建工作树');
+      expect(isGenericTool('create_worktree'), isFalse);
       expect(toolTitle('mcp__x__y'), '工具调用');
       expect(isGenericTool('mcp__x__y'), isTrue);
       expect(isGenericTool('grep'), isFalse);

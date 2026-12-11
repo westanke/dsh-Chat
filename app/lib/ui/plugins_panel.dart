@@ -12,6 +12,7 @@ import '../bridge/gateway.dart';
 import '../bridge/plugin_center.dart';
 import '../design/tokens.dart';
 import 'chat_state.dart';
+import 'plugins_market_tab.dart';
 import 'window_class.dart';
 
 /// 插件管理面板。
@@ -50,6 +51,9 @@ class _PluginsPanelState extends State<PluginsPanel> {
 
   /// 请求序号：重试时丢弃过期应答。
   int _request = 0;
+
+  /// 顶部分段：0 = 已安装，1 = 发现（issue #9）。
+  int _tab = 0;
 
   @override
   void initState() {
@@ -157,6 +161,64 @@ class _PluginsPanelState extends State<PluginsPanel> {
   @override
   Widget build(BuildContext context) {
     final c = widget.colors;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        _segmented(c),
+        const SizedBox(height: DsSpacing.liGap),
+        if (_tab == 0) _installedBody(c) else _marketBody(),
+      ],
+    );
+  }
+
+  /// 「已安装 / 发现」分段。两个页签互相独立，切换不重建另一侧的状态。
+  Widget _segmented(DsColors c) {
+    Widget item(int index, String label) {
+      final selected = _tab == index;
+      return Expanded(
+        child: InkWell(
+          onTap: selected ? null : () => setState(() => _tab = index),
+          borderRadius: BorderRadius.circular(DsSpacing.settingsCardRadius),
+          child: Container(
+            height: DsSpacing.fabSize,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? c.bgOverlay : null,
+              borderRadius: BorderRadius.circular(DsSpacing.settingsCardRadius),
+            ),
+            child: Text(
+              label,
+              style: DsTypography.baseStrong.copyWith(
+                color: selected ? c.labelPrimary : c.labelTertiary,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(DsSpacing.nestedListGap),
+      decoration: BoxDecoration(
+        color: c.bgOverlay.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(DsSpacing.settingsCardRadius),
+      ),
+      child: Row(
+        children: <Widget>[
+          item(0, '已安装'),
+          item(1, '发现'),
+        ],
+      ),
+    );
+  }
+
+  /// 「发现」页自己管加载与错误，面板这边不介入。
+  Widget _marketBody() {
+    return PluginsMarketTab(state: widget.state, colors: widget.colors);
+  }
+
+  Widget _installedBody(DsColors c) {
     if (_loading) {
       return SizedBox(
         height: DsSpacing.settingsRowMinHeight * 2,

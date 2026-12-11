@@ -42,6 +42,7 @@ export 'gateway_api.dart';
 export 'gateway_events.dart';
 export 'gateway_http.dart';
 export 'cot_translation.dart';
+export 'plugin_market.dart';
 export 'gateway_kernel.dart';
 export 'gateway_pending.dart';
 export 'gateway_rest.dart';

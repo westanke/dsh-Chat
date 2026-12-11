@@ -55,6 +55,10 @@ const Map<String, String> _toolTitles = {
   'cordis_inspect_self': '检查动态插件',
   'workflow': '运行工作流',
   'ralph': '运行循环工作流',
+  // 内核 `@deepseek-ai/dsh-experimental-tool-worktree` 的唯一工具（issue #8）。
+  // 刻意**不**并进 classifyTool 的变体：变体决定图标与摘要形态，工作树不属于
+  // bash/read/search/write/edit/code 任何一类，保持 others 才不会误导。
+  'create_worktree': '创建工作树',
   'session_event_read': '读取事件',
   'session_event_search': '搜索事件',
   'session_event_trace': '追踪事件',
