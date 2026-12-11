@@ -176,7 +176,8 @@ void main() {
   testWidgets('unconnected state shows a placeholder, not fake rows',
       (tester) async {
     await pump(tester);
-    expect(find.text('未连接'), findsOneWidget);
+    // 「未连接」在「连接」与「工作区」两区各出现一次（都是诚实的空态）。
+    expect(find.text('未连接'), findsNWidgets(2));
     expect(find.text('配对后此处显示设备与授权信息'), findsOneWidget);
     expect(find.text('My Bridge'), findsNothing);
   });

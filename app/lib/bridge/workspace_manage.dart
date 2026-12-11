@@ -54,8 +54,18 @@ extension WorkspaceManageFrames on GatewayClient {
     return WorkspaceCreateResult.fromJson(r);
   }
 
-  /// 工作区改名。空名 / 全空白由桥拒（400 `WORKSPACE_TITLE_INVALID`）。
-  Future<DshWorkspace> renameWorkspace(String workspaceId, String name) async {
+  /// 工作区改名，**只走帧**，失败就抛（不回落 REST）。
+  ///
+  /// 与 `gateway_api.dart` 的 `renameWorkspace` 分工：那条是「帧优先 + REST 兜底」
+  /// 的老路径，调用方是手机会话标题的自动改名，**失败不阻断**；这里给设置页用，
+  /// 用户明确点了「保存」，失败必须让他看见，静默回落 REST 会把真实原因吞掉。
+  /// 两个同名方法会让 Dart 报 `ambiguous_extension_member_access`，所以这里改名。
+  ///
+  /// 空名 / 全空白由桥拒（400 `WORKSPACE_TITLE_INVALID`）。
+  Future<DshWorkspace> renameWorkspaceStrict(
+    String workspaceId,
+    String name,
+  ) async {
     _requireWorkspaceManage('工作区改名');
     final r = await request('workspace-update', {
       'workspaceId': workspaceId,
