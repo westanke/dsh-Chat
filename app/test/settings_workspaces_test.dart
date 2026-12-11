@@ -67,6 +67,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('只给能力位、不给帧名时仍然可管理（2026-12-11 真机回归）', (tester) async {
+    // 桥 2.27.0 的 hello 里 `workspace-manage-v1` 是**能力位**，不在 `frames` 帧名表里。
+    // 早先这里用 `hasFrame` 判，真机上四个工作区全是只读、没有按钮。
+    final gw = _FakeGateway()
+      ..supportedFrames = const <String>[]
+      ..capabilities = <String>[workspaceManageCapability];
+    await pump(tester, gw);
+    expect(find.text('手机工作区'), findsOneWidget);
+    expect(find.widgetWithIcon(IconButton, Icons.delete_outline), findsOneWidget);
+    expect(find.widgetWithIcon(IconButton, Icons.edit_outlined), findsOneWidget);
+  });
+
   testWidgets('列出工作区，未连接时说明连接后才有', (tester) async {
     await pump(tester, null);
     expect(find.text('工作区'), findsOneWidget);

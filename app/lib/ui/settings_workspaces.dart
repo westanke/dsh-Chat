@@ -174,7 +174,11 @@ class _WorkspacesSectionState extends State<_WorkspacesSection> {
   Widget build(BuildContext context) {
     final c = widget.colors;
     final gw = _gw;
-    final manageable = gw != null && gw.hasFrame(workspaceManageCapability);
+    // 判据必须与 `workspace_manage.dart` 的 `_requireWorkspaceManage` 同源：
+    // 那是**能力位**，不是 `hello.frames` 里的帧名。用 `hasFrame` 判会让
+    // 支持管理的桥也显示成只读（2026-12-11 真机踩到，桥 2.27.0）。
+    final manageable =
+        gw != null && gw.hasCapability(workspaceManageCapability);
     final items = _items;
 
     return _Section(
