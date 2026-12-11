@@ -6,6 +6,7 @@ library;
 
 import 'package:dshchat/bridge/gateway.dart';
 import 'package:dshchat/bridge/plugin_center.dart';
+import 'package:dshchat/bridge/plugin_models.dart' show PluginApplication;
 import 'package:dshchat/design/tokens.dart';
 import 'package:dshchat/ui/chat_state.dart';
 import 'package:dshchat/ui/plugins_panel.dart';
@@ -24,6 +25,22 @@ class _FakeGateway extends GatewayClient {
   final _Handler _handler;
   final List<_Call> calls = <_Call>[];
 
+  /// 帧请求的替身：安装主链的测试从这里注入应答。
+  Future<Map<String, dynamic>> Function(
+    String type,
+    Map<String, dynamic> payload,
+  )? onRequest;
+
+  @override
+  Future<Map<String, dynamic>> request(
+    String type,
+    Map<String, dynamic> payload,
+  ) {
+    final handler = onRequest;
+    if (handler == null) return super.request(type, payload);
+    return handler(type, payload);
+  }
+
   Future<KernelCallResult> kernelCall(
     String endpoint,
     Map<String, dynamic>? args,
@@ -38,6 +55,14 @@ class _Call {
 
   final String endpoint;
   final Map<String, dynamic>? args;
+}
+
+/// 一次帧请求（安装主链只走帧，见 issue #10）。
+class _FrameCall {
+  const _FrameCall(this.type, this.payload);
+
+  final String type;
+  final Map<String, dynamic> payload;
 }
 
 PluginCenter _center(_FakeGateway gateway, {bool available = true}) {
@@ -391,6 +416,396 @@ void main() {
 
       expect(find.text('当前连接不支持插件管理'), findsOneWidget);
       expect(gateway.calls, isEmpty);
+    });
+  });
+  // ── 安装主链（issue #10）：只走帧，不回落内核端点 ──────────────────────
+  group('PluginCenter 安装主链', () {
+    /// 造一个「能力位齐全」的 gateway，并记录所有帧请求。
+    ({_FakeGateway gateway, List<_FrameCall> frames}) framesGateway(
+      Future<Map<String, dynamic>> Function(String type, Map<String, dynamic> payload)
+      handler,
+    ) {
+      final frames = <_FrameCall>[];
+      final gateway = _FakeGateway((endpoint, args) async {
+        fail('安装主链只走帧，不应发内核端点 $endpoint');
+      });
+      gateway.capabilities = const <String>[
+        'plugin-management-v1',
+        'plugin-updates-v1',
+      ];
+      gateway.onRequest = (type, payload) {
+        frames.add(_FrameCall(type, payload));
+        return handler(type, payload);
+      };
+      return (gateway: gateway, frames: frames);
+    }
+
+    test('inspect 走 plugin-inspect，解析 accepted 与 refused', () async {
+      final env = framesGateway((type, payload) async {
+        expect(type, 'plugin-inspect');
+        expect(payload['spec'], 'dsh-plugin-whale-pet');
+        return <String, dynamic>{
+          'kind': 'accepted',
+          'value': <String, dynamic>{
+            'status': 'accepted',
+            'kind': 'registry',
+            'name': 'dsh-plugin-whale-pet',
+            'version': '1.2.3',
+            'bundle': true,
+            'registry': 'https://registry.npmjs.org',
+          },
+        };
+      });
+      final inspection = await _center(env.gateway).inspect(
+        '  dsh-plugin-whale-pet  ',
+      );
+
+      expect(inspection.accepted, isTrue);
+      expect(inspection.name, 'dsh-plugin-whale-pet');
+      expect(inspection.version, '1.2.3');
+      expect(inspection.bundle, isTrue);
+      expect(env.frames, hasLength(1));
+    });
+
+    test('inspect 被拒时给出中文原因', () async {
+      final env = framesGateway((type, payload) async {
+        return <String, dynamic>{
+          'kind': 'accepted',
+          'value': <String, dynamic>{
+            'status': 'refused',
+            'problem': 'already-installed',
+            'reason': 'bundle already present',
+          },
+        };
+      });
+      final inspection = await _center(env.gateway).inspect('x');
+      expect(inspection.refused, isTrue);
+      expect(inspection.problemLabel, '已经装过了');
+    });
+
+    test('空 spec 直接报错，不发请求', () async {
+      final env = framesGateway((type, payload) async => fail('不应发请求'));
+      await expectLater(
+        _center(env.gateway).inspect('   '),
+        throwsA(
+          isA<RequestException>().having(
+            (e) => e.message,
+            'message',
+            contains('请填写插件包名或地址'),
+          ),
+        ),
+      );
+      expect(env.frames, isEmpty);
+    });
+
+    test('install 带 installId，回执里能读回同一个 id', () async {
+      final env = framesGateway((type, payload) async {
+        expect(type, 'plugin-install');
+        expect(payload['spec'], 'dsh-plugin-whale-pet');
+        expect(payload['installId'], 'req-1');
+        return <String, dynamic>{
+          'kind': 'plugin-install-result',
+          'value': <String, dynamic>{
+            'changed': true,
+            'application': 'applied',
+            'enabled': true,
+          },
+        };
+      });
+      final result = await _center(env.gateway).install(
+        'dsh-plugin-whale-pet',
+        installId: 'req-1',
+      );
+      expect(result.installId, 'req-1');
+      expect(result.result.changed, isTrue);
+    });
+
+    test('installStatus 无记录时返回 null，不抛异常', () async {
+      final env = framesGateway((type, payload) async {
+        expect(type, 'plugin-install-status');
+        expect(payload['installId'], 'req-1');
+        // 内核没有这次安装的记录时，桥回 `value: null`。
+        return <String, dynamic>{'ok': true, 'value': null};
+      });
+      expect(await _center(env.gateway).installStatus('req-1'), isNull);
+    });
+
+    test('cancelInstall 走 plugin-install-cancel', () async {
+      final env = framesGateway((type, payload) async {
+        expect(type, 'plugin-install-cancel');
+        expect(payload['installId'], 'req-1');
+        return <String, dynamic>{
+          'kind': 'plugin-install-cancel',
+          'value': <String, dynamic>{'status': 'cancelled'},
+        };
+      });
+      final out = await _center(env.gateway).cancelInstall('req-1');
+      expect(out.status, 'cancelled');
+    });
+
+    test('remove 成功返回结果，失败抛中文', () async {
+      final env = framesGateway((type, payload) async {
+        expect(type, 'plugin-remove');
+        expect(payload['name'], 'katex');
+        return <String, dynamic>{
+          'kind': 'plugin-remove',
+          'value': <String, dynamic>{
+            'changed': true,
+            'application': 'failed',
+            'error': <String, dynamic>{'code': 'IN_USE', 'message': 'still in use'},
+          },
+        };
+      });
+      await expectLater(
+        _center(env.gateway).remove('katex'),
+        throwsA(
+          isA<RequestException>().having(
+            (e) => e.message,
+            'message',
+            contains('卸载失败'),
+          ),
+        ),
+      );
+    });
+
+    test('remove 的 restart-required 算成功', () async {
+      final env = framesGateway((type, payload) async {
+        return <String, dynamic>{
+          'kind': 'plugin-remove',
+          'value': <String, dynamic>{
+            'changed': true,
+            'application': 'restart-required',
+            'restartReason': 'profile 只在启动时应用更改',
+          },
+        };
+      });
+      final out = await _center(env.gateway).remove('katex');
+      expect(out.application, PluginApplication.restartRequired);
+    });
+
+    test('update 传 name + version', () async {
+      final env = framesGateway((type, payload) async {
+        expect(type, 'plugin-update');
+        expect(payload['name'], 'katex');
+        expect(payload['version'], '2.0.0');
+        return <String, dynamic>{
+          'kind': 'plugin-update-result',
+          'value': <String, dynamic>{
+            'from': '1.0.0',
+            'to': '2.0.0',
+            'step': 'done',
+            'result': <String, dynamic>{'changed': true, 'application': 'applied'},
+          },
+        };
+      });
+      final out = await _center(env.gateway).update(name: 'katex', version: '2.0.0');
+      expect(out.from, '1.0.0');
+      expect(out.to, '2.0.0');
+    });
+
+    test('versions 解析 listed 与未列出的原因', () async {
+      final env = framesGateway((type, payload) async {
+        expect(type, 'plugin-versions');
+        expect(payload['name'], 'katex');
+        return <String, dynamic>{
+          'kind': 'plugin-versions',
+          'value': <String, dynamic>{
+            'status': 'listed',
+            'versions': <Object?>[
+              <String, dynamic>{'version': '2.0.0', 'published': '2026-12-01'},
+            ],
+          },
+        };
+      });
+      final list = await _center(env.gateway).versions('katex');
+      expect(list.listed, isTrue);
+      expect(list.versions, hasLength(1));
+    });
+
+    test('registries 解析安装源', () async {
+      final env = framesGateway((type, payload) async {
+        expect(type, 'plugin-registries');
+        return <String, dynamic>{
+          'kind': 'plugin-registries',
+          'value': <String, dynamic>{
+            'registries': <Object?>[
+              <String, dynamic>{'url': 'https://registry.npmjs.org', 'kind': 'official'},
+            ],
+          },
+        };
+      });
+      final out = await _center(env.gateway).registries();
+      expect(out.raw, isNotEmpty);
+    });
+
+    test('setEntryEnabled 走 plugin-entry-set-enabled', () async {
+      final env = framesGateway((type, payload) async {
+        expect(type, 'plugin-entry-set-enabled');
+        expect(payload['id'], 'entry-1');
+        expect(payload['enabled'], false);
+        return <String, dynamic>{
+          'kind': 'plugin-entry-set-enabled',
+          'value': <String, dynamic>{'changed': true, 'application': 'applied', 'enabled': false},
+        };
+      });
+      final out = await _center(env.gateway).setEntryEnabled('entry-1', false);
+      expect(out.enabled, isFalse);
+    });
+
+    test('能力位缺席时整族报「不支持」，不发任何帧', () async {
+      final gateway = _FakeGateway((endpoint, args) async => fail('不应发内核端点'));
+      gateway.capabilities = const <String>[];
+      await expectLater(
+        _center(gateway).remove('katex'),
+        throwsA(
+          isA<RequestException>().having(
+            (e) => e.code,
+            'code',
+            'NOT_SUPPORTED',
+          ),
+        ),
+      );
+    });
+  });
+
+  // ── UI：卸载确认与安装入口（issue #10） ────────────────────────────────
+  group('PluginsPanel 安装/卸载入口', () {
+    PluginCenter framesCenter(
+      _FakeGateway gateway,
+      Future<Map<String, dynamic>> Function(
+        String type,
+        Map<String, dynamic> payload,
+      ) handler,
+    ) {
+      gateway.capabilities = const <String>[
+        'plugin-management-v1',
+        'plugin-updates-v1',
+      ];
+      gateway.onRequest = handler;
+      return PluginCenter(
+        gateway,
+        kernelCall: gateway.kernelCall,
+        kernelAvailableOverride: true,
+      );
+    }
+
+    testWidgets('列表头显示数量与「添加插件」入口', (tester) async {
+      final gateway = _FakeGateway((endpoint, args) async {
+        return KernelCallResult.ok(<Object?>[
+          <String, dynamic>{'name': 'katex', 'version': '1.0.0', 'enabled': true},
+        ]);
+      });
+      await _pumpPanel(tester, _center(gateway));
+
+      expect(find.text('已安装 1 个'), findsOneWidget);
+      expect(find.text('添加插件'), findsOneWidget);
+      expect(find.byTooltip('卸载'), findsOneWidget);
+    });
+
+    testWidgets('卸载要先确认；取消则不发请求', (tester) async {
+      var removed = 0;
+      final gateway = _FakeGateway((endpoint, args) async {
+        return KernelCallResult.ok(<Object?>[
+          <String, dynamic>{'name': 'katex', 'version': '1.0.0', 'enabled': true},
+        ]);
+      });
+      final center = framesCenter(gateway, (type, payload) async {
+        if (type == 'plugin-catalog') {
+          return <String, dynamic>{
+            'ok': true,
+            'value': <Object?>[
+              <String, dynamic>{'name': 'katex', 'version': '1.0.0', 'enabled': true},
+            ],
+          };
+        }
+        removed++;
+        return <String, dynamic>{
+          'ok': true,
+          'value': <String, dynamic>{'changed': true, 'application': 'applied'},
+        };
+      });
+      await _pumpPanel(tester, center);
+
+      await tester.tap(find.byTooltip('卸载'));
+      await tester.pumpAndSettle();
+      expect(find.text('卸载「katex」？'), findsOneWidget);
+
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(removed, 0);
+      expect(find.text('katex'), findsOneWidget);
+    });
+
+    testWidgets('确认卸载后行消失并发出 plugin-remove', (tester) async {
+      final sent = <String>[];
+      final gateway = _FakeGateway((endpoint, args) async {
+        return KernelCallResult.ok(<Object?>[
+          <String, dynamic>{'name': 'katex', 'version': '1.0.0', 'enabled': true},
+        ]);
+      });
+      final center = framesCenter(gateway, (type, payload) async {
+        if (type == 'plugin-catalog') {
+          return <String, dynamic>{
+            'ok': true,
+            'value': <Object?>[
+              <String, dynamic>{'name': 'katex', 'version': '1.0.0', 'enabled': true},
+            ],
+          };
+        }
+        sent.add(type);
+        return <String, dynamic>{
+          'ok': true,
+          'value': <String, dynamic>{'changed': true, 'application': 'applied'},
+        };
+      });
+      await _pumpPanel(tester, center);
+
+      await tester.tap(find.byTooltip('卸载'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('卸载').last);
+      await tester.pumpAndSettle();
+
+      expect(sent, contains('plugin-remove'));
+      expect(find.text('katex'), findsNothing);
+    });
+
+    testWidgets('添加插件：预检被拒时显示中文原因且不能装', (tester) async {
+      final gateway = _FakeGateway((endpoint, args) async {
+        return KernelCallResult.ok(<Object?>[
+          <String, dynamic>{'name': 'katex', 'version': '1.0.0', 'enabled': true},
+        ]);
+      });
+      final center = framesCenter(gateway, (type, payload) async {
+        if (type == 'plugin-catalog') {
+          return <String, dynamic>{
+            'ok': true,
+            'value': <Object?>[
+              <String, dynamic>{'name': 'katex', 'version': '1.0.0', 'enabled': true},
+            ],
+          };
+        }
+        expect(type, 'plugin-inspect');
+        return <String, dynamic>{
+          'ok': true,
+          'value': <String, dynamic>{
+            'status': 'refused',
+            'problem': 'not-found',
+            'reason': 'no such package',
+          },
+        };
+      });
+      await _pumpPanel(tester, center);
+
+      await tester.tap(find.text('添加插件'));
+      await tester.pumpAndSettle();
+      expect(find.text('添加插件'), findsWidgets);
+
+      await tester.enterText(find.byType(TextField), 'no-such-plugin');
+      await tester.tap(find.text('检查'));
+      await tester.pumpAndSettle();
+
+      // 被拒后按钮回到「检查」，不该出现可点的「安装」。
+      expect(find.text('安装'), findsNothing);
     });
   });
 }

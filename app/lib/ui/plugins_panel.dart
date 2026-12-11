@@ -1,4 +1,4 @@
-/// 会话信息面板里的「插件」页：列表、开关与说明文档。
+/// 会话信息面板里的「插件」页：列表、开关、安装、卸载与说明文档。
 ///
 /// 不带 Scaffold / 弹层外壳，直接嵌进 `SessionInfoContent` 的滚动 Column；
 /// 数据与错误文案全部由 [PluginCenter] 提供。
@@ -12,6 +12,7 @@ import '../bridge/gateway.dart';
 import '../bridge/plugin_center.dart';
 import '../design/tokens.dart';
 import 'chat_state.dart';
+import 'plugin_install_sheet.dart';
 import 'plugins_market_tab.dart';
 import 'window_class.dart';
 
@@ -152,6 +153,67 @@ class _PluginsPanelState extends State<PluginsPanel> {
     );
   }
 
+  /// 「添加插件」：走预检 → 安装 → 轮询进度的完整流程。
+  Future<void> _openInstall() async {
+    final installed = await showPluginInstallSheet(
+      context,
+      center: _center,
+      colors: widget.colors,
+    );
+    if (installed && mounted) await _load();
+  }
+
+  /// 卸载前二次确认：内核的卸载不可撤销，且会立刻停掉插件提供的功能。
+  Future<void> _confirmRemove(PluginBundle bundle) async {
+    final c = widget.colors;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: c.bgLayer1,
+        title: Text('卸载「${bundle.displayTitle}」？'),
+        content: Text(
+          '卸载后它提供的功能会消失，这个操作不可撤销。',
+          style: DsTypography.small.copyWith(color: c.labelSecondary),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('卸载'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    setState(() => _busy.add(bundle.id));
+    try {
+      final change = await _center.remove(bundle.id);
+      if (!mounted) return;
+      // restart-required 也算卸掉了：宿主下次启动才换包，但列表里不该再留着。
+      setState(() {
+        _plugins = <PluginBundle>[
+          for (final plugin in _plugins)
+            if (plugin.id != bundle.id) plugin,
+        ];
+      });
+      if (change.restartReason != null) {
+        _toast('已卸载，重启 DSH 后完全生效');
+      }
+    } on RequestException catch (e) {
+      if (!mounted) return;
+      _toast(e.message);
+    } catch (_) {
+      if (!mounted) return;
+      _toast('卸载失败，请重试');
+    } finally {
+      if (mounted) setState(() => _busy.remove(bundle.id));
+    }
+  }
+
   void _toast(String message) {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(content: Text(message)),
@@ -268,6 +330,21 @@ class _PluginsPanelState extends State<PluginsPanel> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                '已安装 ${_plugins.length} 个',
+                style: DsTypography.small.copyWith(color: c.labelTertiary),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: () => unawaited(_openInstall()),
+              icon: const Icon(Icons.add, size: DsSpacing.fabIconSize),
+              label: const Text('添加插件'),
+            ),
+          ],
+        ),
         for (var i = 0; i < _plugins.length; i++) ...<Widget>[
           if (i > 0) const SizedBox(height: DsSpacing.liGap),
           _PluginRow(
@@ -276,6 +353,7 @@ class _PluginsPanelState extends State<PluginsPanel> {
             busy: _busy.contains(_plugins[i].id),
             onOpen: () => unawaited(_openDetail(_plugins[i])),
             onToggle: (value) => unawaited(_toggle(_plugins[i], value)),
+            onRemove: () => unawaited(_confirmRemove(_plugins[i])),
           ),
         ],
       ],
@@ -322,6 +400,7 @@ class _PluginRow extends StatelessWidget {
     required this.busy,
     required this.onOpen,
     required this.onToggle,
+    required this.onRemove,
   });
 
   final PluginBundle bundle;
@@ -329,6 +408,7 @@ class _PluginRow extends StatelessWidget {
   final bool busy;
   final VoidCallback onOpen;
   final ValueChanged<bool> onToggle;
+  final VoidCallback onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -395,10 +475,26 @@ class _PluginRow extends StatelessWidget {
                 ],
               ),
             ),
-      trailing: Switch(
-        value: bundle.enabled,
-        activeThumbColor: c.brand,
-        onChanged: busy || !bundle.manageable ? null : onToggle,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          // 只读/需主机端管理的包不给卸载入口：内核会拒，界面不该给假承诺。
+          if (bundle.manageable)
+            IconButton(
+              tooltip: '卸载',
+              onPressed: busy ? null : onRemove,
+              icon: Icon(
+                Icons.delete_outline,
+                size: DsSpacing.fabIconSize,
+                color: c.labelTertiary,
+              ),
+            ),
+          Switch(
+            value: bundle.enabled,
+            activeThumbColor: c.brand,
+            onChanged: busy || !bundle.manageable ? null : onToggle,
+          ),
+        ],
       ),
     );
   }

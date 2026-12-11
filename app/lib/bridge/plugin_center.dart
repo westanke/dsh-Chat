@@ -1,7 +1,15 @@
-/// 插件管理桥接层（内核调用 `kernel-call-v1` 的三个插件端点）。
+/// 插件管理桥接层。
 ///
-/// 端点白名单见 dsh-remote-bridge `src/host/bridge/kernel-allowlist.ts`：
-/// `pluginManager/listBundles` / `readBundleDetail` / `setBundleEnabled`。
+/// 优先走桥的专用帧（`plugin-management-v1`），没有时回落内核调用
+/// `kernel-call-v1`。端点白名单见 dsh-remote-bridge
+/// `src/host/bridge/kernel-allowlist.ts`：`pluginManager/*` 全套 +
+/// `pluginMarket/*` 只读三端点。
+///
+/// **2026-12-11（#10）补齐安装主链**：`inspect` / `install` / `installStatus` /
+/// `cancelInstall` / `remove` / `update` / `versions` / `registries` /
+/// `setEntryEnabled`。这些方法**只走帧**——桥的内核端点路径对写操作要求
+/// `settings.write` scope，而帧路径带的是同一套能力位，但多一层 payload 校验
+/// （`requiredPayload`），错参在桥侧就被挡住，不必等内核报错。
 /// 内核端参数是严格的 wire key（不是 App 内的字段名）：
 /// - `readBundleDetail`：`{name, language}`，两个都是必填；
 /// - `setBundleEnabled`：`{name, enabled}`；
@@ -13,7 +21,15 @@ library;
 
 import 'gateway.dart';
 import 'plugin_frames.dart';
-import 'plugin_models.dart' show ChangeResult, PluginApplication;
+import 'plugin_catalog.dart'
+    show PluginInstallCancellation, PluginRegistriesConfig, PluginVersionList;
+import 'plugin_models.dart'
+    show
+        ChangeResult,
+        PluginApplication,
+        PluginInspection,
+        PluginInstallResult,
+        PluginUpdateResult;
 
 part 'plugin_bundle.dart';
 
@@ -162,6 +178,184 @@ class PluginCenter {
       throw RequestException('PLUGIN_CANCELLED', '插件「$name」的开关操作被取消');
     }
     return _boolValue(change['enabled']) ?? enabled;
+  }
+
+  /// 安装前预检：解析包名/地址，看能不能装、装哪个版本。
+  ///
+  /// 内核 `inspect` 会出网（npm registry / Git），所以这一步**不是纯校验**。
+  /// 返回 [PluginInspection]，用 `accepted` / `problemLabel` 判断结果。
+  Future<PluginInspection> inspect(String spec) async {
+    _ensureAvailable();
+    final target = spec.trim();
+    if (target.isEmpty) {
+      throw RequestException('BAD_REQUEST', '请填写插件包名或地址');
+    }
+    try {
+      return await _gateway.pluginInspect(target);
+    } on RequestException catch (error) {
+      throw _frameFailure(error, '解析插件');
+    }
+  }
+
+  /// 安装一个插件包。
+  ///
+  /// [installId] 由调用方生成（建议 UUID），后续 [installStatus] /
+  /// [cancelInstall] 必须带同一个 id；不传则由内核自铸，此时可能查不到进度。
+  Future<PluginInstallResult> install(
+    String spec, {
+    String? installId,
+  }) async {
+    _ensureAvailable();
+    final target = spec.trim();
+    if (target.isEmpty) {
+      throw RequestException('BAD_REQUEST', '请填写插件包名或地址');
+    }
+    try {
+      return await _gateway.pluginInstall(target, installId: installId);
+    } on RequestException catch (error) {
+      throw _frameFailure(error, '安装插件');
+    }
+  }
+
+  /// 查一次安装的进度。返回 null 表示内核没有这次安装的记录。
+  ///
+  /// 注意它只覆盖**安装子任务**，不代表整个更新/回滚结束。
+  Future<ChangeResult?> installStatus(String installId) async {
+    _ensureAvailable();
+    final id = installId.trim();
+    if (id.isEmpty) {
+      throw RequestException('BAD_REQUEST', '安装 id 为空，无法查询进度');
+    }
+    try {
+      return await _gateway.pluginInstallStatus(id);
+    } on RequestException catch (error) {
+      throw _frameFailure(error, '查询安装进度');
+    }
+  }
+
+  /// 取消一次安装。回包可能是 `cancelled` / `too-late` / `not-running`。
+  Future<PluginInstallCancellation> cancelInstall(String installId) async {
+    _ensureAvailable();
+    final id = installId.trim();
+    if (id.isEmpty) {
+      throw RequestException('BAD_REQUEST', '安装 id 为空，无法取消');
+    }
+    try {
+      return await _gateway.pluginInstallCancel(id);
+    } on RequestException catch (error) {
+      throw _frameFailure(error, '取消安装');
+    }
+  }
+
+  /// 卸载插件包。成功返回 [ChangeResult]，失败抛中文 [RequestException]。
+  Future<ChangeResult> remove(String name) async {
+    _ensureAvailable();
+    final target = name.trim();
+    if (target.isEmpty) {
+      throw RequestException('BAD_REQUEST', '插件标识为空，无法卸载');
+    }
+    try {
+      return _checkChange(target, '卸载', await _gateway.pluginRemove(target));
+    } on RequestException catch (error) {
+      throw _frameFailure(error, '卸载插件');
+    }
+  }
+
+  /// 更新插件包到指定版本。
+  ///
+  /// 内核回的是多层结果（外层 from/to/step，内层 result/restore）。失败时
+  /// 可能已经回滚到旧版本，也可能新旧都没了 —— 看
+  /// [PluginUpdateResult.restoreFailed]，调用方必须显式提示。
+  Future<PluginUpdateResult> update({
+    required String name,
+    required String version,
+  }) async {
+    _ensureAvailable();
+    final target = name.trim();
+    final next = version.trim();
+    if (target.isEmpty || next.isEmpty) {
+      throw RequestException('BAD_REQUEST', '插件标识与目标版本都不能为空');
+    }
+    try {
+      return await _gateway.pluginUpdate(name: target, version: next);
+    } on RequestException catch (error) {
+      throw _frameFailure(error, '更新插件');
+    }
+  }
+
+  /// 列某个包已发布的版本。返回 `listed` 为假时看 `problem` / `reason`。
+  Future<PluginVersionList> versions(String name) async {
+    _ensureAvailable();
+    final target = name.trim();
+    if (target.isEmpty) {
+      throw RequestException('BAD_REQUEST', '插件标识为空，无法读取版本');
+    }
+    try {
+      return await _gateway.pluginVersions(target);
+    } on RequestException catch (error) {
+      throw _frameFailure(error, '读取插件版本');
+    }
+  }
+
+  /// 列已配置的插件源。
+  Future<PluginRegistriesConfig> registries() async {
+    _ensureAvailable();
+    try {
+      return await _gateway.pluginRegistries();
+    } on RequestException catch (error) {
+      throw _frameFailure(error, '读取插件源');
+    }
+  }
+
+  /// 启用/停用**单个插件组件**（bundle 里的一个 entry，不是整包）。
+  Future<ChangeResult> setEntryEnabled(String id, bool enabled) async {
+    _ensureAvailable();
+    final target = id.trim();
+    if (target.isEmpty) {
+      throw RequestException('BAD_REQUEST', '组件标识为空，无法切换开关');
+    }
+    try {
+      return _checkChange(
+        target,
+        enabled ? '启用组件' : '停用组件',
+        await _gateway.pluginEntrySetEnabled(target, enabled),
+      );
+    } on RequestException catch (error) {
+      throw _frameFailure(error, enabled ? '启用组件' : '停用组件');
+    }
+  }
+
+  /// 写操作结果的统一判据：`failed` / `cancelled` 抛错，其余（含
+  /// `restart-required`）算成功。
+  ChangeResult _checkChange(
+    String name,
+    String action,
+    ChangeResult change,
+  ) {
+    if (change.application == PluginApplication.failed ||
+        change.error != null) {
+      final detail = change.error?.displayText ?? '';
+      final reason = detail.isEmpty ? '' : '：$detail';
+      throw RequestException('PLUGIN_APPLY_FAILED', '插件「$name」$action失败$reason');
+    }
+    if (change.application == PluginApplication.cancelled) {
+      throw RequestException('PLUGIN_CANCELLED', '插件「$name」的$action操作被取消');
+    }
+    return change;
+  }
+
+  /// 帧路径的错误翻译。帧的错误码与内核端点不是同一套，这里统一成中文。
+  RequestException _frameFailure(RequestException error, String action) {
+    final reason = switch (error.code) {
+      'PLUGIN_RESULT_PENDING' => '$action的结果无法确认，请刷新插件列表核实',
+      'PLUGIN_APPLY_FAILED' => '$action失败',
+      'NOT_SUPPORTED' => '当前连接不支持$action',
+      'TIMEOUT' => '$action超时，请重试',
+      'NOT_CONNECTED' => '连接已断开，无法$action',
+      _ => '',
+    };
+    if (reason.isEmpty) return error;
+    return RequestException(error.code, '$reason（${error.message}）');
   }
 
   void _ensureAvailable() {
