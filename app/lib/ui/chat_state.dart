@@ -3,6 +3,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
@@ -11,6 +12,7 @@ import '../bridge/dlog.dart';
 import '../bridge/device_tools_binder.dart';
 import '../bridge/gateway.dart';
 import '../bridge/hosts.dart';
+import '../bridge/image_transfer.dart';
 import '../bridge/gateway_upload.dart';
 import '../bridge/mobile_frames.dart';
 import '../bridge/models.dart';
@@ -688,6 +690,66 @@ class ChatState extends ChangeNotifier
   Future<void> sendWithImages(String text, List<PromptPart> images) =>
       send(text, imageParts: images);
 
+  /// 二进制图片上传钩子。
+  ///
+  /// 抽成字段是因为 `uploadImageBinary` 是 `GatewayClient` 的**扩展方法**，
+  /// 测试替身 override 不掉它——直接把替身挂在扩展上，测试就只能真发帧。
+  /// 生产代码永远走 `_defaultImageUpload`，只有测试会替换。
+  Future<ImageUploadCompleted> Function(
+    Uint8List bytes, {
+    required String sessionId,
+    required String name,
+    required String mediaType,
+  })?
+  _uploadImageOverride;
+
+  /// 测试替换用；生产永远走 [_defaultImageUpload]。
+  @visibleForTesting
+  set uploadImage(
+    Future<ImageUploadCompleted> Function(
+      Uint8List bytes, {
+      required String sessionId,
+      required String name,
+      required String mediaType,
+    })
+    fn,
+  ) => _uploadImageOverride = fn;
+
+  Future<ImageUploadCompleted> _uploadImage(
+    Uint8List bytes, {
+    required String sessionId,
+    required String name,
+    required String mediaType,
+  }) {
+    final override = _uploadImageOverride;
+    if (override != null) {
+      return override(
+        bytes,
+        sessionId: sessionId,
+        name: name,
+        mediaType: mediaType,
+      );
+    }
+    return _defaultImageUpload(
+      bytes,
+      sessionId: sessionId,
+      name: name,
+      mediaType: mediaType,
+    );
+  }
+
+  Future<ImageUploadCompleted> _defaultImageUpload(
+    Uint8List bytes, {
+    required String sessionId,
+    required String name,
+    required String mediaType,
+  }) => _gateway.uploadImageBinary(
+    bytes,
+    sessionId: sessionId,
+    name: name,
+    mediaType: mediaType,
+  );
+
   Future<void> send(
     String text, {
     List<PromptPart>? imageParts,
@@ -790,7 +852,44 @@ class ChatState extends ChangeNotifier
           fileParts.add(PromptPart.file(receiptId));
         }
       }
-      final allParts = [...?imageParts, ...fileParts];
+      // 图片先试二进制通道（`image-binary-v1`）：字节走 kind=4 二进制帧，文本帧
+      // 只做控制，大图不必把 base64 塞进 JSON，也就不用整条消息切 REST。
+      // 三种情况回落到内联 base64：主机没有这条通道、宿主不收流式图
+      // （`fallback: 'inline-base64'`）、或上传途中失败——**回落不报错**，
+      // 内联那路一定还在，没必要让用户重发一次。
+      final binaryImages = <PromptPart>[];
+      final inlineImages = <PromptPart>[];
+      if (hasImages) {
+        final uploadSid = sessionId ?? await ensureSessionOpen();
+        final usable = uploadSid != null &&
+            uploadSid.isNotEmpty &&
+            _gateway.imageBinaryEnabled;
+        for (final part in imageParts) {
+          if (!usable) {
+            inlineImages.add(part);
+            continue;
+          }
+          try {
+            final uploaded = await _uploadImage(
+              base64Decode(part.data ?? ''),
+              sessionId: uploadSid,
+              name: part.name ?? 'image',
+              mediaType: part.mediaType ?? 'image/png',
+            );
+            final receiptId = uploaded.receiptId;
+            if (uploaded.needsInlineFallback || receiptId == null) {
+              inlineImages.add(part);
+            } else {
+              DshLog.w('ui image binary ok ${uploaded.name} -> $receiptId');
+              binaryImages.add(PromptPart.file(receiptId));
+            }
+          } on RequestException catch (e) {
+            DshLog.w('ui image binary FAIL ${e.code} ${e.message}');
+            inlineImages.add(part);
+          }
+        }
+      }
+      final allParts = [...binaryImages, ...inlineImages, ...fileParts];
       final contentParts = allParts.isEmpty ? null : allParts;
       final parts = [
         if (trimmed.isNotEmpty) PromptPart.text(trimmed),
