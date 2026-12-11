@@ -141,6 +141,8 @@ Widget chatRowView(
         answerStarted: state.streamText.isNotEmpty,
         stickyState: state,
         stickyKey: 'thinkStream',
+        translator: state.translatorIfSupported,
+        sessionId: state.sessionId,
       );
     case StreamingTextRow():
       return _StreamingText(state: state, colors: colors);

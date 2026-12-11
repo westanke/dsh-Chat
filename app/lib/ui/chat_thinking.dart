@@ -14,11 +14,13 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../bridge/cot_translation.dart';
 import '../design/tokens.dart';
 import 'chat_sticky_collapse.dart';
 import 'chat_thinking_glyph.dart';
 import 'md_view.dart';
 import 'reasoning_text.dart';
+import 'translate_block.dart';
 
 /// 思考行。
 ///
@@ -34,6 +36,8 @@ class ThinkingRow extends StatefulWidget {
     this.showPreview = true,
     this.stickyState,
     this.stickyKey,
+    this.translator,
+    this.sessionId,
   });
 
   /// 思考原文（可能还包着 `<signature>`，显示前会剥掉）。
@@ -55,6 +59,15 @@ class ThinkingRow extends StatefulWidget {
 
   /// 粘性收起条的块标识（与 stickyState 配套）。
   final String? stickyKey;
+
+  /// 翻译器（null = 不出「译」按钮）。
+  ///
+  /// 由调用方按 [CotTranslator.supported] 决定给不给：能力位 + 两个端点都在目录里
+  /// 才算数。思考行自己不做能力判定 —— 那是连接层的事。
+  final CotTranslator? translator;
+
+  /// 当前会话 id（付费翻译源要它算账；匿名源不需要）。
+  final String? sessionId;
 
   @override
   State<ThinkingRow> createState() => _ThinkingRowState();
@@ -91,6 +104,23 @@ class _ThinkingRowState extends State<ThinkingRow> {
     super.didUpdateWidget(old);
     // 一轮结束：过程收回摘要，手动展开的全文不留在外面。
     if (old.streaming && !widget.streaming) _expanded = false;
+  }
+
+  /// 展开的思考全文外面套一层「译」（能力可用时才套）。
+  ///
+  /// 包的是**已剥签名**的正文（`reasoningTextOf`），不是带 `<signature>` 的原文 ——
+  /// 签名块是内核加密产物，翻它没有意义，还会撑爆单条上限。
+  Widget _withTranslation(Widget child, String body) {
+    final t = widget.translator;
+    if (t == null || !shouldOfferTranslation(body)) return child;
+    return DsTranslateBlock(
+      translator: t,
+      text: body,
+      colors: widget.colors,
+      sessionId: widget.sessionId,
+      compact: true,
+      child: child,
+    );
   }
 
   @override
@@ -159,10 +189,13 @@ class _ThinkingRowState extends State<ThinkingRow> {
                               bottom: DsSpacing.thinkBodyPadBottom,
                             ),
                             child: _expanded
-                                ? DsMarkdownView(
-                                    text: body,
-                                    colors: c,
-                                    small: true,
+                                ? _withTranslation(
+                                    DsMarkdownView(
+                                      text: body,
+                                      colors: c,
+                                      small: true,
+                                    ),
+                                    body,
                                   )
                                 : _LiveWindow(
                                     text: body,

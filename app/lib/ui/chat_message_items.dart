@@ -17,12 +17,34 @@ import 'chat_image.dart';
 import 'chat_media.dart';
 import 'chat_state.dart';
 import 'chat_thinking.dart';
+import 'translate_block.dart';
 import 'file_open.dart';
 import 'md_view.dart';
 import 'workspace_link.dart';
 import 'message_actions.dart';
 import 'process_group.dart';
 import 'work_steps.dart';
+
+/// 正文外套一层「译」（能力可用、且这段够长才套）。
+///
+/// 与思考行同一条判据：由 `ChatState.translatorIfSupported` 统一判定能力，
+/// 本函数只负责「这段值不值得出按钮」（[shouldOfferTranslation]）。
+Widget _withTranslation(
+  ChatState state,
+  DsColors colors,
+  String text,
+  Widget child,
+) {
+  final t = state.translatorIfSupported;
+  if (t == null || !shouldOfferTranslation(text)) return child;
+  return DsTranslateBlock(
+    translator: t,
+    text: text,
+    colors: colors,
+    sessionId: state.sessionId,
+    child: child,
+  );
+}
 
 class MessageItem extends StatelessWidget {
   const MessageItem({
@@ -323,6 +345,8 @@ class MessageItem extends StatelessWidget {
                   // 粘性收起条：展开的思考全文滑出视口顶后，顶部留快捷收起。
                   stickyState: state,
                   stickyKey: 'think${message.seq}_$index',
+                  translator: state.translatorIfSupported,
+                  sessionId: state.sessionId,
                 ),
               // 助手消息自带的图片块（桥把正文里的图片标记换成 {type:'image'}，
               // 见 bridge chat/assistant-images.ts）。用户气泡早就渲染 message.images，
@@ -349,17 +373,23 @@ class MessageItem extends StatelessWidget {
                 ),
               // AI 显式标识：行内挂在正文最后一个字后面（鸿蒙 50104 §12.17），
               // 见 ui/ai_origin_mark.dart 与 DsMarkdownView 的 aiMark。
-              DsMarkdownView(
-                text: message.text,
-                colors: colors,
-                aiMark: true,
-                cwd: sessionCwdOf(state),
-                cwdOf: () => sessionCwdOf(state),
-                loadImageBytes: (path) => loadWorkspaceImageBytes(state, path),
-                // 正文里的工作区路径（`/abs/x.md`、`docs/x.md`）点击进全屏查看；
-                // http/https 仍走系统浏览器（见 md_view 的兜底分支）。
-                onOpenPath: (raw) =>
-                    openWorkspacePath(context, state, raw, colors: colors),
+              _withTranslation(
+                state,
+                colors,
+                message.text,
+                DsMarkdownView(
+                  text: message.text,
+                  colors: colors,
+                  aiMark: true,
+                  cwd: sessionCwdOf(state),
+                  cwdOf: () => sessionCwdOf(state),
+                  loadImageBytes: (path) =>
+                      loadWorkspaceImageBytes(state, path),
+                  // 正文里的工作区路径（`/abs/x.md`、`docs/x.md`）点击进全屏查看；
+                  // http/https 仍走系统浏览器（见 md_view 的兜底分支）。
+                  onOpenPath: (raw) =>
+                      openWorkspacePath(context, state, raw, colors: colors),
+                ),
               ),
               // 助手回复里的媒体块（桥 media-blocks-v1，2026-12-08 起消费）：
               // 图片走磁盘缓存、视频内嵌播放、其余文件行；块没有字节，取不到
@@ -424,18 +454,25 @@ class StreamingItem extends StatelessWidget {
             answerStarted: state.streamText.isNotEmpty,
             stickyState: state,
             stickyKey: 'thinkStream',
+            translator: state.translatorIfSupported,
+            sessionId: state.sessionId,
           ),
         // 流式回复同样带行内 AI 显式标识（内容一边生成一边可读）。
-        DsMarkdownView(
-          text: state.streamText,
-          colors: colors,
-          streaming: true,
-          aiMark: true,
-          cwd: sessionCwdOf(state),
-          cwdOf: () => sessionCwdOf(state),
-          loadImageBytes: (path) => loadWorkspaceImageBytes(state, path),
-          onOpenPath: (raw) =>
-              openWorkspacePath(context, state, raw, colors: colors),
+        _withTranslation(
+          state,
+          colors,
+          state.streamText,
+          DsMarkdownView(
+            text: state.streamText,
+            colors: colors,
+            streaming: true,
+            aiMark: true,
+            cwd: sessionCwdOf(state),
+            cwdOf: () => sessionCwdOf(state),
+            loadImageBytes: (path) => loadWorkspaceImageBytes(state, path),
+            onOpenPath: (raw) =>
+                openWorkspacePath(context, state, raw, colors: colors),
+          ),
         ),
       ],
     );

@@ -1,0 +1,241 @@
+/// 思考 / 回复段落的**按需翻译**按钮（`cotTranslation/*`，issue #33）。
+///
+/// 形态：一行小字「译」，点开后在原文下方追加一段译文，再点一次收回。
+/// 只做「显示」—— 译文**不写回**会话，不改历史、不改模型上下文（内核那边翻译也只写
+/// `plugin:translator/*` 记录，主对话事件一动不动）。
+///
+/// ## 为什么是按钮而不是自动翻译
+///
+/// 思考流往往很长，且大部分段落用户根本不看。全量自动翻 = 每段都走一次网络，
+/// 还平白多出一屏「和原文并排的译文」。官方 App 也是按需触发。
+///
+/// ## 谁负责决定「出不出这个按钮」
+///
+/// 调用方先问 [CotTranslator.supported]（能力位 + 两个端点都在目录里）。本组件
+/// 不做能力判定 —— 但会兜住「能力在中途消失」（重连换了主机）的情况：那种时候
+/// 点下去只会得到一句「这台主机没有开启翻译」，而不是崩溃。
+library;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../bridge/cot_translation.dart';
+import '../design/tokens.dart';
+
+/// 一段可翻译文本的展示组件：原文由 [child] 渲染，译文追加在它下面。
+///
+/// 不持有原文 —— [text] 只是发给内核的那份纯文本（可能与 [child] 渲染的
+/// Markdown 不同：思考行要剥 `<signature>`，正文行要取未格式化的原串）。
+class DsTranslateBlock extends StatefulWidget {
+  const DsTranslateBlock({
+    super.key,
+    required this.translator,
+    required this.text,
+    required this.colors,
+    required this.child,
+    this.sessionId,
+    this.compact = false,
+    this.label = '译',
+  });
+
+  final CotTranslator translator;
+
+  /// 发给内核的纯文本（已剥签名、已 trim）。
+  final String text;
+
+  final DsColors colors;
+
+  /// 原文渲染（Markdown / 纯文本都行）。
+  final Widget child;
+
+  /// 付费 provider 需要；匿名 provider 可空。
+  final String? sessionId;
+
+  /// 思考行用紧凑样式（字号小一号、按钮更淡）。
+  final bool compact;
+
+  final String label;
+
+  @override
+  State<DsTranslateBlock> createState() => _DsTranslateBlockState();
+}
+
+class _DsTranslateBlockState extends State<DsTranslateBlock> {
+  /// 译文（null = 还没翻 / 已收起）。
+  String? _translated;
+
+  /// 正在翻。
+  bool _busy = false;
+
+  /// 失败原因（显示在按钮下面一行）。
+  String? _error;
+
+  /// 展开状态：有译文且用户没收回。
+  bool get _expanded => _translated != null;
+
+  Future<void> _toggle() async {
+    if (_busy) return;
+    if (_expanded) {
+      // 收回不丢缓存：翻译器那边按文本缓存着，再点开是瞬时的。
+      setState(() => _translated = null);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final result = await widget.translator.translate(
+      widget.text,
+      sessionId: widget.sessionId,
+    );
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (result.ok) {
+        _translated = result.text;
+      } else {
+        _error = result.reason;
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(DsTranslateBlock old) {
+    super.didUpdateWidget(old);
+    // 文本换了（流式追加 / 换了消息）：旧译文作废，收起回原文。
+    if (old.text != widget.text) {
+      _translated = null;
+      _error = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.colors;
+    final labelStyle = (widget.compact
+            ? DsTypography.codeBlockLabel
+            : DsTypography.small)
+        .copyWith(color: c.labelTertiary);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        widget.child,
+        Padding(
+          padding: const EdgeInsets.only(top: DsSpacing.thinkBodyPadTop),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _TranslateChip(
+                label: widget.label,
+                busy: _busy,
+                expanded: _expanded,
+                style: labelStyle,
+                colors: c,
+                onTap: _toggle,
+              ),
+              if (_error != null) ...[
+                const SizedBox(width: DsSpacing.sepGap),
+                Flexible(
+                  child: Text(
+                    _error!,
+                    style: DsTypography.codeBlockLabel
+                        .copyWith(color: c.labelTertiary),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (_translated != null)
+          Padding(
+            padding: const EdgeInsets.only(top: DsSpacing.thinkBodyPadTop),
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: DsSpacing.codeBlockPadH,
+                vertical: DsSpacing.codeBlockPadV,
+              ),
+              decoration: BoxDecoration(
+                color: c.bgOverlay,
+                borderRadius: BorderRadius.circular(DsSpacing.inlineCodeRadius),
+              ),
+              child: SelectableText(
+                _translated!,
+                style: (widget.compact
+                        ? DsTypography.codeBlockLabel
+                        : DsTypography.base)
+                    .copyWith(color: c.labelPrimary),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// 「译」小胶囊：忙时转圈，展开时高亮。
+class _TranslateChip extends StatelessWidget {
+  const _TranslateChip({
+    required this.label,
+    required this.busy,
+    required this.expanded,
+    required this.style,
+    required this.colors,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool busy;
+  final bool expanded;
+  final TextStyle style;
+  final DsColors colors;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: busy ? null : onTap,
+      borderRadius: BorderRadius.circular(DsSpacing.inlineCodeRadius),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: DsSpacing.inlineCodePadH,
+          vertical: 2,
+        ),
+        decoration: BoxDecoration(
+          color: expanded ? colors.bgOverlay : null,
+          borderRadius: BorderRadius.circular(DsSpacing.inlineCodeRadius),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (busy)
+              SizedBox(
+                width: 10,
+                height: 10,
+                child: CircularProgressIndicator(
+                  strokeWidth: 1.5,
+                  color: colors.labelTertiary,
+                ),
+              )
+            else
+              Icon(
+                Icons.translate,
+                size: 13,
+                color: colors.labelTertiary,
+              ),
+            const SizedBox(width: 4),
+            Text(label, style: style),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 判断「这段值不值得翻译」：纯空白 / 太短（一个词）不值得出按钮。
+///
+/// 判据用 rune 数：中文一个字也算一个，英文一个词（如 `ok`）不该翻。
+bool shouldOfferTranslation(String text, {int minChars = 8}) {
+  final trimmed = text.trim();
+  if (trimmed.isEmpty) return false;
+  return trimmed.runes.length >= minChars;
+}

@@ -28,6 +28,7 @@ import 'delta_dedup.dart';
 import 'device.dart';
 import 'endpoint_select.dart';
 import 'gateway_events.dart';
+import 'cot_translation.dart';
 import 'gateway_kernel.dart';
 import 'gateway_liveness.dart';
 import 'files_transfer.dart' show fileFrameRouterFor;
@@ -40,6 +41,7 @@ import 'queue.dart';
 export 'gateway_api.dart';
 export 'gateway_events.dart';
 export 'gateway_http.dart';
+export 'cot_translation.dart';
 export 'gateway_kernel.dart';
 export 'gateway_pending.dart';
 export 'gateway_rest.dart';
@@ -262,6 +264,13 @@ class GatewayClient {
   void debugSetKernelCatalog(List<KernelEndpoint> endpoints) =>
       _catalog.value = endpoints;
 
+  /// 思考与回复翻译（`cotTranslation/*`，走上面的通用调用面）。懒建：没人用翻译
+  /// 就不占内存，也免得在构造期碰 [kernelCall] 的初始化顺序。
+  CotTranslator? _translator;
+
+  /// 这台连接的翻译器。每次调用都确认它绑的还是当前网关。
+  CotTranslator get translator => _translator ??= CotTranslator(this);
+
   final Liveness _live = Liveness();
   Timer? _heartbeat;
   StreamSubscription<dynamic>? _sub;
@@ -471,6 +480,9 @@ class GatewayClient {
         // 目录跟着 hello 作废：重连后桥可能换了内核版本、或这次没协商上
         // dshrb-v1。留着上一轮的目录会让 UI 以为端点还在，点了才报端点不存在。
         _catalog.value = const [];
+        // 翻译的主机偏好与译文缓存同理作废：换了主机 / 换了内核版本，
+        // 上一轮读到的 provider 与目标语言可能已经不对了。
+        _translator?.clearCache();
         DshLog.w(
           'gw hello caps=${capabilities.length} '
           'frames=${supportedFrames.length} port=$listenerPort',

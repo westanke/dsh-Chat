@@ -214,6 +214,19 @@ class ChatState extends ChangeNotifier
 
   bool get queueSupported => _gateway.hasCapability(queueCapability);
 
+  /// 翻译器：**只在真的能翻时**返回非 null，否则 null。
+  ///
+  /// 调用方拿它当「出不出『译』按钮」的唯一判据 —— 把能力判定收在一处，
+  /// 免得每个渲染点各自 `hasCapability(...)` 一遍、各判各的。
+  ///
+  /// 为什么要听 [CotTranslator.supported] 而不是只读能力位：能力位在 hello 里到、
+  /// 端点目录在**之后**一帧才到，两者之间 `supported` 为假 —— 那正是「点了才报
+  /// endpoint-unknown」的窗口，必须等目录到了再出按钮。
+  CotTranslator? get translatorIfSupported {
+    final t = _gateway.translator;
+    return t.supported ? t : null;
+  }
+
   /// 新建会话的待定工作目录（2026-11-15 反馈）：null = 默认「手机会话」
   /// 工作区；非空时 send() 首条消息走 session-create{rootId,cwd}，
   /// 会话建好即清；newChat() 也清（不沿用上次选择）。

@@ -851,6 +851,24 @@ dsh-Go 的「拍照」（本仓原生通道无相机 Intent）、「生成」「
   （`entry/.../element/color.json` = `#0B1220`）、`startWindowIcon=$media:start_icon`
   （透明青绿标记 512，系统启动窗不画方底，直接落在墨色上）。
 
+## 4.25 思考/回复「译」按钮（2026-12-11，全部复用既有 token）
+
+按需翻译的入口与译文块（`lib/ui/translate_block.dart`，协议见 bridge issue #33）。
+**没有新增任何色值/字号**：按钮用 `labelTertiary`、译文底用 `bgOverlay`、
+圆角用 `inlineCodeRadius`、内边距用 `inlineCodePadH/V`，都是既有 token。
+
+- 「译」胶囊：高约 20dp（`codeBlockLabel` 13/20 + 上下 2dp），左图标 `Icons.translate`
+  13dp，图标与文字间距 4dp。默认无底色，展开时底 `bgOverlay`（与展开态一致），
+  忙碌时图标位置换 10dp 转圈（`labelTertiary`，描边 1.5）。
+- 译文块：按钮下方 `thinkBodyPadTop` 间距，底 `bgOverlay` + `inlineCodeRadius` 圆角，
+  内边距 `inlineCodePadH`/`codeBlockPadV`；正文 `base`（思考行用 `codeBlockLabel`），
+  文字色 `labelPrimary`，`SelectableText`（可复制）。
+- 失败原因：同一行按钮右侧，`codeBlockLabel` + `labelTertiary`，不占新行。
+- 出不出按钮的判据（`shouldOfferTranslation`）：trim 后 rune 数 ≥ 8；
+  纯空白 / 一个词（`ok`）不出。
+- 位置：思考行**展开全文**下方（收起摘要时不显示，免得每行都多一颗按钮）；
+  助手正文（含流式）末尾、操作条之前。
+
 ## 5. 截图资产（ref/）
 - official-login-page.png 登录页（+86 152 1388 0002 / 验证码输入 / 发送验证码按钮）
 - official-welcome.png 欢迎引导页（开启对话主按钮）
