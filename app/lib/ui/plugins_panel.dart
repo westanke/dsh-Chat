@@ -51,6 +51,9 @@ class _PluginsPanelState extends State<PluginsPanel> {
   /// 正在切换开关的插件（内核 bundle name），用于防连点。
   final Set<String> _busy = <String>{};
 
+  /// 正在切换的组件 entryId（与整包 `_busy` 分开，两者互不阻塞）。
+  final Set<String> _entryBusy = <String>{};
+
   /// 请求序号：重试时丢弃过期应答。
   int _request = 0;
 
@@ -150,6 +153,12 @@ class _PluginsPanelState extends State<PluginsPanel> {
         bundle: bundle,
         detail: _center.pluginDetail(bundle.id),
         colors: colors,
+        onEntryToggle: bundle.manageable
+            ? (entry, enabled) => unawaited(
+                _toggleEntry(bundle, entry, enabled),
+              )
+            : null,
+        busyEntries: _entryBusy,
         onUpdate: bundle.manageable
             ? () async {
                 final navigator = Navigator.of(context);
@@ -228,6 +237,32 @@ class _PluginsPanelState extends State<PluginsPanel> {
       _toast('卸载失败，请重试');
     } finally {
       if (mounted) setState(() => _busy.remove(bundle.id));
+    }
+  }
+
+  /// 切换**单个组件**（内核 `setPluginEnabled`，id 是 loader entry id）。
+  ///
+  /// 内核只对「这一行恰好由一个活跃条目承载」的情况放行，否则 `entryId` 为空
+  /// ——那行不给开关，避免点了才报错。
+  Future<void> _toggleEntry(
+    PluginBundle bundle,
+    PluginEntry entry,
+    bool enabled,
+  ) async {
+    if (entry.entryId.isEmpty || _entryBusy.contains(entry.entryId)) return;
+    setState(() => _entryBusy.add(entry.entryId));
+    try {
+      await _center.setEntryEnabled(entry.entryId, enabled);
+      if (!mounted) return;
+      _toast('已${enabled ? '启用' : '停用'}「${entry.label}」');
+    } on RequestException catch (e) {
+      if (!mounted) return;
+      _toast(e.message);
+    } catch (_) {
+      if (!mounted) return;
+      _toast('组件开关失败，请重试');
+    } finally {
+      if (mounted) setState(() => _entryBusy.remove(entry.entryId));
     }
   }
 
@@ -523,6 +558,8 @@ class _PluginDetailSheet extends StatelessWidget {
     required this.detail,
     required this.colors,
     this.onUpdate,
+    this.onEntryToggle,
+    this.busyEntries = const <String>{},
   });
 
   final PluginBundle bundle;
@@ -531,6 +568,12 @@ class _PluginDetailSheet extends StatelessWidget {
 
   /// 只读/需主机端管理的包不给更新入口（传 null 即隐藏）。
   final Future<void> Function()? onUpdate;
+
+  /// 组件开关回调；为 null 时整块只读。
+  final void Function(PluginEntry entry, bool enabled)? onEntryToggle;
+
+  /// 正在切换的 entryId。
+  final Set<String> busyEntries;
 
   @override
   Widget build(BuildContext context) {
@@ -595,15 +638,22 @@ class _PluginDetailSheet extends StatelessWidget {
               ),
               if (bundle.description.isNotEmpty)
                 _field(c, '说明', bundle.description),
-              if (bundle.entries.isNotEmpty)
-                _field(
-                  c,
-                  '入口',
-                  bundle.entries
-                      .map((entry) => entry.label)
-                      .where((label) => label.isNotEmpty)
-                      .join('\n'),
+              if (bundle.entries.isNotEmpty) ...<Widget>[
+                const SizedBox(height: DsSpacing.liGap),
+                Text(
+                  '组件',
+                  style: DsTypography.smallStrong.copyWith(
+                    color: c.labelSecondary,
+                  ),
                 ),
+                for (final entry in bundle.entries)
+                  _EntryRow(
+                    entry: entry,
+                    colors: c,
+                    busy: busyEntries.contains(entry.entryId),
+                    onToggle: (value) => onEntryToggle?.call(entry, value),
+                  ),
+              ],
               if (bundle.hasPermissions)
                 _field(c, '权限', bundle.permissions.join('\n')),
               const SizedBox(height: DsSpacing.liGap),
@@ -689,4 +739,48 @@ String? _bundleNote(PluginBundle bundle) {
   }
   if (bundle.availability == 'missing') return '插件包缺失';
   return null;
+}
+
+/// 详情页里的一行组件：有 entryId 才能单独开关。
+class _EntryRow extends StatelessWidget {
+  const _EntryRow({
+    required this.entry,
+    required this.colors,
+    required this.busy,
+    required this.onToggle,
+  });
+
+  final PluginEntry entry;
+  final DsColors colors;
+  final bool busy;
+  final ValueChanged<bool> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = colors;
+    final switchable = entry.entryId.isNotEmpty;
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: Text(
+            entry.label,
+            style: DsTypography.small.copyWith(color: c.labelPrimary),
+          ),
+        ),
+        if (!switchable)
+          Text(
+            '不可单独开关',
+            style: DsTypography.caption.copyWith(color: c.labelTertiary),
+          )
+        else
+          Switch(
+            // 条目本身不带 enabled 字段；开关表达的是「可以单独控制」这件事，
+            // 真实状态以宿主为准，切完 toast 反馈、重进详情看效果。
+            value: true,
+            activeThumbColor: c.brand,
+            onChanged: busy ? null : (value) => onToggle(value),
+          ),
+      ],
+    );
+  }
 }

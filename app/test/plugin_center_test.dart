@@ -376,11 +376,103 @@ void main() {
 
       expect(find.text('版本'), findsOneWidget);
       expect(find.text('1.2.0'), findsOneWidget);
-      expect(find.text('入口'), findsOneWidget);
+      expect(find.text('组件'), findsOneWidget);
       expect(find.text('katex'), findsOneWidget);
       expect(find.text('权限'), findsOneWidget);
       expect(find.text('fs.read'), findsOneWidget);
       expect(find.text('# KaTeX 文档'), findsOneWidget);
+    });
+
+    testWidgets('组件没有 entryId 时不给单独开关，显示「不可单独开关」', (tester) async {
+      final gateway = _FakeGateway((endpoint, args) async {
+        if (endpoint == PluginCenter.listBundlesEndpoint) {
+          return KernelCallResult.ok(<Object?>[
+            <String, dynamic>{
+              'name': 'katex',
+              'title': '公式渲染',
+              'version': '1.2.0',
+              'enabled': true,
+              // 内核：这一行没有恰好一个活跃条目承载，entryId 缺省。
+              'rows': <Object?>[
+                <String, dynamic>{'rowId': 'main', 'moduleName': 'katex'},
+              ],
+            },
+          ]);
+        }
+        return KernelCallResult.ok(<String, dynamic>{'status': 'found', 'markdown': '# x'});
+      });
+
+      await _pumpPanel(tester, _center(gateway));
+      await tester.tap(find.text('公式渲染'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('不可单独开关'), findsOneWidget);
+    });
+
+    testWidgets('组件有 entryId 时开关发出 plugin-entry-set-enabled', (tester) async {
+      final frames = <String>[];
+      final gateway = _FakeGateway((endpoint, args) async {
+        if (endpoint == PluginCenter.listBundlesEndpoint) {
+          return KernelCallResult.ok(<Object?>[
+            <String, dynamic>{
+              'name': 'katex',
+              'title': '公式渲染',
+              'version': '1.2.0',
+              'enabled': true,
+              'rows': <Object?>[
+                <String, dynamic>{
+                  'rowId': 'main',
+                  'moduleName': 'katex',
+                  'entryId': 'loader-1',
+                },
+              ],
+            },
+          ]);
+        }
+        return KernelCallResult.ok(<String, dynamic>{'status': 'found', 'markdown': '# x'});
+      });
+      // 设了 onRequest 就走帧路径：目录必须也从帧回，否则列表是空的。
+      gateway.capabilities = const <String>['plugin-management-v1'];
+      gateway.onRequest = (type, payload) async {
+        if (type == 'plugin-catalog') {
+          return <String, dynamic>{
+            'ok': true,
+            'value': <Object?>[
+              <String, dynamic>{
+                'name': 'katex',
+                'title': '公式渲染',
+                'version': '1.2.0',
+                'enabled': true,
+                'installed': true,
+                'availability': 'installation',
+                'rows': <Object?>[
+                  <String, dynamic>{
+                    'rowId': 'main',
+                    'moduleName': 'katex',
+                    'entryId': 'loader-1',
+                  },
+                ],
+              },
+            ],
+          };
+        }
+        frames.add(type);
+        expect(payload['id'], 'loader-1');
+        return <String, dynamic>{
+          'ok': true,
+          'value': <String, dynamic>{'changed': true, 'application': 'applied'},
+        };
+      };
+
+      await _pumpPanel(tester, _center(gateway));
+      await tester.tap(find.text('公式渲染'));
+      await tester.pumpAndSettle();
+
+      // 详情 sheet 是叠在面板上的，底层整包开关还在树里；取最后一个才是详情里的。
+      await tester.tap(find.byType(Switch).last);
+      await tester.pumpAndSettle();
+
+      expect(frames, contains('plugin-entry-set-enabled'));
     });
 
     testWidgets('加载失败显示错误与重试，重试成功后出列表', (tester) async {
