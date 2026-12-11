@@ -198,21 +198,25 @@ bash scripts/release.sh --publish
    tag 随 mirror 上传后 `release.yml`（`on: push tags v*`）自动跑：
    ubuntu 用 `scripts/ci/setup-flutter-oh.sh` 装 Flutter-OH 后打 APK；
    macos-15（arm64）用同一脚本打未签名 iOS IPA；
-   HAP 是可选 job：仓库变量 `BUILD_HAP=true` 且接好 `[self-hosted, linux, harmonyos]` runner 才跑；
-   **2026-12-05 起 GitHub 侧自动**：ios job 构建完直接把 IPA 附到 GitHub Release
-   （先等 mirror-sync 建 Release，最多 5 分钟，等不到就自建；已存在同名资产则跳过）。
+   HAP 是可选 job：仓库变量 `BUILD_HAP=true` 且接好 `[self-hosted, linux, harmonyos]` runner 才跑。
+   **2026-12-11 用户口径：GitHub 侧所有包都由 Actions 自己构建，本机不上传任何包。**
+   三个 job 构建完都调 `scripts/ci/attach-release-asset.sh` 把产物附到 GitHub Release
+   （脚本会等 mirror-sync 建 Release，最多 5 分钟，等不到就自建；已存在同名资产则跳过）。
 3. **iOS IPA 只保留在 GitHub Release**（用户 2026-12-11 定）：ios job 构建完自动附到
    GitHub Release，**不再同步到 Gitee / AtomGit**；`scripts/sync-gitee-release.sh` 降为
    历史工具，只在明确要求临时同步时才用（它会删 Gitee Release 旧附件，慎用）。
 
 ### 阶段 D · GitHub Release + CI 绿检查
 
-**Release 对象已随 `mirror-sync.yml` 自动同步**，本机不再手工建：
+**Release 对象由 `mirror-sync.yml` 同步，包由 `release.yml` 的 Actions 自己打**：
 
 - `mirror-sync.yml` 的 `releases` job 在 `mirror` job 之后 `checkout ref: main`，
-  跑 `scripts/ci/sync-releases.py` —— 拉 Gitee Release 列表，GitHub 缺 Release 就建、
-  缺资产就补（幂等；源码包 `v<ver>.zip`/`.tar.gz` 不搬，GitHub 同 tag 会自动生成）。
-- 想立刻补一次：`POST /actions/workflows/mirror-sync.yml/dispatches -d '{"ref":"main"}'`
+  跑 `scripts/ci/sync-releases.py` —— 拉 Gitee Release 列表，只同步 **tag / 名称 / 正文 /
+  prerelease 标记**（GitHub 缺 Release 就建、正文有差异就更新）；**不搬运任何二进制资产**
+  （2026-12-11 起）。源码包由 GitHub 同 tag 自动生成。
+- 发布包（APK / IPA / HAP）一律由 `release.yml` 的三个 job 构建后经
+  `scripts/ci/attach-release-asset.sh` 上传，本机不再往 GitHub 传包。
+- 想立刻补一次 Release 元数据：`POST /actions/workflows/mirror-sync.yml/dispatches -d '{"ref":"main"}'`
   （阶段 C 第 1 步已经会触发，正常情况下无需额外动作）；或本机直接跑同一脚本：
 
   ```sh
@@ -221,11 +225,8 @@ bash scripts/release.sh --publish
   # 加 DRY_RUN=1 只打印不写
   ```
 
-- ⚠️ **GitHub Release 资产的扩展名白名单不收 `.app`**（`uploads.github.com` 直接回
-  `422 name has a file extension that is not allowed`）。脚本把上架包以
-  `dsh-Chat-v<ver>-harmony.app.zip` 的名字上传，**只改名、字节未动**（`.app` 本身就是
-  zip 容器），并在 Release 正文补一句说明；`SHA256SUMS.txt` 里的哈希是对未改名文件的，
-  下载后把名字还原即可直接校验。
+- 历史提示：GitHub Release 资产的扩展名白名单不收 `.app`（`uploads.github.com` 回 422）。
+  新口径下 `.app` 只留在 AGC/本机，不再上传 GitHub，这条只影响旧的已同步资产。
 
 最后查 Actions 全绿（`ci.yml` 三道闸门 + `release.yml` 的 Android / iOS job；
 HAP job 若启用也要绿）。
@@ -262,7 +263,7 @@ HAP job 若启用也要绿）。
 |---|---|---|
 | Gitee | **主站**，Release 产物落这里 | `~/.config/dsh-git/tokens.conf` 的 `gitee.com` 行 |
 | AtomGit | **备站**：CI 自动构建 APK 并建 Release/传附件；本机脚本兜底（幂等，见 §3.5） | 同上的 `atomgit.com` 行 |
-| GitHub | **镜像从站**：`mirror-sync.yml` 每 3 小时镜像 refs（`push --mirror`）**并回填 Release 与资产**（`scripts/ci/sync-releases.py`） | `~/.git-credentials` 里的 token（`tokens.conf` 的 github 行已 401 失效，勿用） |
+| GitHub | **镜像从站**：`mirror-sync.yml` 每 3 小时镜像 refs（`push --mirror`）**并回填 Release 元数据/正文**（`scripts/ci/sync-releases.py`，不搬二进制）；APK/IPA/HAP 全部由 `release.yml` 的 Actions 自己构建并附到 Release | `~/.git-credentials` 里的 token（`tokens.conf` 的 github 行已 401 失效，勿用） |
 
 - 本机到 `github.com:443` 长期被阻断，`api.github.com` 可达；
 - `tokens.conf` 可能读不到（构建期 `HOME` 常被覆盖到 `tools/dsh-home`），

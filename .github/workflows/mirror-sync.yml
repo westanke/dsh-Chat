@@ -5,7 +5,8 @@ name: 从 Gitee 同步镜像
 #
 # 同步内容：
 #   1) refs（全部分支与 tag，push --mirror，主源删除也跟随删除）
-#   2) Release（正文 + 资产，幂等补缺，源码包由 GitHub 自动生成）
+#   2) Release（只同步元数据与正文；**不搬任何二进制包** —— GitHub 侧 APK/IPA/HAP
+#      全部由 release.yml 的 Actions 自己构建并上传，源码包由 GitHub 自动生成）
 #
 # 自举说明：本文件首次进入空仓时（经 Contents API 引导提交），仓库里还没有
 # scripts/ci/ 下的脚本，所以 mirror job 的首次同步逻辑内嵌于此；push --mirror
@@ -83,7 +84,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - name: 回填 Release 与发布资产
+      - name: 回填 Release 元数据（资产由 release.yml 的 Actions 构建）
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

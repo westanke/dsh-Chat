@@ -196,11 +196,13 @@ flutter build hap --debug --no-codesign    # 产物 app/build/ohos/hap/entry-def
 | `origin` | GitHub | `git@github.com:westanke/dsh-Chat.git` | **从站**，不手工推 |
 
 - GitHub 是**镜像从站**：由 `.github/workflows/mirror-sync.yml` 每 3 小时从 Gitee 单向同步，
-  **refs（`push --mirror`，含 tag）与 Release 对象/资产都同步** —— 后者由仓库脚本
-  `scripts/ci/sync-releases.py` 回填（幂等：Release 缺则建、资产缺则补，源码包交给 GitHub 自动生成）。
+  **refs（`push --mirror`，含 tag）与 Release 元数据/正文都同步** —— 后者由仓库脚本
+  `scripts/ci/sync-releases.py` 回填（幂等：Release 缺则建、正文差异则更新；**不搬任何二进制资产**）。
+  **GitHub 侧的 APK / IPA / HAP 全部由 `release.yml` 的 Actions 自己构建并上传**（用户 2026-12-11 口径：
+  本机不上传任何包到 GitHub），源码包交给 GitHub 自动生成。
   本机到 github.com:443 长期被阻断，所以默认不推 GitHub；确有需要手工补推用
   `INCLUDE_GITHUB=1 bash scripts/push-all.sh`。
-- 本机也可手工跑同一脚本回填（`api.github.com` / `uploads.github.com` 本机可达）：
+- 本机也可手工跑同一脚本回填 Release 元数据（`api.github.com` 本机可达）：
   `GH_TOKEN=<~/.git-credentials 里的 github token> GITHUB_REPOSITORY=westanke/dsh-Chat \
    python3 scripts/ci/sync-releases.py`（加 `DRY_RUN=1` 只打印）。
 - 三远端一律走 **SSH**（`~/.ssh/id_ed25519_{gitee,atomgit,github}`），本机没有
@@ -235,7 +237,7 @@ flutter build hap --debug --no-codesign    # 产物 app/build/ohos/hap/entry-def
 | 闸门 | 命令 | 说明 |
 |---|---|---|
 | 文档 | `bash scripts/ci/docs-check.sh` | STRUCTURE.md 覆盖全部 lib/、app/ohos ets/ts 文件、无死链、无旧仓名 |
-| 代码（Android/iOS/鸿蒙） | `flutter analyze` → `flutter test` | 在 `app/` 下跑；**用 Flutter-OH SDK**（`3.50.0+ohos-1.4.3`，CI 里 clone 自 atomgit；1.4.3 起自带 linux-x64 定制 Dart SDK 与 AOT gen_snapshot，不再改清单）。**不能用上游 stable**：material_ui/cupertino_ui 的 ohos fork 里 `TargetPlatform.ohos` 有 89 处引用，上游 SDK 直接报 `undefined_enum_constant` |
+| 代码（Android/iOS/鸿蒙） | `flutter analyze` → `flutter test` | 在 `app/` 下跑；**用 Flutter-OH SDK**（`3.50.0+ohos-1.4.3`，CI 里 clone 自 atomgit；CI 与 release.yml 都用 `scripts/ci/setup-flutter-oh.sh` 引导，Linux x64 会覆盖成 CPF 工件，见 §11）。**不能用上游 stable**：material_ui/cupertino_ui 的 ohos fork 里 `TargetPlatform.ohos` 有 89 处引用，上游 SDK 直接报 `undefined_enum_constant` |
 
 刻意不跑 `flutter build apk` 与 `hvigorw assembleHap`：产物不入库，验收在本机真机，
 CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工具链，runner 上没有
@@ -251,26 +253,23 @@ CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工�
   `.gitcode/workflows/release-android.yml` 在 tag 上自动出 APK 并建 Release/传附件，
   本机脚本兜底建 Release 并用「tag 维度 upload_url + PUT」补传，幂等；回读验证 SHA 一致，
   AtomGit 附件缺失只提示不失败。详见 `docs/project/RELEASE.md` §3.5）。**推送须用户明确同意**（见上）。
-- 阶段 C（iOS IPA，两段式：本机 Linux 打不了 iOS，产物只在 GitHub Actions macOS）：
+- 阶段 C（GitHub 三端包，本机 Linux 打不了 iOS，包只在 GitHub Actions）：
   1. API 触发镜像立即同步（别等 3h cron）：
      `POST https://api.github.com/repos/westanke/dsh-Chat/actions/workflows/mirror-sync.yml/dispatches -d '{"ref":"main"}'`
   2. 等 main 就位（约 45s；GitHub main HEAD == 本地 HEAD 才继续）→ tag 随 mirror 上去后
      release.yml（on: push tags v*）自动跑：ubuntu 用 `scripts/ci/setup-flutter-oh.sh` 装
      Flutter-OH 后打 APK；macos-15（arm64）用同一脚本打未签名 IPA；HAP 是可选 job
      （`vars.BUILD_HAP=true` + self-hosted `[linux, harmonyos]` runner）→ workflow artifact。
-     **2026-12-05 起 GitHub 侧自动**：ios job 构建完会把 IPA 直接附到 GitHub Release
-     （等 mirror-sync 建 Release，最多 5 分钟，等不到就自建；幂等跳过已存在资产），
-     不再只留在 Actions artifact 里。
-  3. **iOS IPA 只保留在 GitHub Release**（用户 2026-12-11 定）：release.yml 的 ios job
-     构建完自动附到 GitHub Release，**不再同步到 Gitee / AtomGit**；
+     **2026-12-11 用户口径：GitHub 侧所有包都由 Actions 自己构建，本机上传的一个都不要。**
+     三个 job 构建完都调 `scripts/ci/attach-release-asset.sh` 把产物附到 GitHub Release
+     （等 mirror-sync 建 Release，最多 5 分钟，等不到就自建；幂等跳过已存在资产）。
+  3. **iOS IPA 只保留在 GitHub Release**（用户 2026-12-11 定）：不再同步到 Gitee / AtomGit；
      `scripts/sync-gitee-release.sh` 降为历史工具，只在明确要求临时同步时才用。
-- 阶段 D（GitHub Release + CI 绿检查）：**Release 对象已随 mirror-sync 自动同步**
+- 阶段 D（GitHub Release + CI 绿检查）：**Release 元数据由 mirror-sync 同步，包由 release.yml 构建**
   （`mirror-sync.yml` 的 `releases` job 调 `scripts/ci/sync-releases.py`；每次 `workflow_dispatch`
-  或 3h cron 都会补齐 Gitee 上已有、GitHub 上缺的 Release 与资产，幂等）。
+  或 3h cron 只补齐 Gitee 上已有、GitHub 上缺的 Release 元数据与正文，**不搬二进制资产**）。
   要立刻补一次就 `POST /actions/workflows/mirror-sync.yml/dispatches -d '{"ref":"main"}'`，或本机直接跑同一脚本
   （命令见 §10）。历史上需手工 `POST /releases` 的那段已废弃，保留本机脚本仅作兜底。
-  ⚠️ GitHub Release 资产的扩展名白名单**不收 `.app`**：上架包以 `…-harmony.app.zip` 名上传
-  （**只改名不改字节**，脚本已在正文注明），`SHA256SUMS.txt` 的哈希是对未改名文件的。
   最后查 Actions 全绿（ci.yml 门禁 + release.yml 的 Android / iOS job；HAP job 启用时也要绿）。
   release.yml Android job 曾因 runner 走阿里云 maven 镜像超时失败——gradle 仓库段已改为
   `GITHUB_ACTIONS=true`（GitHub 自动注入）时跳过国内镜像直连官方源；本机与 AtomGit 国内
@@ -466,11 +465,14 @@ CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工�
   （含 `Abi.ohosArm*`，否则编译 flutter_tools 报 `Error: Member not found: 'ohosArm'`）。
   **1.4.3 的 Release 直接提供 `dart-sdk-linux-x64-ohos.zip` 与 `dart-sdk-ohos-linux-x64.zip`，
   清单和 `update_dart_sdk.sh` 都已适配 Linux x64，新版宿主不再需要改清单或手拷运行时。**
-  **但老 glibc 宿主仍要回退**：官方 1.4.3 的 linux-x64 Dart SDK 由较新工具链构建（实测引用
-  `GLIBC_2.29/2.38/2.43`），UOS 20（glibc 2.28）上 `dart --version` 直接报
-  `version 'GLIBC_2.43' not found`；这类机器仍把 `dart-sdk-linux-x64.zip` 指回 CPF 的
-  `d55dc4bd…/dart-sdk-linux-x64.zip`，并把 `bin/cache/dart-sdk/bin/{dartaotruntime,snapshots/frontend_server_aot.dart.snapshot}`
-  拷到 `bin/cache/dart-sdk-ohos/`。CI 的 ubuntu-latest（24.04）走官方 1.4.3 工件，不受影响。
+  **但 CI 与老 glibc 宿主仍要覆盖**：官方 1.4.3 的 linux-x64 Dart SDK 由较新工具链构建
+  （实测引用 `GLIBC_2.29/2.38/2.43`），UOS 20（glibc 2.28）上 `dart --version` 直接报
+  `version 'GLIBC_2.43' not found`；而且 v1.0.60 的 GitHub Android job 用官方工件时
+  AOT 报 `gen_snapshot ... exit code 254`。口径（2026-12-11）：`scripts/ci/setup-flutter-oh.sh`
+  在 Linux x64 上**始终**把 `dart-sdk-linux-x64.zip`、`ohos-arm64-{release,profile}/linux-x64.zip`
+  三键指回 CPF `d55dc4bd…` 工件（与本机验证一致），macOS arm64 走 SDK 自带地址；
+  这类机器还要把 `bin/cache/dart-sdk/bin/{dartaotruntime,snapshots/frontend_server_aot.dart.snapshot}`
+  拷到 `bin/cache/dart-sdk-ohos/`（1.4.3 的 `dart-sdk-ohos-linux-x64.zip` 已含 Linux 运行时，缺时再拷）。
 - `cp -a 进已存在目录会嵌套` —— 换 dart-sdk 前先 `rm -rf`，否则变成 `dart-sdk/dart-sdk`，bootstrap 仍报
   `Member not found: 'ohosArm'`。
 - `dart-sdk-ohos 是 macOS 二进制`（1.3.x 历史坑；1.4.3 起 Linux x64 用 Release 里的

@@ -9,9 +9,10 @@
 #   1) clone OH-Flutter 3.50.0+ohos-1.4.3（已存在则校验 tag）；
 #   2) 导出 FLUTTER_ROOT/PATH（GitHub Actions 下写 GITHUB_ENV/GITHUB_PATH）。
 #
-# 1.4.3 起 Linux x64 定制 Dart SDK（含 Abi.ohosArm*）与 AOT gen_snapshot 都随
-# Release 发布，`bin/internal/dart-sdk-url.ohos` 与 `update_dart_sdk.sh` 已自带
-# 适配，不再需要像 1.3.x 那样把清单改指 CPF 工件、或手拷 dartaotruntime。
+# Linux x64 仍要把 `dart-sdk-linux-x64.zip` 与 ohos-arm64 release/profile 两键
+# 指回 CPF 的 d55dc4bd… 工件：1.4.3 官方 linux-x64 Dart SDK 需要 glibc 2.29+，
+# 且 CI 上 Android AOT 会报 `gen_snapshot ... exit code 254`；回退到与本机一致的
+# CPF 工件后修复（2026-12-11 v1.0.60 之后）。macOS arm64 走 SDK 自带地址。
 #
 # 用法：
 #   bash scripts/ci/setup-flutter-oh.sh
@@ -25,6 +26,7 @@ set -euo pipefail
 TAG="${FLUTTER_OH_TAG:-3.50.0+ohos-1.4.3}"
 ROOT="${FLUTTER_OH_ROOT:-$HOME/flutter-oh}"
 REPO="${FLUTTER_OH_REPO:-https://atomgit.com/oh-flutter/flutter_flutter.git}"
+CPF_BASE="${CPF_OHOS_BASE:-https://flutter-ohos.obs.cn-south-1.myhuaweicloud.com/flutter_infra_release/flutter/d55dc4bdf08dd31de6cb88fd8e56c8bccea7656b}"
 
 say() { printf '\033[36m[flutter-oh]\033[0m %s\n' "$*"; }
 die() { printf '\033[31m[flutter-oh]\033[0m %s\n' "$*" >&2; exit 1; }
@@ -55,12 +57,29 @@ else
   say "复用已有 SDK：$ROOT（$TAG）"
 fi
 
-# 宿主能力自检：1.4.3 的清单已覆盖 Linux x64（dart-sdk-linux-x64-ohos.zip /
-# dart-sdk-ohos-linux-x64.zip / ohos-{arm64,x64}-{profile,release}/linux-x64.zip）
-# 与 macOS arm64；这两种宿主直接走 SDK 自带地址，无需再改 URL。
+# 宿主覆盖：Linux x64 的三个键指向 CPF 工件（与本机验证过的组合一致）；
+# macOS arm64 直接用 SDK 自带地址。
+URL_FILE="$ROOT/bin/internal/dart-sdk-url.ohos"
+[ -f "$URL_FILE" ] || die "缺少 $URL_FILE"
+
+# 只删除本脚本管理的三个键，保留 SDK 自带的 darwin/windows 条目。
+TMP_URL="$URL_FILE.dsh-tmp"
+for key in \
+  'dart-sdk-linux-x64.zip' \
+  'ohos-arm64-release/linux-x64.zip' \
+  'ohos-arm64-profile/linux-x64.zip'; do
+  grep -v "^${key}:" "$URL_FILE" > "$TMP_URL" || true
+  mv "$TMP_URL" "$URL_FILE"
+done
+
 case "$(uname -s)/$(uname -m)" in
   Linux/x86_64)
-    say "宿主 Linux x64：使用 SDK 自带的定制 Dart SDK 与 linux-x64 AOT gen_snapshot"
+    {
+      echo "dart-sdk-linux-x64.zip:${CPF_BASE}/dart-sdk-linux-x64.zip"
+      echo "ohos-arm64-release/linux-x64.zip:${CPF_BASE}/ohos-arm64-release/linux-x64.zip"
+      echo "ohos-arm64-profile/linux-x64.zip:${CPF_BASE}/ohos-arm64-profile/linux-x64.zip"
+    } >> "$URL_FILE"
+    say "宿主 Linux x64：已覆盖 linux-x64 Dart SDK 与 AOT gen_snapshot（CPF 工件）"
     ;;
   Darwin/arm64)
     say "macOS arm64：使用 SDK 自带的 darwin-arm64 Dart SDK；iOS 引擎走 Google storage"

@@ -87,13 +87,25 @@ jobs:
         working-directory: app
 
       - name: 重命名产物
-        run: cp app/build/app/outputs/flutter-apk/app-release.apk "dshchat-${APK_VERSION/+/_}-android.apk"
+        run: |
+          VER="${APK_VERSION%%+*}"
+          cp app/build/app/outputs/flutter-apk/app-release.apk "dsh-Chat-${VER}.apk"
+          cp "dsh-Chat-${VER}.apk" "dshchat-${APK_VERSION/+/_}-android.apk"
+          echo "APK_ASSET=dsh-Chat-${VER}.apk" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: dshchat-*-android.apk
+          path: |
+            dsh-Chat-*.apk
+            dshchat-*-android.apk
           if-no-files-found: error
+
+      - name: 附 APK 到 GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/attach-release-asset.sh "${GITHUB_REF_NAME}" "${APK_ASSET}" "${APK_ASSET}"
 
   ios:
     name: iOS IPA (unsigned)
@@ -155,53 +167,17 @@ jobs:
           path: dshchat-*-ios-unsigned.ipa
           if-no-files-found: error
 
-      # 2026-12-05 修复：v1.0.36 起 IPA 只留在 workflow artifact，公开 Release 页没有
-      # iOS 包（阶段 C 的 sync-gitee-release.sh 是人工步骤，连续多版漏跑）。构建完直接
-      # 把 IPA 补到 GitHub Release：mirror-sync 通常几十秒内建好 Release，等不到就自己建，
-      # 之后 mirror-sync 仍会幂等补齐 APK/HAP。Gitee 侧仍需人工跑阶段 C 第 3 步。
-      - name: 补传 IPA 到 GitHub Release
+      # 口径（2026-12-11）：GitHub 侧所有包都由 Actions 自己打并附到 Release，
+      # mirror-sync 只建 Release 元数据/正文，不再从 Gitee 搬运二进制。
+      # attach-release-asset.sh 自带「等 Release / 自建 / 同名跳过」，三端共用。
+      - name: 附 IPA 到 GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           F="$(ls dshchat-*-ios-unsigned.ipa | head -n1)"
-          NAME="$(basename "$F")"
-          API="https://api.github.com/repos/${GITHUB_REPOSITORY}"
-          REL_ID=""
-          for i in $(seq 1 30); do
-            CODE="$(curl -s -o rel.json -w '%{http_code}' \
-              -H "Authorization: Bearer ${GH_TOKEN}" "${API}/releases/tags/${TAG}")"
-            if [ "$CODE" = "200" ]; then
-              REL_ID="$(python3 -c 'import json;print(json.load(open("rel.json"))["id"])')"
-              break
-            fi
-            echo "Release ${TAG} 尚未由 mirror-sync 建好（HTTP ${CODE}），等待 10s（${i}/30）"
-            sleep 10
-          done
-          if [ -z "$REL_ID" ]; then
-            echo "::warning::等待 5 分钟仍无 Release，直接创建 ${TAG}"
-            curl -sf -X POST -H "Authorization: Bearer ${GH_TOKEN}" \
-              -H "Content-Type: application/json" \
-              -d "{\"tag_name\":\"${TAG}\",\"name\":\"${TAG}\",\"body\":\"dsh-Chat ${IPA_VERSION} 发版（Android APK arm64 + iOS 未签名 IPA；其余资产由 mirror-sync 从 Gitee 补齐）\"}" \
-              "${API}/releases" > rel-create.json
-            REL_ID="$(python3 -c 'import json;print(json.load(open("rel-create.json"))["id"])')"
-          fi
-          if curl -sf -H "Authorization: Bearer ${GH_TOKEN}" \
-               "${API}/releases/${REL_ID}/assets?per_page=100" > assets.json \
-             && python3 -c 'import json,sys;names=[a["name"] for a in json.load(open("assets.json"))];sys.exit(0 if sys.argv[1] in names else 1)' "$NAME"; then
-            echo "资产已存在，跳过：$NAME"
-            exit 0
-          fi
-          CODE="$(curl -s -o up.json -w '%{http_code}' -X POST \
-            -H "Authorization: Bearer ${GH_TOKEN}" \
-            -H "Content-Type: application/octet-stream" \
-            --data-binary @"$F" \
-            "https://uploads.github.com/repos/${GITHUB_REPOSITORY}/releases/${REL_ID}/assets?name=${NAME}")"
-          head -c 400 up.json; echo
-          [ "$CODE" = "201" ] || { echo "::error::上传 IPA 失败 HTTP ${CODE}"; exit 1; }
-          echo "✅ 已附到 Release ${TAG}：${NAME}"
+          bash scripts/ci/attach-release-asset.sh "${GITHUB_REF_NAME}" "$F" "$(basename "$F")"
 
   # 可选：只有自建 runner（已装 HarmonyOS API 26 SDK）才跑。
   # 不配 vars.BUILD_HAP 时该 job 直接 skipped，不影响 Android/iOS 发版。
@@ -248,3 +224,13 @@ jobs:
           name: harmony-hap
           path: dshchat-*-harmony-unsigned.hap
           if-no-files-found: error
+
+      - name: 附 HAP 到 GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER="${HAP_VERSION%%+*}"
+          bash scripts/ci/attach-release-asset.sh "${GITHUB_REF_NAME}" \
+            "dshchat-${HAP_VERSION/+/_}-harmony-unsigned.hap" \
+            "dsh-Chat-${VER}-harmony-unsigned.hap"
