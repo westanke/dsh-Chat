@@ -261,10 +261,9 @@ CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工�
      **2026-12-05 起 GitHub 侧自动**：ios job 构建完会把 IPA 直接附到 GitHub Release
      （等 mirror-sync 建 Release，最多 5 分钟，等不到就自建；幂等跳过已存在资产），
      不再只留在 Actions artifact 里。
-  3. **仅 Gitee 仍需人工**：`bash scripts/sync-gitee-release.sh v<ver> <run-id> ios-ipa`
-     把 IPA 传上 Gitee Release（GitHub runner 到 Gitee 不通，镜像也只会「Gitee → GitHub」）。
-  4. ⚠️ 该脚本会删 Gitee release 旧附件再传——APK/SHA256SUMS 会被删，须用
-     `POST /repos/westanke/dsh-Chat/releases/<id>/attach_files -F file=@…` 重传。
+  3. **iOS IPA 只保留在 GitHub Release**（用户 2026-12-11 定）：release.yml 的 ios job
+     构建完自动附到 GitHub Release，**不再同步到 Gitee / AtomGit**；
+     `scripts/sync-gitee-release.sh` 降为历史工具，只在明确要求临时同步时才用。
 - 阶段 D（GitHub Release + CI 绿检查）：**Release 对象已随 mirror-sync 自动同步**
   （`mirror-sync.yml` 的 `releases` job 调 `scripts/ci/sync-releases.py`；每次 `workflow_dispatch`
   或 3h cron 都会补齐 Gitee 上已有、GitHub 上缺的 Release 与资产，幂等）。

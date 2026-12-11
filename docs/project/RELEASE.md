@@ -201,10 +201,9 @@ bash scripts/release.sh --publish
    HAP 是可选 job：仓库变量 `BUILD_HAP=true` 且接好 `[self-hosted, linux, harmonyos]` runner 才跑；
    **2026-12-05 起 GitHub 侧自动**：ios job 构建完直接把 IPA 附到 GitHub Release
    （先等 mirror-sync 建 Release，最多 5 分钟，等不到就自建；已存在同名资产则跳过）。
-3. **仅 Gitee 仍需人工**：`bash scripts/sync-gitee-release.sh v<ver> <run-id> ios-ipa`
-   把 IPA 传上 Gitee Release（GitHub runner 到 Gitee 不通，镜像方向是 Gitee → GitHub）；
-4. ⚠️ 该脚本会**删 Gitee release 旧附件**再传 —— APK / SHA256SUMS 会被删，
-   要用 `POST /repos/westanke/dsh-Chat/releases/<id>/attach_files -F file=@…` 重传。
+3. **iOS IPA 只保留在 GitHub Release**（用户 2026-12-11 定）：ios job 构建完自动附到
+   GitHub Release，**不再同步到 Gitee / AtomGit**；`scripts/sync-gitee-release.sh` 降为
+   历史工具，只在明确要求临时同步时才用（它会删 Gitee Release 旧附件，慎用）。
 
 ### 阶段 D · GitHub Release + CI 绿检查
 
