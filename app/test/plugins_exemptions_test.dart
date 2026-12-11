@@ -23,6 +23,12 @@ class _FakeGateway extends GatewayClient {
   };
   String dshVersion = '0.9.0';
 
+  /// 模拟桥把 dshVersion 填成桥版本、内核据此拒绝的场景。
+  bool kernelRejectsRuntime = false;
+
+  /// 拒绝走 ChangeResult.error 形态（旧桥把内核错误包进应答）。
+  bool kernelRejectsAsChangeResult = false;
+
   @override
   Future<Map<String, dynamic>> request(
     String type,
@@ -44,6 +50,25 @@ class _FakeGateway extends GatewayClient {
           'canOpenPath': false,
         };
       case 'plugin-version-exemption-set':
+        if (kernelRejectsRuntime) {
+          if (kernelRejectsAsChangeResult) {
+            // 旧桥形态：内核错误包进 ChangeResult.error 而不是抛异常。
+            return <String, dynamic>{
+              'application': 'failed',
+              'changed': false,
+              'error': <String, dynamic>{
+                'code': 'PLUGIN_FAILED',
+                'diagnostic': 'Cannot approve DSH 2.27.0: this application '
+                    'runs DSH 0.2.2-rc.5. Use --dsh-version 0.2.2-rc.5.',
+              },
+            };
+          }
+          throw RequestException(
+            'INTERNAL',
+            'Cannot approve DSH 2.27.0: this application runs DSH 0.2.2-rc.5. '
+                'Use --dsh-version 0.2.2-rc.5.',
+          );
+        }
         return <String, dynamic>{
           'application': 'applied',
           'changed': true,
@@ -189,6 +214,75 @@ void main() {
     expect(
       gw.calls.where((c) => c.key == 'plugin-version-exemption-set'),
       isEmpty,
+    );
+    gw.dispose();
+  });
+
+  group('hasScope（hello.device.scopes 快照判权）', () {
+    test('快照缺失不当「缺权」处理，缺了才报缺', () {
+      final gw = _FakeGateway()..device = null;
+      expect(gw.hasScope('settings.write'), isTrue, reason: '老桥不发 device，误拦比放过糟');
+      gw.device = <String, dynamic>{'scopes': <String>['chat.read', 'chat.write']};
+      expect(gw.hasScope('settings.write'), isFalse);
+      gw.device = <String, dynamic>{'scopes': <String>['chat.read', 'settings.write']};
+      expect(gw.hasScope('settings.write'), isTrue);
+      gw.dispose();
+    });
+  });
+
+  group('运行时版本提取（内核报错里抠真实版本）', () {
+    test('认得出内核原文里的 this application runs DSH X', () {
+      expect(
+        PluginCenter.runtimeVersionFromKernelError(
+          'Cannot approve DSH 2.27.0: this application runs DSH 0.2.2-rc.5. '
+          'Use --dsh-version 0.2.2-rc.5.',
+        ),
+        '0.2.2-rc.5',
+      );
+    });
+
+    test('认不出来的文案返回 null，不瞎猜', () {
+      expect(PluginCenter.runtimeVersionFromKernelError('boom'), isNull);
+      expect(PluginCenter.runtimeVersionFromKernelError(''), isNull);
+    });
+  });
+
+  test('内核拒绝时抛出带真实版本的异常，不把英文原文丢给用户', () async {
+    final gw = _FakeGateway()..kernelRejectsRuntime = true;
+    final center = _center(gw);
+    await expectLater(
+      center.setVersionExemption(
+        packageVersion: '@acme/x@2.0.0',
+        runtimeVersion: '2.27.0',
+        enabled: true,
+        acceptRisk: true,
+      ),
+      throwsA(
+        isA<RequestException>()
+            .having((e) => e.code, 'code', 'RUNTIME_VERSION_MISMATCH')
+            .having((e) => e.actualRuntimeVersion, 'actual', '0.2.2-rc.5'),
+      ),
+    );
+    gw.dispose();
+  });
+
+  test('内核错误包在 ChangeResult.error 里时同样提取真实版本', () async {
+    final gw = _FakeGateway()
+      ..kernelRejectsRuntime = true
+      ..kernelRejectsAsChangeResult = true;
+    final center = _center(gw);
+    await expectLater(
+      center.setVersionExemption(
+        packageVersion: '@acme/x@2.0.0',
+        runtimeVersion: '2.27.0',
+        enabled: true,
+        acceptRisk: true,
+      ),
+      throwsA(
+        isA<RequestException>()
+            .having((e) => e.code, 'code', 'RUNTIME_VERSION_MISMATCH')
+            .having((e) => e.actualRuntimeVersion, 'actual', '0.2.2-rc.5'),
+      ),
     );
     gw.dispose();
   });

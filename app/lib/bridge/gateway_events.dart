@@ -364,12 +364,19 @@ class RequestException implements Exception {
     this.retryable = false,
     this.statusCode,
     this.details,
+    this.actualRuntimeVersion,
   });
   final String code;
   final String message;
   final bool retryable;
   final int? statusCode;
   final Map<String, dynamic>? details;
+
+  /// 内核报「运行时版本不符」时，从它的报错里抠出来的真实版本（其它错误为 null）。
+  ///
+  /// 见 `PluginCenter.runtimeVersionFromKernelError`：`host` 帧的 `dshVersion`
+  /// 在旧桥上填的是桥自己的版本，界面据此预填必然被拒，只能靠报错纠正。
+  final String? actualRuntimeVersion;
 
   /// 服务端限流。
   bool get rateLimited => code == 'RATE_LIMITED' || statusCode == 429;

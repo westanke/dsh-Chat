@@ -458,14 +458,55 @@ class PluginCenter {
         '授予豁免需要先确认风险（可能崩溃与数据丢失）',
       );
     }
-    final change = await _gateway.pluginVersionExemptionSet(
-      packageVersion: packageVersion,
-      runtimeVersion: runtimeVersion,
-      enabled: enabled,
-      acceptRisk: acceptRisk,
-    );
-    _checkChange(packageVersion, enabled ? '授予豁免' : '撤销豁免', change);
+    final ChangeResult change;
+    try {
+      change = await _gateway.pluginVersionExemptionSet(
+        packageVersion: packageVersion,
+        runtimeVersion: runtimeVersion,
+        enabled: enabled,
+        acceptRisk: acceptRisk,
+      );
+    } on RequestException catch (e) {
+      // 内核会把**真实的运行时版本**写在报错里（「this application runs DSH X」）。
+      // 客户端此前从 `host` 帧取版本，而桥把它填成了桥自己的版本
+      // （`ws-host.ts:49` 的 `dshVersion: PLUGIN_VERSION`），于是授予必然被拒、
+      // 用户也无从知道该填什么。这里把真实版本提出来交给界面纠正。
+      final actual = runtimeVersionFromKernelError(e.message);
+      if (actual == null) rethrow;
+      throw RequestException(
+        'RUNTIME_VERSION_MISMATCH',
+        '运行时版本不对：应该是 $actual',
+        actualRuntimeVersion: actual,
+      );
+    }
+    try {
+      _checkChange(packageVersion, enabled ? '授予豁免' : '撤销豁免', change);
+    } on RequestException catch (e) {
+      // 内核拒绝时桥不一定抛异常，而是把内核错误包成 ChangeResult.error，
+      // `_checkChange` 再译成 PLUGIN_APPLY_FAILED 的中文消息。所以两个分支都要认。
+      final actual = runtimeVersionFromKernelError(e.message);
+      if (actual == null) rethrow;
+      throw RequestException(
+        'RUNTIME_VERSION_MISMATCH',
+        '运行时版本不对：应该是 $actual',
+        actualRuntimeVersion: actual,
+      );
+    }
     return change;
+  }
+
+  /// 从内核的拒绝文案里抠出真实运行时版本。
+  ///
+  /// 内核原文（`dsh-app-boot` 的 `setProfileVersionExemption`）：
+  /// `Cannot approve DSH 2.27.0: this application runs DSH 0.2.2-rc.5. Use --dsh-version 0.2.2-rc.5.`
+  /// 这里认「this application runs DSH <版本>」，认不到返回 null（别猜，猜错更糟）。
+  static String? runtimeVersionFromKernelError(String message) {
+    final match = RegExp(
+      // 贪婪匹配到空白或句末：非贪婪会被版本号里的第一个「.」截断（只抠出 "0"）。
+      // 末尾的「.」是句号不是版本号：先把句点排除在字符集外，避免抠出 "0.2.2-rc.5."。
+      r'this application runs DSH\s+([0-9][0-9A-Za-z\-+]*(?:\.[0-9][0-9A-Za-z\-+]*)*)',
+    ).firstMatch(message);
+    return match?.group(1);
   }
 
   /// 内核列表应答可以是裸数组，也可以是 `{bundles|items|plugins|data: [...]}`。

@@ -209,6 +209,17 @@ class GatewayClient {
   /// hello.data.device（配对后的设备档案：name/id/scopes/rootIds/platform/model）。
   Map<String, dynamic>? device;
 
+  /// 当前连接的设备授权是否包含 [scope]（读 hello.data.device.scopes）。
+  ///
+  /// 快照缺失（老桥不发 device）时**不当「缺权」处理**返回 true——
+  /// 据此置灰按钮的调用方宁可放过也不误拦，真正的缺权由主机的
+  /// SCOPE_REQUIRED 应答兜底。
+  bool hasScope(String scope) {
+    final scopes = device?['scopes'];
+    if (scopes is! List) return true;
+    return scopes.contains(scope);
+  }
+
   /// hello.data.capabilities（`<能力>-v<主版本>`，只增不撤）。协议要求**用能力位
   /// 探测特性、不硬比版本**；位名权威来源 bridge `src/host/capabilities.ts`。
   List<String> capabilities = const [];

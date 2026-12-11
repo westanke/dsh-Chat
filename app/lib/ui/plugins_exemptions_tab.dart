@@ -93,29 +93,56 @@ class _PluginsExemptionsTabState extends State<PluginsExemptionsTab> {
     }
   }
 
+  /// 授予/撤销失败的文案：SCOPE_REQUIRED 译成可执行的指引，其余原样透传。
+  String _grantErrorText(RequestException e) {
+    if (e.code == 'SCOPE_REQUIRED') {
+      return '需要「设置写入」授权：请在电脑端 DSH 设置的手机设备里'
+          '给这台设备勾选授权后重试';
+    }
+    return e.message;
+  }
+
   Future<void> _grant() async {
-    final input = await showDialog<_ExemptionInput>(
-      context: context,
-      builder: (dialogContext) => _GrantDialog(
-        colors: widget.colors,
-        runtime: _runtime,
-      ),
-    );
-    if (input == null) return;
-    try {
-      await widget.center.setVersionExemption(
-        packageVersion: input.packageVersion,
-        runtimeVersion: input.runtimeVersion,
-        enabled: true,
-        // 对话框里已勾选风险确认，这里显式传，别指望默认值。
-        acceptRisk: true,
+    // `runtime` 每轮都可被内核纠正后的真实版本替换（见 catch 里的
+    // RUNTIME_VERSION_MISMATCH）：旧桥 `host` 帧的 dshVersion 填的是桥版本，
+    // 第一次提交几乎必然被拒，用户不该为此自己去找正确版本号。
+    var runtime = _runtime;
+    while (true) {
+      // 上一轮失败后到这里是异步回来的，必须确认还在树上再开对话框。
+      if (!mounted) return;
+      final input = await showDialog<_ExemptionInput>(
+        context: context,
+        builder: (dialogContext) => _GrantDialog(
+          colors: widget.colors,
+          runtime: runtime,
+          scopeMissing: !widget.center.gateway.hasScope('settings.write'),
+        ),
       );
-      _toast('已放行 ${input.packageVersion}');
-      await _load();
-    } on RequestException catch (e) {
-      _toast(e.message);
-    } on Object {
-      _toast('授予豁免失败，请重试');
+      if (input == null) return;
+      try {
+        await widget.center.setVersionExemption(
+          packageVersion: input.packageVersion,
+          runtimeVersion: input.runtimeVersion,
+          enabled: true,
+          // 对话框里已勾选风险确认，这里显式传，别指望默认值。
+          acceptRisk: true,
+        );
+        _toast('已放行 ${input.packageVersion}');
+        await _load();
+        return;
+      } on RequestException catch (e) {
+        final actual = e.actualRuntimeVersion;
+        if (actual == null) {
+          _toast(_grantErrorText(e));
+          return;
+        }
+        // 内核把真实版本说了：换成它，把对话框原样再打开一次让用户确认。
+        runtime = actual;
+        _toast('内核实际运行 DSH $actual，已更正，请再确认一次');
+      } on Object {
+        _toast('授予豁免失败，请重试');
+        return;
+      }
     }
   }
 
@@ -131,7 +158,7 @@ class _PluginsExemptionsTabState extends State<PluginsExemptionsTab> {
       _toast('已撤销 $packageVersion 的豁免');
       await _load();
     } on RequestException catch (e) {
-      _toast(e.message);
+      _toast(_grantErrorText(e));
     } on Object {
       _toast('撤销豁免失败，请重试');
     } finally {
@@ -361,10 +388,18 @@ class _ExemptionInput {
 /// 确认框是**按钮可用性**的前置条件，不是「点完再问一遍」——内核要求
 /// `acceptRisk: true` 才肯授予，界面就不该给一个点了必然失败的按钮。
 class _GrantDialog extends StatefulWidget {
-  const _GrantDialog({required this.colors, required this.runtime});
+  const _GrantDialog({
+    required this.colors,
+    required this.runtime,
+    required this.scopeMissing,
+  });
 
   final DsColors colors;
   final String runtime;
+
+  /// 当前设备没有「设置写入」授权：放行/撤销必然被主机拒绝，
+  /// 直接在对话框里说明，不给用户一个点了必败的按钮。
+  final bool scopeMissing;
 
   @override
   State<_GrantDialog> createState() => _GrantDialogState();
@@ -390,7 +425,10 @@ class _GrantDialogState extends State<_GrantDialog> {
   }
 
   bool get _canSubmit =>
-      _accepted && _pkg.text.trim().isNotEmpty && _runtime.text.trim().isNotEmpty;
+      !widget.scopeMissing &&
+      _accepted &&
+      _pkg.text.trim().isNotEmpty &&
+      _runtime.text.trim().isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -402,6 +440,15 @@ class _GrantDialogState extends State<_GrantDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
+            if (widget.scopeMissing) ...<Widget>[
+              Text(
+                '这台设备没有「设置写入」授权：放行或撤销会改动主机的插件配置，'
+                '主机要求 settings.write。请在电脑端 DSH 设置的「手机设备」里'
+                '为这台设备勾选授权后再来。',
+                style: DsTypography.caption.copyWith(color: c.labelSecondary),
+              ),
+              const SizedBox(height: DsSpacing.liGap),
+            ],
             TextField(
               controller: _pkg,
               autofocus: true,
