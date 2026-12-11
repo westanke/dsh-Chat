@@ -1,25 +1,19 @@
-/// 语音订阅与日程管理的 WS 帧客户端封装（纯协议层，不碰 UI）。
+/// 语音订阅的 WS 帧客户端封装（纯协议层，不碰 UI）。
 ///
-/// 帧族与事实来源：
-/// - `speech-input-v1`：`speech-subscribe` / `speech-unsubscribe` /
-///   `speech-configure` / `speech-cancel-preparation`
-///   （bridge `src/host/ws-speech.ts:222-332`）；
-/// - `chat-schedules-v1` / `schedule-management-v2`：`schedule-catalog` /
-///   `schedule-list` / `schedule-update` / `schedule-delete-inactive`
-///   （bridge `src/host/ws-schedule.ts:118-287`）。
+/// 帧族与事实来源：`speech-input-v1` —— `speech-subscribe` /
+/// `speech-unsubscribe` / `speech-configure` / `speech-cancel-preparation`
+/// （bridge `src/host/ws-speech.ts:222-332`）。
 ///
 /// 职责边界：`speech.dart` 的 `SpeechClient` 管语音目录/准备/转写，本文件只补
-/// **订阅生命周期**与推送判别；`gateway_schedule.dart` 已有 list/view/create/
-/// edit/run/delete/history，本文件只补 catalog、两种 list 口径、update 与
-/// delete-inactive。方法名与两个既有文件都不重名，导入后不会歧义。
+/// **订阅生命周期**与推送判别。
 ///
-/// scope（`ws-schedule.ts:53-67`）：catalog/list/history/view 需 `chat.read`；
-/// create/edit/update/delete/run/delete-inactive 需 `chat.write`；越权回
-/// `FORBIDDEN_SCOPE`（statusCode 403）。
+/// 2026-12-11：这里原本还混着 `schedule-catalog` / `schedule-list` /
+/// `schedule-update` / `schedule-delete-inactive` 四帧的**第二套实现**，与
+/// `gateway_schedule.dart` 重复，且生产代码从未调用（只有测试在调）。已删除：
+/// 日程只有一个事实来源，改协议时不用再改两处。
 library;
 
 import 'gateway.dart';
-import 'gateway_schedule.dart';
 import 'speech_types.dart';
 
 String _str(Object? v) => v is String ? v : '';
@@ -34,8 +28,6 @@ Iterable<Map<String, dynamic>> _maps(Object? v) sync* {
     if (map != null) yield map;
   }
 }
-List<ScheduleTask> _tasks(Object? v) =>
-    <ScheduleTask>[for (final map in _maps(v)) ScheduleTask.fromJson(map)];
 
 // ───────────────────────── 语音订阅 ─────────────────────────
 
@@ -197,132 +189,7 @@ class SpeechPushFeed {
       dispatchSpeechPush(data, handler);
 }
 
-// ───────────────────────── 日程（只补既有之外的帧） ─────────────────────────
-
-/// `schedule-catalog` 应答：内核全量目录，不需要 sessionId
-/// （`ws-schedule.ts:121-125`）。
-class ScheduleCatalogReply {
-  const ScheduleCatalogReply({required this.items, this.requestId});
-  factory ScheduleCatalogReply.fromJson(Map<String, dynamic> json) =>
-      ScheduleCatalogReply(items: _tasks(json['items']),
-          requestId: _strOrNull(json['requestId']));
-  final List<ScheduleTask> items;
-  final String? requestId;
-  Map<String, dynamic> toJson() => <String, dynamic>{
-    'items': <Map<String, dynamic>>[for (final t in items) t.toJson()],
-    if (requestId != null) 'requestId': requestId,
-  };
-}
-
-/// `schedule-list` 两种互斥口径的应答基类（`ws-schedule.ts:127-176`）。
-sealed class ScheduleListReply {
-  const ScheduleListReply();
-  List<ScheduleTask> get items;
-}
-
-/// 宿主级分页：`{items,shown,total,limit,offset}`（`ws-schedule.ts:143-166`）。
-final class SchedulePagedReply extends ScheduleListReply {
-  const SchedulePagedReply({required this.items, required this.shown,
-      required this.total, required this.limit, required this.offset});
-  factory SchedulePagedReply.fromJson(Map<String, dynamic> json) {
-    final items = _tasks(json['items']);
-    return SchedulePagedReply(
-      items: items, shown: _intOf(json['shown']) ?? items.length,
-      total: _intOf(json['total']) ?? items.length,
-      limit: _intOf(json['limit']) ?? 100, offset: _intOf(json['offset']) ?? 0,
-    );
-  }
-  @override
-  final List<ScheduleTask> items;
-  final int shown;
-  final int total;
-  final int limit;
-  final int offset;
-  Map<String, dynamic> toJson() => <String, dynamic>{
-    'items': <Map<String, dynamic>>[for (final t in items) t.toJson()],
-    'shown': shown, 'total': total, 'limit': limit, 'offset': offset,
-  };
-}
-
-/// 会话口径：`{items,sessionId}`，只含该会话的 active 任务
-/// （`ws-schedule.ts:168-172`）。
-final class ScheduleSessionReply extends ScheduleListReply {
-  const ScheduleSessionReply({required this.items, required this.sessionId});
-  factory ScheduleSessionReply.fromJson(Map<String, dynamic> json) =>
-      ScheduleSessionReply(items: _tasks(json['items']),
-          sessionId: _str(json['sessionId']));
-  @override
-  final List<ScheduleTask> items;
-  final String sessionId;
-  Map<String, dynamic> toJson() => <String, dynamic>{
-    'items': <Map<String, dynamic>>[for (final t in items) t.toJson()],
-    'sessionId': sessionId,
-  };
-}
-
-/// `schedule-update` 应答基类（`ws-schedule.ts:260-287`）。
-sealed class ScheduleUpdateReply {
-  const ScheduleUpdateReply();
-}
-
-/// `{id,updated:true,record}`。
-final class ScheduleUpdatedReply extends ScheduleUpdateReply {
-  const ScheduleUpdatedReply({required this.id, required this.record});
-  factory ScheduleUpdatedReply.fromJson(Map<String, dynamic> json) =>
-      ScheduleUpdatedReply(
-        id: _str(json['id']),
-        record: ScheduleTask.fromJson(
-            _mapOf(json['record']) ?? const <String, dynamic>{}),
-      );
-  final String id;
-  final ScheduleTask record;
-  Map<String, dynamic> toJson() => <String, dynamic>{
-    'id': id, 'updated': true, 'record': record.toJson(),
-  };
-}
-
-/// `{id,updated:false,code:'schedule_not_found'}`。
-final class ScheduleNotFoundReply extends ScheduleUpdateReply {
-  const ScheduleNotFoundReply({required this.id, required this.code});
-  factory ScheduleNotFoundReply.fromJson(Map<String, dynamic> json) =>
-      ScheduleNotFoundReply(id: _str(json['id']),
-          code: _str(json['code']).isEmpty
-              ? 'schedule_not_found' : _str(json['code']));
-  final String id;
-  final String code;
-  Map<String, dynamic> toJson() => <String, dynamic>{
-    'id': id, 'updated': false, 'code': code,
-  };
-}
-
-/// schedule 管理系列的显式结果信封（`ws-schedule.ts:216-243`）：
-/// `{ok:true,value}` 与 `{ok:false,error:{code,message}}` 不静默解包。
-sealed class ScheduleEnvelope<T> {
-  const ScheduleEnvelope();
-}
-final class ScheduleOk<T> extends ScheduleEnvelope<T> {
-  const ScheduleOk(this.value);
-  final T value;
-}
-final class ScheduleError<T> extends ScheduleEnvelope<T> {
-  const ScheduleError({required this.code, required this.message});
-  final String code;
-  final String message;
-}
-
-/// 解析结果信封；[parseValue] 决定 `value` 的形状（delete-inactive 由内核定义）。
-ScheduleEnvelope<T> parseScheduleEnvelope<T>(
-    Map<String, dynamic> json, T Function(Object? value) parseValue) {
-  if (json['ok'] == true) return ScheduleOk<T>(parseValue(json['value']));
-  final error = _mapOf(json['error']) ?? const <String, dynamic>{};
-  return ScheduleError<T>(code: _str(error['code']),
-      message: _str(error['message']));
-}
-
-// ───────────────────────── GatewayClient 扩展 ─────────────────────────
-
-/// 语音订阅与日程新增帧的类型化入口。
-extension GatewaySpeechScheduleFrames on GatewayClient {
+extension GatewaySpeechFrames on GatewayClient {
   /// 订阅语音输入（`speech-subscribe`，`ws-speech.ts:234-240`）。
   ///
   /// 应答后紧跟着一条 `speech-state` 推送；用 [speechPushEvents] 或
@@ -370,90 +237,4 @@ extension GatewaySpeechScheduleFrames on GatewayClient {
       .map(parseSpeechPushEvent)
       .where((event) => event != null)
       .cast<SpeechPushEvent>();
-
-  /// 日程目录（`schedule-catalog`，`ws-schedule.ts:121-125`）；需 `chat.read`。
-  Future<ScheduleCatalogReply> scheduleCatalog() async =>
-      ScheduleCatalogReply.fromJson(
-          await request('schedule-catalog', const <String, dynamic>{}));
-
-  /// `schedule-list` 两种互斥口径（`ws-schedule.ts:127-176`）。
-  ///
-  /// 传 [sessionId] 走会话口径；传 [active]/[limit]/[offset] 走宿主分页口径；
-  /// 两者同时给或都不给，桥回 400 BAD_REQUEST，本地先抛同样的
-  /// [RequestException]（limit 1..500、offset>=0 也本地校验）。
-  Future<ScheduleListReply> scheduleListMode({String? sessionId, bool? active,
-      int? limit, int? offset}) async {
-    final sid = sessionId?.trim() ?? '';
-    final hasPaging = active != null || limit != null || offset != null;
-    if (hasPaging && sid.isNotEmpty) {
-      throw RequestException('BAD_REQUEST',
-          'schedule-list takes either sessionId or active/limit/offset, not both.');
-    }
-    if (!hasPaging && sid.isEmpty) {
-      throw RequestException('BAD_REQUEST',
-          'schedule-list needs sessionId or active/limit/offset.');
-    }
-    if (limit != null && (limit < 1 || limit > 500)) {
-      throw RequestException('BAD_REQUEST',
-          'schedule-list limit must be an integer 1..500.');
-    }
-    if (offset != null && offset < 0) {
-      throw RequestException('BAD_REQUEST',
-          'schedule-list offset must be an integer >= 0.');
-    }
-    final data = await request('schedule-list', <String, dynamic>{
-      if (sid.isNotEmpty) 'sessionId': sid,
-      'active': ?active, 'limit': ?limit, 'offset': ?offset,
-    });
-    return sid.isNotEmpty
-        ? ScheduleSessionReply.fromJson(data)
-        : SchedulePagedReply.fromJson(data);
-  }
-
-  /// 会话口径便捷入口，等价 `scheduleListMode(sessionId: ...)`。
-  Future<ScheduleSessionReply> scheduleListForSession(String sessionId) async =>
-      await scheduleListMode(sessionId: sessionId) as ScheduleSessionReply;
-
-  /// 宿主分页便捷入口（默认 limit 100，由桥补默认值）。
-  Future<SchedulePagedReply> scheduleListPaged(
-          {bool? active, int? limit, int? offset}) async =>
-      await scheduleListMode(active: active, limit: limit, offset: offset)
-          as SchedulePagedReply;
-
-  /// 更新日程（`schedule-update`，`ws-schedule.ts:260-287`）；需 `chat.write`。
-  ///
-  /// [expected] 必须是桥给出的映射记录回声且 `expected.id == id`，否则本地抛
-  /// 桥同文案的 BAD_REQUEST。`change` 是 ScheduleTimingChange 原样透传
-  /// （cron 变体 snake_case，`ws-schedule.ts:274-278`）。
-  Future<ScheduleUpdateReply> scheduleUpdate({required String sessionId,
-      required String id, required Map<String, dynamic> expected,
-      String? title, String? prompt, Map<String, dynamic>? change}) async {
-    if (expected['id'] != id) {
-      throw RequestException('BAD_REQUEST',
-          'schedule-update requires the complete expected record with a matching id.');
-    }
-    final data = await request('schedule-update', <String, dynamic>{
-      'sessionId': sessionId, 'id': id, 'expected': expected,
-      'title': ?title, 'prompt': ?prompt, 'change': ?change,
-    });
-    return data['updated'] == true
-        ? ScheduleUpdatedReply.fromJson(data)
-        : ScheduleNotFoundReply.fromJson(data);
-  }
-
-  /// 清理已结束任务（`schedule-delete-inactive`，`ws-schedule.ts:216-243`）。
-  ///
-  /// **破坏性**：必须显式 `confirm: true`，否则桥回 400，本方法先本地抛
-  /// `RequestException('BAD_REQUEST', 'schedule-delete-inactive requires confirm: true.')`。
-  /// 结果保留 `{ok:true,value}` / `{ok:false,error}` 信封，不静默解包。
-  Future<ScheduleEnvelope<Object?>> scheduleDeleteInactive(
-      {bool confirm = false}) async {
-    if (!confirm) {
-      throw RequestException('BAD_REQUEST',
-          'schedule-delete-inactive requires confirm: true.');
-    }
-    final data = await request('schedule-delete-inactive',
-        const <String, dynamic>{'confirm': true});
-    return parseScheduleEnvelope<Object?>(data, (value) => value);
-  }
 }
