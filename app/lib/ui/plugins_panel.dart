@@ -13,6 +13,7 @@ import '../bridge/plugin_center.dart';
 import '../design/tokens.dart';
 import 'chat_state.dart';
 import 'plugin_install_sheet.dart';
+import 'plugin_update_sheet.dart';
 import 'plugins_market_tab.dart';
 import 'window_class.dart';
 
@@ -149,6 +150,22 @@ class _PluginsPanelState extends State<PluginsPanel> {
         bundle: bundle,
         detail: _center.pluginDetail(bundle.id),
         colors: colors,
+        onUpdate: bundle.manageable
+            ? () async {
+                final navigator = Navigator.of(context);
+                final updated = await showPluginUpdateSheet(
+                  context,
+                  center: _center,
+                  bundle: bundle,
+                  colors: colors,
+                );
+                if (updated) {
+                  // 更新成功：关掉详情并重拉列表（版本号要变）。
+                  navigator.pop();
+                  if (mounted) await _load();
+                }
+              }
+            : null,
       ),
     );
   }
@@ -505,11 +522,15 @@ class _PluginDetailSheet extends StatelessWidget {
     required this.bundle,
     required this.detail,
     required this.colors,
+    this.onUpdate,
   });
 
   final PluginBundle bundle;
   final Future<PluginDetail> detail;
   final DsColors colors;
+
+  /// 只读/需主机端管理的包不给更新入口（传 null 即隐藏）。
+  final Future<void> Function()? onUpdate;
 
   @override
   Widget build(BuildContext context) {
@@ -556,7 +577,22 @@ class _PluginDetailSheet extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: DsSpacing.blockGap),
-              _field(c, '版本', bundle.version.isEmpty ? '未知' : bundle.version),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: _field(
+                      c,
+                      '版本',
+                      bundle.version.isEmpty ? '未知' : bundle.version,
+                    ),
+                  ),
+                  if (onUpdate != null)
+                    TextButton(
+                      onPressed: () => unawaited(onUpdate!()),
+                      child: const Text('检查更新'),
+                    ),
+                ],
+              ),
               if (bundle.description.isNotEmpty)
                 _field(c, '说明', bundle.description),
               if (bundle.entries.isNotEmpty)
