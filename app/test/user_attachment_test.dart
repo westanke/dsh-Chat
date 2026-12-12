@@ -96,11 +96,15 @@ void main() {
   });
 
   testWidgets('时间行右对齐、文案跟着 messageTimeLabel 走', (tester) async {
-    final at = DateTime(2026, 12, 12, 9, 5).millisecondsSinceEpoch;
+    // 用「今天」的 09:05 造数据：写死 2026-12-12 的话，跨过零点就变成「昨天 09:05」，
+    // 用例会在午夜后必挂（2026-12-13 00:1x 实测）。
+    final now = DateTime.now();
+    final at = DateTime(now.year, now.month, now.day, 9, 5).millisecondsSinceEpoch;
+    final label = messageTimeLabel(at, now: now);
     await _pump(tester, MessageTimeLabel(at: at, colors: colors));
-    expect(find.text('09:05'), findsOneWidget);
+    expect(find.text(label), findsOneWidget);
     final align = tester.widget<Align>(
-      find.ancestor(of: find.text('09:05'), matching: find.byType(Align)).first,
+      find.ancestor(of: find.text(label), matching: find.byType(Align)).first,
     );
     expect(align.alignment, Alignment.centerRight);
   });
