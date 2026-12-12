@@ -26,13 +26,13 @@ import 'turn_changes.dart';
 enum WorkspaceChangeOrigin { bridge, local }
 
 /// `binary` 占位文案。
-final String workspaceBinaryNote = L10n.tr('ui-misc.s19');
+String get workspaceBinaryNote => L10n.tr('ui-misc.s19');
 
 /// `oversized` 占位文案。
-final String workspaceOversizedNote = L10n.tr('ui-misc.s20');
+String get workspaceOversizedNote => L10n.tr('ui-misc.s20');
 
 /// 未知 kind 的占位文案（桥以后新增 kind 时兜底）。
-final String workspaceUnknownNote = L10n.tr('ui-misc.s21');
+String get workspaceUnknownNote => L10n.tr('ui-misc.s21');
 
 /// 一轮改动的最终视图：UI 吃的 [TurnChanges] + 来源标记。
 class WorkspaceChangeData {

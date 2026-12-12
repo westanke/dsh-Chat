@@ -41,7 +41,7 @@ class EmptySuggestion {
 enum SuggestionTone { brand, violet, amber, info }
 
 /// 默认四张卡（文案取 dsh-go `viewSuggest*.label/detail/prompt`）。
-final List<EmptySuggestion> kDefaultSuggestions = [
+List<EmptySuggestion> get kDefaultSuggestions => [
   EmptySuggestion(
     icon: Icons.folder_open,
     label: L10n.tr('ui-misc.s47'),
@@ -74,7 +74,7 @@ final List<EmptySuggestion> kDefaultSuggestions = [
 
 /// 技巧池：每条都对应本仓**确实存在**的入口（用 `/` 面板、`+` 面板、
 /// 抽屉筛选、活动条、上下文环、快捷键等），不写没实现的手势。
-final List<String> kEmptyTips = [
+List<String> get kEmptyTips => [
   L10n.tr('ui-misc.s59'),
   L10n.tr('ui-misc.s60'),
   L10n.tr('ui-misc.s61'),
