@@ -51,10 +51,26 @@ class StickyCollapseWiring {
       );
 
   /// 展开体的定位键（量被折叠掉的高度，补偿滚动用）。
-  GlobalKey get bodyKey => state.stickyBodyKey(blockKey);
+  ///
+  /// **只用 `ValueKey`，绝不用 `GlobalKey`**：展开体在 sliver 子项里，行一旦跨段
+  /// 搬迁，GlobalKey 会被框架当成「搬到别处」去 retake，旧 sliver 当帧没重建就报
+  /// Duplicate GlobalKey / `_elements.contains(element)`，那一块直接画不出来
+  /// （release 灰块、debug 红块，2026-12-12 报告 §12）。要量高度按 key 遍历元素树即可。
+  Key get bodyKey => state.stickyBodyKey(blockKey);
 
   /// 展开这个块时登记为被跟踪块（同时只跟踪一个）。
   void track() => state.trackStickyBlock(blockKey);
+}
+
+/// 标题行在栈坐标里的位置采样结果。
+class StickyAnchor {
+  const StickyAnchor(this.top, this.height);
+
+  /// 标题行顶边相对列表 Stack 的 y（负数 = 已在视口上沿之外）。
+  final double top;
+
+  /// 标题行高度。
+  final double height;
 }
 
 /// 一个已登记的可钉顶展开块。
@@ -63,7 +79,8 @@ class StickyBlockEntry {
     required this.title,
     required this.onCollapse,
     required this.isExpanded,
-    required this.headerKey,
+    required this.measureHeader,
+    required this.headerContext,
     required this.bodyKey,
   });
 
@@ -76,17 +93,23 @@ class StickyBlockEntry {
   /// 当前是否仍展开（收起后顶栏就该消失）。
   final bool Function() isExpanded;
 
-  /// 标题行的定位键（判它是否滑出视口顶）。
-  final GlobalKey headerKey;
+  /// 标题行在栈坐标里的位置采样（判它是否滑出视口顶）。
+  ///
+  /// 用回调而不是 `GlobalKey`：标题行在 sliver 子项里，GlobalKey 跨段搬迁会被框架
+  /// retake，旧 sliver 当帧没重建就报 `_elements.contains(element)`（同 2026-12-12
+  /// 报告 §12 的灰块根因）。回调直接问 State 自己的 renderObject，零 GlobalKey。
+  final StickyAnchor? Function(RenderBox? stackBox) measureHeader;
 
-  /// 展开体的定位键（量被折叠掉的高度，补偿滚动用）。
-  final GlobalKey bodyKey;
+  /// 点顶栏标题要滚回去的那个点（State 自己产出，列表侧只做 `ensureVisible`）。
+  final BuildContext? Function() headerContext;
+
+  /// 展开体的定位键（`ValueKey`，量高度时按 key 遍历元素树找它）。
+  final Key bodyKey;
 }
 
 /// 粘性收起条的状态宿主（挂在 ChatState 上）。
 mixin StickyCollapseState on ChangeNotifier {
   final Map<String, StickyBlockEntry> _blocks = {};
-  final Map<String, GlobalKey> _bodyKeys = {};
   String? _trackedKey;
   bool _stickyVisible = false;
 
@@ -162,9 +185,8 @@ mixin StickyCollapseState on ChangeNotifier {
     notifyListeners();
   }
 
-  /// 展开体的定位键（同一 key 恒定同一把，便于量高度）。
-  GlobalKey stickyBodyKey(String key) =>
-      _bodyKeys.putIfAbsent(key, GlobalKey.new);
+  /// 展开体的定位键（值相等即可，不持有 GlobalKey —— 见 [StickyCollapseWiring.bodyKey] 的注释）。
+  Key stickyBodyKey(String key) => ValueKey<String>('stickyBody:$key');
 }
 
 /// 展开块的标题行：包一层定位键 + 登记到状态里。
@@ -195,7 +217,16 @@ class StickyHeader extends StatefulWidget {
 }
 
 class _StickyHeaderState extends State<StickyHeader> {
-  final _headerKey = GlobalKey();
+  /// 标题行在栈坐标里的位置（栈 = 列表那层 Stack 的 RenderBox）。
+  StickyAnchor? _measureHeader(RenderBox? stackBox) {
+    if (!mounted || stackBox == null || !stackBox.attached) return null;
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached || !box.hasSize) return null;
+    final top = box.localToGlobal(Offset.zero, ancestor: stackBox).dy;
+    return StickyAnchor(top, box.size.height);
+  }
+
+  BuildContext? _headerContext() => mounted ? context : null;
 
   @override
   void initState() {
@@ -225,16 +256,15 @@ class _StickyHeaderState extends State<StickyHeader> {
         title: widget.title,
         onCollapse: widget.onCollapse,
         isExpanded: widget.isExpanded,
-        headerKey: _headerKey,
+        measureHeader: _measureHeader,
+        headerContext: _headerContext,
         bodyKey: widget.state.stickyBodyKey(widget.blockKey),
       ),
     );
   }
 
   @override
-  Widget build(BuildContext context) {
-    return KeyedSubtree(key: _headerKey, child: widget.child);
-  }
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// 顶部粘性收起条：标题 + 「收起」。

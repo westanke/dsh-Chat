@@ -274,21 +274,19 @@ class _ChatListState extends State<ChatList> {
       return;
     }
     final stackBox = _stackKey.currentContext?.findRenderObject() as RenderBox?;
-    final headerBox =
-        entry.headerKey.currentContext?.findRenderObject() as RenderBox?;
     if (stackBox == null) {
       if (state.stickyVisible) state.setStickyVisible(false);
       return;
     }
     // 标题行已被列表回收（滑出缓存区）：它只可能在视口上方，直接让顶栏接管。
     // 以前这里直接收顶栏，于是「滚过头」时顶栏闪没（用户 2026-12-10 反馈）。
-    if (headerBox == null || !headerBox.hasSize) {
+    final anchor = entry.measureHeader(stackBox);
+    if (anchor == null) {
       final visible = entry.isExpanded();
       if (visible != state.stickyVisible) state.setStickyVisible(visible);
       return;
     }
-    final top = headerBox.localToGlobal(Offset.zero, ancestor: stackBox).dy;
-    final visible = top + headerBox.size.height <= 0;
+    final visible = anchor.top + anchor.height <= 0;
     if (visible != state.stickyVisible) state.setStickyVisible(visible);
   }
 
@@ -312,6 +310,28 @@ class _ChatListState extends State<ChatList> {
     );
   }
 
+  /// 按 key 找元素再取 RenderBox（不用 GlobalKey，见 StickyCollapseWiring.bodyKey）。
+  ///
+  /// 遍历只发生在用户点「收起」时，不在滚动帧里，代价可忽略。
+  RenderBox? _renderBoxByKey(Key key) {
+    final root = _stackKey.currentContext as Element?;
+    if (root == null) return null;
+    Element? hit;
+    void visit(Element e) {
+      if (hit != null) return;
+      if (e.widget.key == key) {
+        hit = e;
+        return;
+      }
+      e.visitChildElements(visit);
+    }
+
+    visit(root);
+    final box = hit?.renderObject as RenderBox?;
+    if (box == null || !box.attached || !box.hasSize) return null;
+    return box;
+  }
+
   /// 收起粘性块：折叠后补偿滚动位置，视线不跳。
   void _collapseSticky() {
     final state = widget.state;
@@ -320,8 +340,7 @@ class _ChatListState extends State<ChatList> {
     // 被折叠掉、且位于视口顶以上的高度 = 折叠后要把滚动位置补回去的量。
     var delta = 0.0;
     final stackBox = _stackKey.currentContext?.findRenderObject() as RenderBox?;
-    final bodyBox =
-        entry.bodyKey.currentContext?.findRenderObject() as RenderBox?;
+    final bodyBox = _renderBoxByKey(entry.bodyKey);
     if (stackBox != null && bodyBox != null && bodyBox.hasSize) {
       final top = bodyBox.localToGlobal(Offset.zero, ancestor: stackBox).dy;
       final h = bodyBox.size.height;
@@ -345,7 +364,7 @@ class _ChatListState extends State<ChatList> {
     final state = widget.state;
     final entry = state.trackedEntry;
     if (entry == null) return;
-    final ctx = entry.headerKey.currentContext;
+    final ctx = entry.headerContext();
     if (ctx == null) return;
     Scrollable.ensureVisible(
       ctx,

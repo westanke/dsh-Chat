@@ -34,8 +34,9 @@ void main() {
           title: '已执行 3 步',
           onCollapse: () => expanded = false,
           isExpanded: () => expanded,
-          headerKey: GlobalKey(),
-          bodyKey: GlobalKey(),
+          measureHeader: (_) => null,
+        headerContext: () => null,
+          bodyKey: const ValueKey<String>('b'),
         ),
       );
       expect(host.trackedEntry, isNull);
@@ -59,8 +60,9 @@ void main() {
           title: 'A',
           onCollapse: () => aOpen = false,
           isExpanded: () => aOpen,
-          headerKey: GlobalKey(),
-          bodyKey: GlobalKey(),
+          measureHeader: (_) => null,
+        headerContext: () => null,
+          bodyKey: const ValueKey<String>('b'),
         ),
       );
       host.registerStickyBlock(
@@ -69,8 +71,9 @@ void main() {
           title: 'B',
           onCollapse: () => bOpen = false,
           isExpanded: () => bOpen,
-          headerKey: GlobalKey(),
-          bodyKey: GlobalKey(),
+          measureHeader: (_) => null,
+        headerContext: () => null,
+          bodyKey: const ValueKey<String>('b'),
         ),
       );
 
@@ -92,8 +95,9 @@ void main() {
           title: 'T',
           onCollapse: () => open = false,
           isExpanded: () => open,
-          headerKey: GlobalKey(),
-          bodyKey: GlobalKey(),
+          measureHeader: (_) => null,
+        headerContext: () => null,
+          bodyKey: const ValueKey<String>('b'),
         ),
       );
       host.trackStickyBlock('g');
@@ -112,8 +116,9 @@ void main() {
           title: 'T',
           onCollapse: () {},
           isExpanded: () => true,
-          headerKey: GlobalKey(),
-          bodyKey: GlobalKey(),
+          measureHeader: (_) => null,
+        headerContext: () => null,
+          bodyKey: const ValueKey<String>('b'),
         ),
       );
       host.trackStickyBlock('g');
@@ -124,12 +129,16 @@ void main() {
       expect(host.stickyVisible, isFalse);
     });
 
-    test('展开体的定位键按 key 稳定', () {
+    test('展开体的定位键按 key 值相等，且不再是 GlobalKey', () {
+      // GlobalKey 在 sliver 子项里会被框架 retake（灰块根因，报告 §12）；
+      // 现在只留 ValueKey，量高度靠遍历元素树。
       final host = _Host();
       final k1 = host.stickyBodyKey('g');
       final k2 = host.stickyBodyKey('g');
-      expect(identical(k1, k2), isTrue);
-      expect(identical(k1, host.stickyBodyKey('h')), isFalse);
+      expect(k1, isA<ValueKey<String>>());
+      expect(k1, isNot(isA<GlobalKey>()));
+      expect(k1, k2, reason: '同一个块要能按值找回同一个元素');
+      expect(k1 == host.stickyBodyKey('h'), isFalse);
     });
   });
 
@@ -167,8 +176,9 @@ void main() {
         title: '运行命令 · 长输出',
         onCollapse: () {},
         isExpanded: () => true,
-        headerKey: GlobalKey(),
-        bodyKey: GlobalKey(),
+        measureHeader: (_) => null,
+        headerContext: () => null,
+        bodyKey: const ValueKey<String>('b'),
       ),
     );
     host.trackStickyBlock('k1');
@@ -186,8 +196,9 @@ void main() {
         title: 'x',
         onCollapse: () {},
         isExpanded: () => true,
-        headerKey: GlobalKey(),
-        bodyKey: GlobalKey(),
+        measureHeader: (_) => null,
+        headerContext: () => null,
+        bodyKey: const ValueKey<String>('b'),
       ),
     );
     host.detachStickyHeader('k2');
