@@ -37,6 +37,8 @@ void main() {
     expect(body.containsKey('sessionId'), isFalse);
     expect(body['mode'], 'queue');
     expect(body['clientTimeZone'], _zone);
+    // 逐帧带界面语言：WS 没有请求头，桥靠这个字段挑交接文案/环境简报的语言。
+    expect(body['locale'], isNotEmpty);
     final content = body['content'] as List;
     expect(content, hasLength(3));
     expect((content[0] as Map)['type'], 'text');

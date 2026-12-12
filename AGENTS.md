@@ -294,6 +294,9 @@ CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工�
   探活/直连/413 这类真起本地 HttpServer 的用例会全挂（widget 用例自己会初始化 binding）。
 
 
+- `WS 帧要带 locale` —— WebSocket 没有请求头，桥侧的图片交接文案与客户端环境简报都靠
+  `message` 帧里的 `locale`（`messageFrameBody` 里从 `L10n.acceptLanguage` 取，2026-12-12 起）。
+  别只补 `Accept-Language`：那只覆盖 REST 与握手，漏了帧内这一份，WS 路径会一直回中文。
 - `客户端环境简报（X-DSH-Client）` —— 2026-12-12 用户口径：客户端把「谁在驱动这一轮」申报给桥
   （名称/版本/平台/系统/屏幕/语言/主题/字号），桥可据此注入一行 client-brief 做窄屏与语言适配。
   口径：`bridge/client_brief.dart` 的 `ClientBrief.headers()` 只管**申报**，字段固定顺序、缺省省略、

@@ -14,6 +14,7 @@ library;
 
 import 'dart:convert';
 
+import '../design/l10n.dart';
 import 'media.dart';
 
 /// 历史消息里的图片引用（attachmentId，字节走 REST attachments 接口取）。
@@ -183,6 +184,9 @@ Map<String, dynamic> messageFrameBody({
   'mode': mode,
   'content': parts.map((p) => p.toJson()).toList(),
   'clientTimeZone': clientTimeZone,
+  // 这一轮的界面语言：桥用它挑图片交接文案与环境简报的语言（`localeOf(frame.locale)`）。
+  // HTTP 侧走 Accept-Language，WS 帧没有头，只能逐帧带。
+  'locale': L10n.acceptLanguage,
 };
 
 /// 这条消息整帧编码后的 UTF-8 字节数，判据与 gateway `_sendRaw` 同一套：
