@@ -194,15 +194,16 @@ Future<DshHost> _withGiteeAccount(DshHost host) async {
   }
   if (found == null && all.length == 1) found = all.first;
   if (found == null) return host;
-  final merged = <String>[];
-  for (final url in [...found.addresses, ...host.candidates]) {
-    final v = url.trim();
-    if (v.isEmpty || merged.contains(v)) continue;
-    merged.add(v);
-  }
-  final base = host.baseUrl.trim();
+  final merged = mergeEndpointTable(
+    found.addresses,
+    host.candidates,
+    keep: host.baseUrl,
+  );
+  final base = host.baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
   return host.copyWith(
-    baseUrl: merged.contains(base) ? base : merged.first,
+    baseUrl: merged.contains(base)
+        ? base
+        : (merged.isEmpty ? host.baseUrl : merged.first),
     endpoints: merged,
     irohTicket: found.irohTicket ?? host.irohTicket,
   );
@@ -279,7 +280,12 @@ Future<HostConnectResult> connectHost(
   }
   // 直连优先（2026-12-10 用户要求）：会合刷新后的局域网/公网地址能连就走地址，
   // iroh 只在**直连全部不通**时兜底。
-  final refreshed = await _withGiteeAccount(await applyRendezvous(host));
+  var refreshed = await _withGiteeAccount(await applyRendezvous(host));
+  // 合并后的候选表再清洗一次：丢掉失效的 iroh 回环与重复项，
+  // 不让老记录里堆积的地址拖慢每次重连（真机反馈 2026-12-12）。
+  refreshed = refreshed.copyWith(
+    endpoints: mergeEndpointTable(const [], refreshed.endpoints),
+  );
   final candidates = refreshed.candidates;
   EndpointSelection? selection;
   var target = refreshed.baseUrl;
@@ -315,6 +321,7 @@ Future<HostConnectResult> connectHost(
         start: target,
         selection: selection,
         failures: failures,
+        onPhase: onPhase,
       );
     } on HostConnectException catch (e) {
       debugPrint('[iroh] 直连失败，准备兜底: $e');
@@ -448,7 +455,7 @@ Future<HostConnectResult> pairDiscoveredBridge(
     baseUrl: base,
     token: token,
     lastUsedAt: DateTime.now().millisecondsSinceEpoch,
-    endpoints: [...addresses, if (overIroh) base],
+    endpoints: mergeEndpointTable(addresses, const []),
     preferredEndpoint: base,
     rendezvousPath: found.manifestPath,
     irohTicket: found.irohTicket,
@@ -537,6 +544,7 @@ Future<HostConnectResult> _retry({
   required String start,
   required EndpointSelection? selection,
   required List<String> failures,
+  ConnectPhaseSink? onPhase,
 }) async {
   var target = start;
   final tried = <String>{};
@@ -571,6 +579,10 @@ Future<HostConnectResult> _retry({
       final rotated = gateway.rotateEndpoint();
       target = gateway.baseUrl;
       if (!rotated) break;
+      onPhase?.call(
+        ConnectPhase.secureChannel,
+        '换 ${_shortUrl(target)} 再试',
+      );
     }
   }
   throw HostConnectException(failures.join('；'), note: selection?.note ?? '');

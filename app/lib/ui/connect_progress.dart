@@ -307,8 +307,13 @@ class ConnectProgressHost {
   BuildContext? _sheet;
   bool _closed = false;
 
-  void open() {
-    if (_closed) return;
+  /// 面板真正推到第一帧后完成。连接极快时 `close()` 可能早于它，
+  /// 那时 `_sheet` 还是 null，直接 pop 会被丢掉、面板永久停在中间步骤
+  /// （真机反馈 2026-12-12：会话都拉完了，面板还卡在「建立安全通道」）。
+  final Completer<void> _opened = Completer<void>();
+
+  Future<void> open() {
+    if (_closed) return Future<void>.value();
     unawaited(
       showModalBottomSheet<void>(
         context: _context,
@@ -324,6 +329,7 @@ class ConnectProgressHost {
         showDragHandle: true,
         builder: (ctx) {
           _sheet = ctx;
+          if (!_opened.isCompleted) _opened.complete();
           return ConnectProgressSheet(
             colors: colors,
             progress: progress,
@@ -334,10 +340,16 @@ class ConnectProgressHost {
         },
       ),
     );
+    return _opened.future;
   }
 
   Future<void> close() async {
     _closed = true;
+    // 等面板真的建起来（最多 2s）：快连接下 pop 不会丢，慢连接不额外拖延。
+    await _opened.future.timeout(
+      const Duration(seconds: 2),
+      onTimeout: () {},
+    );
     final sheet = _sheet;
     if (sheet != null && sheet.mounted) {
       Navigator.of(sheet).pop();

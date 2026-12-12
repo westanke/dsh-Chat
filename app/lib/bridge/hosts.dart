@@ -292,3 +292,52 @@ DshHost? decodeDsh1(String text) {
     return null;
   }
 }
+
+/// 合并「桥此刻的地址清单」与本地旧候选（真机反馈 2026-12-12）：
+///
+/// - 清单里的**隧道地址**（trycloudflare/ngrok 之类）只对当次隧道有效：桥一重启就换新域名，
+///   旧域名必然探不通，留着只会让每次重连白探 2.5s、记录越堆越长；
+///   清单一旦给出隧道地址，旧的隧道地址全部丢弃。
+/// - 回环地址（iroh 隧道 `127.0.0.1:port`）离开当次隧道就失效，一律不落库。
+/// - 其余（局域网/虚拟网/IPv6/公网）清单里没有时保留，作为兜底候选。
+/// - [keep] 是当前正在用的地址，非回环时排到首位；[max] 给候选表封顶。
+List<String> mergeEndpointTable(
+  Iterable<String> fresh,
+  Iterable<String> old, {
+  String? keep,
+  int max = 6,
+}) {
+  String norm(String url) => url.trim().replaceAll(RegExp(r'/+$'), '');
+  bool loopback(String url) {
+    final host = Uri.tryParse(url)?.host ?? '';
+    return host == '127.0.0.1' || host == 'localhost' || host == '::1';
+  }
+
+  final freshList = <String>[];
+  for (final url in fresh) {
+    final v = norm(url);
+    if (v.isEmpty || loopback(v) || freshList.contains(v)) continue;
+    freshList.add(v);
+  }
+  final stale = <String>[];
+  for (final url in old) {
+    final v = norm(url);
+    if (v.isEmpty || loopback(v) || freshList.contains(v) || stale.contains(v)) {
+      continue;
+    }
+    stale.add(v);
+  }
+  final merged = <String>[...freshList];
+  final freshHasTunnel =
+      freshList.any((u) => classifyEndpoint(u) == EndpointKind.tunnel);
+  for (final v in stale) {
+    if (freshHasTunnel && classifyEndpoint(v) == EndpointKind.tunnel) {
+      continue;
+    }
+    merged.add(v);
+    if (merged.length >= max) break;
+  }
+  final k = keep == null ? '' : norm(keep);
+  if (k.isNotEmpty && !loopback(k) && !merged.contains(k)) merged.insert(0, k);
+  return merged;
+}

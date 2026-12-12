@@ -100,4 +100,43 @@ void main() {
     final box = tester.renderObject<RenderBox>(find.text('Def-4C8G11700'));
     expect(box.size.width, greaterThan(100));
   });
+
+  testWidgets('IPv6 地址不被按冒号切成断片（真机反馈 2026-12-12）', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SessionsDrawerFooter(
+            colors: const DsColors(false),
+            label: 'wangke-PC',
+            connectionLabel: '[2409:8a74:8884:c780:dba1:5303:4399:2aa9]:3090',
+            connected: true,
+            onOpenSettings: () {},
+            onSwitchHost: () {},
+            onClose: () {},
+          ),
+        ),
+      ),
+    );
+    expect(find.text('[2409:…:2aa9]'), findsOneWidget);
+    expect(find.textContaining('[2409'), findsOneWidget);
+  });
+
+  testWidgets('iroh 回环仍显示成「iroh 隧道」', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SessionsDrawerFooter(
+            colors: const DsColors(false),
+            label: 'wangke-PC',
+            connectionLabel: '127.0.0.1:43777',
+            connected: true,
+            onOpenSettings: () {},
+            onSwitchHost: () {},
+            onClose: () {},
+          ),
+        ),
+      ),
+    );
+    expect(find.text('iroh 隧道'), findsOneWidget);
+  });
 }

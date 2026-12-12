@@ -329,7 +329,14 @@ class _AppRootState extends State<_AppRoot> {
     )..open();
     final progress = sheet.progress;
     try {
-      final result = await run(progress.go);
+      // 兜底超时：换主机要探活 + 逐条重试，慢网络下能拖几分钟；
+      // 面板不能无限挂着（真机反馈 2026-12-12：会话已拉完，面板还卡在第三步）。
+      final result = await run(progress.go).timeout(
+        const Duration(seconds: 90),
+        onTimeout: () => throw HostConnectException(
+          '连接超时：90s 内没有完成握手，请检查网络后重试',
+        ),
+      );
       if (!mounted) {
         result.gateway.dispose();
         return;
@@ -338,7 +345,11 @@ class _AppRootState extends State<_AppRoot> {
       progress.go(ConnectPhase.loadWorkspace);
       unawaited(_fillBridgeVersion(progress, result.gateway.baseUrl));
       try {
-        await _chatState?.loadSessions();
+        // 会话列表是「读取工作区」这一步的内容，它卡住同样不该把面板拖住。
+        final state = _chatState;
+        if (state != null) {
+          await state.loadSessions().timeout(const Duration(seconds: 12));
+        }
       } on Object {
         // 会话拉失败不该把「已连上」判成失败：聊天页自身有重试入口。
       }

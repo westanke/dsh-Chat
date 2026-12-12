@@ -141,4 +141,64 @@ void main() {
       expect(decodeDsh1('DSH1:${base64Url.encode(utf8.encode('{"displayName":"无地址"}'))}'), isNull);
     });
   });
+
+  group('mergeEndpointTable（候选表合并，真机反馈 2026-12-12）', () {
+    test('回环地址一律不落库', () {
+      final merged = mergeEndpointTable(
+        const ['http://192.168.1.126:3090', 'http://127.0.0.1:38667'],
+        const ['http://127.0.0.1:43777'],
+      );
+      expect(merged, ['http://192.168.1.126:3090']);
+    });
+
+    test('清单里有隧道地址时丢弃旧的隧道地址（旧域名必然失效）', () {
+      final merged = mergeEndpointTable(
+        const ['https://new-tunnel.trycloudflare.com'],
+        const [
+          'https://old-tunnel.trycloudflare.com',
+          'http://192.168.1.126:3090',
+        ],
+      );
+      expect(merged, [
+        'https://new-tunnel.trycloudflare.com',
+        'http://192.168.1.126:3090',
+      ]);
+    });
+
+    test('清单里没有隧道地址时，旧隧道地址保留兜底', () {
+      final merged = mergeEndpointTable(
+        const ['http://192.168.1.126:3090'],
+        const ['https://old-tunnel.trycloudflare.com'],
+      );
+      expect(merged, [
+        'http://192.168.1.126:3090',
+        'https://old-tunnel.trycloudflare.com',
+      ]);
+    });
+
+    test('尾部斜杠/重复项去重，keep 置顶且不重复', () {
+      final merged = mergeEndpointTable(
+        const ['http://192.168.1.126:3090/'],
+        const ['http://192.168.1.126:3090'],
+        keep: 'http://192.168.1.126:3090/',
+      );
+      expect(merged, ['http://192.168.1.126:3090']);
+    });
+
+    test('清单为空时退回清洗后的旧候选', () {
+      final merged = mergeEndpointTable(
+        const [],
+        const ['http://192.168.1.126:3090/', 'http://127.0.0.1:1'],
+      );
+      expect(merged, ['http://192.168.1.126:3090']);
+    });
+
+    test('候选表封顶', () {
+      final merged = mergeEndpointTable(
+        const ['http://10.0.0.1:1'],
+        List.generate(10, (i) => 'http://10.0.0.${i + 2}:1'),
+      );
+      expect(merged.length, lessThanOrEqualTo(6));
+    });
+  });
 }

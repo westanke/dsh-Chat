@@ -297,6 +297,18 @@ CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工�
   白等 20s。设置开关语义随之改为「允许在地址全灭时兜底」，关掉时错误文案会提示去打开。
   回归用例：`app/test/host_connect_iroh_test.dart` 的 `shouldFallbackToIroh` 组。
 
+- `连接面板卡住 / IPv6 地址截断 / 候选地址越连越多`（2026-12-12 真机反馈，三处一起修）——
+  ① 切换主机面板停在「建立安全通道」：`_retry` 每条候选要等 connect+hello 预算（10s/20s+8s/15s），
+     旧记录里堆着失效隧道与 iroh 回环，单次切换能拖 1–3 分钟；`ConnectProgressHost.close()` 若
+     早于 bottom sheet 的 builder 执行会 pop 空、面板永久卡住。口径：`close()` 等 `open()` 的
+     completer（2s 上限）再 pop；`_connectWithProgress` 给 `run` 加 90s 超时、`loadSessions` 加 12s；
+     `_retry` 换址时把「换 X 再试」回传给面板。
+  ② 抽屉底部 IPv6 只显示 `[2409`：`_statusText` 按 `:` 切字符串。口径：`Uri.tryParse`（无 scheme
+     补 `http://`），IPv6 压成 `[首段:…:末段]`。
+  ③ 每重连一次地址就多一条：`applyRendezvous`/`_withGiteeAccount` 无条件并回旧候选，
+     `pairDiscoveredBridge` 还把 iroh 回环写进 endpoints。口径：统一走 `hosts.dart` 的
+     `mergeEndpointTable` —— 回环一律不落库；清单里有隧道地址时丢弃旧隧道地址；其余旧地址兜底、封顶 6 条。
+
 - `思考行排在工具组上面` —— 2026-12-10 用户口径：「思考过程中调用的命令要排在思考下面，思考完自动收缩，没思考就别一直挂着」。
   行序由 `ui/chat_rows.dart` 的 `deriveRows` 决定：`StreamingThinkingRow` 必须**先于** `StreamingProcessRow` 入列，
   否则运行中的工具组会盖在思考上面。思考结束（`answerStarted`）由 `ThinkingRow` 收成一行摘要，没有思考文本时不出这一行。

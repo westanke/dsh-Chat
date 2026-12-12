@@ -43,13 +43,26 @@ class SessionsDrawerFooter extends StatelessWidget {
   /// - 回环地址 = 走 iroh 隧道，端口每次启动都变，写「iroh 隧道」；
   /// - 其余只写 host，`3090`（默认端口）不写，避免被截成 `192.168.1.126:...`。
   String get _statusText {
-    final parts = connectionLabel.split(':');
-    final host = parts.first;
-    if (host == '127.0.0.1' || host == 'localhost' || host == '[::1]') {
+    final raw = connectionLabel.trim();
+    if (raw.isEmpty) return raw;
+    final uri = Uri.tryParse(raw.contains('://') ? raw : 'http://$raw');
+    final host = uri?.host ?? '';
+    if (host.isEmpty) return raw;
+    if (host == '127.0.0.1' || host == 'localhost' || host == '::1') {
       return 'iroh 隧道';
     }
-    final port = parts.length > 1 ? parts.last : '';
-    return port.isEmpty || port == '3090' ? host : '$host:$port';
+    // IPv6 主机名里全是冒号，按 ':' 切会把地址切成 `[2409` 这种断片
+    // （真机反馈 2026-12-12）。压成 `[首段:…:末段]` 才认得出是哪个地址。
+    final label = host.contains(':') ? _compactIpv6(host) : host;
+    final port = uri!.port;
+    return port == 0 || port == 3090 ? label : '$label:$port';
+  }
+
+  /// IPv6 只留首尾两段：`2409:8a74:…:4399:2aa9` → `[2409:…:2aa9]`。
+  String _compactIpv6(String host) {
+    final groups = host.split(':').where((g) => g.isNotEmpty).toList();
+    if (groups.length <= 2) return '[$host]';
+    return '[${groups.first}:…:${groups.last}]';
   }
 
   @override

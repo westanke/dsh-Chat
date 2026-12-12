@@ -533,15 +533,18 @@ String _normalize(String url) => url.trim().replaceAll(RegExp(r'/+$'), '');
 Future<DshHost> applyRendezvous(DshHost host) async {
   final addresses = await resolveRendezvousAddresses(path: host.rendezvousPath);
   if (addresses.isEmpty) return host;
-  final merged = <String>[];
-  for (final url in [...addresses, ...host.candidates]) {
-    final v = _normalize(url);
-    if (v.isEmpty || merged.contains(v)) continue;
-    merged.add(v);
-  }
+  // 合并规则见 mergeEndpointTable：会合地址是桥此刻的真相，优先；
+  // 旧的隧道域名（桥一重启就换）与 iroh 回环地址不再留着拖慢重连。
+  final merged = mergeEndpointTable(
+    addresses,
+    host.candidates,
+    keep: host.baseUrl,
+  );
   final base = _normalize(host.baseUrl);
   return host.copyWith(
-    baseUrl: merged.contains(base) ? base : merged.first,
+    baseUrl: merged.contains(base)
+        ? base
+        : (merged.isEmpty ? host.baseUrl : merged.first),
     endpoints: merged,
   );
 }
