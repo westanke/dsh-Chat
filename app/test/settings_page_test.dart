@@ -39,12 +39,39 @@ void main() {
     );
   }
 
-  testWidgets('renders every section title', (tester) async {
+  /// 展开某个分类：2026-12-12 起设置页按分类折叠，同一时刻只展开一个。
+  Future<void> openCategory(WidgetTester tester, String title) async {
+    final header = find.text(title);
+    await tester.ensureVisible(header);
+    await tester.pumpAndSettle();
+    await tester.tap(header);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('按重要性排五个分类、默认只展开第一个', (tester) async {
     await pump(tester);
-    for (final title in ['连接', '外观', '通用', '发送', '诊断', '关于']) {
+    for (final title in ['连接与设备', '外观与语言', '对话与工作流', '通知与发送', '诊断与关于']) {
       expect(find.text(title), findsOneWidget, reason: title);
     }
+    // 默认展开第一类：连接分区的「连接」标题可见；其余分类内容不构建。
+    expect(find.text('连接'), findsOneWidget);
+    expect(find.text('界面语言'), findsNothing);
+    expect(find.text('工作步骤展示'), findsNothing);
+    // 断开连接留在分类外，始终可见。
     expect(find.text('断开连接'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('同一时刻只展开一个分类', (tester) async {
+    await pump(tester);
+    await openCategory(tester, '外观与语言');
+    expect(find.text('界面语言'), findsOneWidget);
+    // 第一类被收起。
+    expect(find.text('连接'), findsNothing);
+
+    await openCategory(tester, '对话与工作流');
+    expect(find.text('工作步骤展示'), findsOneWidget);
+    expect(find.text('界面语言'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -55,6 +82,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     await pump(tester);
+    await openCategory(tester, '对话与工作流');
     await tester.ensureVisible(find.text('完全展开'));
     await tester.pumpAndSettle();
 
@@ -85,6 +113,7 @@ void main() {
     LocaleController.instance.debugForce(AppLanguage.en);
 
     await pump(tester);
+    await openCategory(tester, 'Chat & workflow');
     await tester.ensureVisible(find.text('On next message'));
     await tester.pumpAndSettle();
 
@@ -108,6 +137,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
+    await openCategory(tester, '外观与语言');
     final dark = find.text('深色');
     await tester.ensureVisible(dark);
     await tester.tap(dark);
@@ -125,6 +155,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
+    await openCategory(tester, '通知与发送');
     final steer = find.text('插话');
     await tester.ensureVisible(steer);
     await tester.tap(steer);
@@ -142,6 +173,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
+    await openCategory(tester, '外观与语言');
     final slider = tester.widget<Slider>(find.byType(Slider));
     expect(slider.onChanged, isNotNull);
     // 直接调用 onChanged 即验证它接的是 appSettings.setFontScale。
@@ -156,6 +188,7 @@ void main() {
 
   testWidgets('diagnostics switch is wired', (tester) async {
     await pump(tester);
+    await openCategory(tester, '诊断与关于');
     // 按行名取「记录诊断日志」那一行的 Switch：通用区新增过开关，
     // 用序号取太脆（asulada 版也踩过同样的坑）。
     final diagRow = find
@@ -173,6 +206,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
+    await openCategory(tester, '对话与工作流');
     // 工作步骤展示（四档）。
     await tester.ensureVisible(find.text('完全展开'));
     await tester.tap(find.text('完全展开'));
@@ -297,6 +331,7 @@ void main() {
               : null,
         );
     await pump(tester);
+    await openCategory(tester, '诊断与关于');
     await tester.pump();
     expect(find.text('版本 1.0.14+15'), findsOneWidget);
     // 拉不到版本时占位，不显示写死的旧号。

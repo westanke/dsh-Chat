@@ -2006,5 +2006,17 @@
  "shell.s33": "Disagree and exit",
  "shell.s34": "Mobile sessions",
  "shell.s35": "Mobile",
- "shell.s36": "Thinking"
+ "shell.s36": "Thinking",
+ "settings.s216": "Report client environment",
+ "settings.s217": "Sends client name, platform, OS, screen and language so the bridge can adapt. Off sends nothing.",
+ "settings.s218": "Connection & device",
+ "settings.s219": "Status, device, workspaces, iroh tunnel and client reporting",
+ "settings.s220": "Appearance & language",
+ "settings.s221": "UI language, theme, font size and scale",
+ "settings.s222": "Chat & workflow",
+ "settings.s223": "Work-step detail, collapse timing, kept replies and auto-follow",
+ "settings.s224": "Notifications & sending",
+ "settings.s225": "Completion alerts, approval alerts and send-while-busy",
+ "settings.s226": "Diagnostics & about",
+ "settings.s227": "Logs, update check, terms, revoke and version info"
 }

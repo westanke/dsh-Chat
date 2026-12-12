@@ -196,6 +196,8 @@ App 实测墨迹高（density 3.0）：H1 71px、H2 61px、H3 57px、正文 45px
 | 图标-文字 / 药丸间距 | 14dp / 7dp | `settingsIconGap` / `settingsChipGap` |
 | 药丸内边距 / 圆角 | 左右 10、上下 6 / 16dp | `settingsChipPadH` / `settingsChipPadV` / `settingsChipRadius` |
 | 分段药丸最小高度 | 40dp（四档拆两行等分，2026-12-12） | `settingsPillHeight` |
+| 分类头图标边长 | 20dp（设置页分类折叠，2026-12-12） | `settingsIconSize` |
+| 分类头与展开体间距 | 14dp（设置页分类折叠，2026-12-12） | `settingsCategoryBodyGap` |
 
 字号 / 主题 / 发送模式等行为偏好见 `lib/design/app_settings.dart`（对照 companion `AppPreferences`）：`normalizeFontScale` 夹 0.8–1.5 且 NaN/Inf→1.0，`effectiveFontScale` 与系统字号相乘（对齐 `AppFontScale.kt` 的 `base.fontScale * appScale`，Flutter 侧用自定义 `TextScaler` 包装 `MediaQuery` 平台 scaler，不覆盖系统无障碍字号）。
 

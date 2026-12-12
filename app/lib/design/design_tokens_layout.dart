@@ -28,6 +28,7 @@ class DsSpacing {
   /// HITL 挂起卡面板（提问/审批）最大高度占屏比；超出面板内滚动。
   /// （无官方基准，App 自定；2026-11-15 用户反馈提交按钮被推出屏幕。）
   static const hitlPanelMaxFraction = 0.5;
+
   /// 顶栏条高度（不含状态栏安全区）。dsh-go `chat_header.dart:89`
   /// `barHeight = 56.0`——2026-11-22 按用户要求逐项对齐源码尺寸，原本 44。
   static const topBarHeight = 56.0;
@@ -58,12 +59,16 @@ class DsSpacing {
   // ── 过程行骨架（dsh-go StreamRow，2026-11-22 完整复刻）──
   /// 图形列宽：工具图标 / 思考图形都居中在这一格。
   static const streamLead = 24.0;
+
   /// 图形列 → 文字列间距。
   static const streamGap = 8.0;
+
   /// 文字列起点 = lead + gap，展开体也从这里起。
   static const streamIndent = 32.0;
+
   /// 单行最小高：24 图形 + 上下各 4。
   static const streamMinHeight = 32.0;
+
   /// 点按高亮向两侧溢出的宽度。
   static const streamBleed = 8.0;
 
@@ -291,8 +296,10 @@ class DsSpacing {
   // ---- AI 显式标识角标（docs/design-tokens.md §4.23）----
   /// 角标左右内边距：字号 9 的「AI」两侧各 4，视觉上像上标。
   static const aiMarkPadH = 4.0;
+
   /// 角标上下内边距：压到 1，避免撑高正文首行。
   static const aiMarkPadV = 1.0;
+
   /// 角标圆角：与 inlineCodeRadius 同档，小尺寸下不显生硬。
   static const aiMarkRadius = 4.0;
 
@@ -375,6 +382,10 @@ class DsSpacing {
   // 每档的最小高度；与 M3 SegmentedButton 的 40dp 对齐。
   static const settingsPillHeight = 40.0;
 
+  // 设置页分类折叠（2026-12-12）：分类头图标边长、标题与展开体之间的间距。
+  static const settingsIconSize = 20.0;
+  static const settingsCategoryBodyGap = 14.0;
+
   // ---- 正文目录（本工程自定义，2026-12-04 移植）----
   /// 正文右侧「点开目录」的边条宽度（2026-12-01：按轮次跳转）。
   /// 只覆盖最右边一条窄带：正文列右侧本来就有 screenPad 的留白，
@@ -405,6 +416,7 @@ class DsSpacing {
   // ---- 输入条上方的「当前活动」条（dsh-go activity_strip） ----
   /// 条子圆角（胶囊）。
   static const activityStripRadius = 18.0;
+
   /// 会话面板顶部 TAB 胶囊的固定宽度：等宽才能让选中项稳稳定在正中。
   static const tabChipWidth = 78.0;
 
