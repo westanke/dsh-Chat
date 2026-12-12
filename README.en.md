@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <a href="https://gitee.com/westanke/dsh-Chat/releases/tag/v1.0.62"><code>Download v1.0.62 · APK / HAP</code></a>
+  <a href="https://gitee.com/westanke/dsh-Chat/releases/tag/v1.0.63"><code>Download v1.0.63 · APK / HAP</code></a>
 </p>
 
 <p align="center">
   <a href="./README.md">中文</a> ·
-  <img alt="Version" src="https://img.shields.io/badge/version-1.0.62-087f8c">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.0.63-087f8c">
   <img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-2da44e">
   <img alt="Platforms" src="https://img.shields.io/badge/platform-Android%20%7C%20iOS%20%7C%20HarmonyOS-586069">
   <img alt="Built with Flutter" src="https://img.shields.io/badge/built%20with-Flutter-02569B">
@@ -96,17 +96,17 @@ Right: settings, with six collapsible sections (connection & devices / workspace
 | **iOS** | Native bridge covers IANA time zone, private directory, notifications, TTS, sharing, image picker and file opening. CI builds an unsigned IPA. **Not verified on an iPhone**; updates go through the App Store |
 | **HarmonyOS** | **Flutter-OH build verified on HarmonyOS hardware / API 26**: pairing, chat, sessions, sharing, TTS, picker and notifications (including tap-to-return) passed. Release distribution needs an AGC certificate/profile |
 
-Current version: `app/pubspec.yaml` is `1.0.62+63`, tag `v1.0.62`.
+Current version: `app/pubspec.yaml` is `1.0.63+64`, tag `v1.0.63`.
 
 ## Download and install
 
-Latest **v1.0.62** (Gitee primary; GitHub mirrors the same tag):
+Latest **v1.0.63** (Gitee primary; GitHub mirrors the same tag):
 
 | Artifact | Size | SHA-256 |
 |---|---|---|
-| [APK](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.62/dsh-Chat-v1.0.62.apk) | 17,968,019 bytes | `202a5e66db4877433c11776eb49232db1beccd9afde6a4d169671d5c8bea6051` |
-| [HAP](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.62/dsh-Chat-v1.0.62-unsigned.hap) | 44,504,474 bytes | `6b2e21b0781f0869789cd11243a146691fcbe3aa034271b1627404dce7bdde41` (unsigned, for local verification) |
-| [APP](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.62/dsh-Chat-v1.0.62-harmony.app) | 20,874,904 bytes | `03a10c4def30d10afedbb2cb4c3ef37adbbbe5ef54454ca211badca122915508` |
+| [APK](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.63/dsh-Chat-v1.0.63.apk) | 17,985,755 bytes | `e1cad50498f4eb862687cdbae379709add06331528266d0e710a29ec1c9a1dde` |
+| [HAP](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.63/dsh-Chat-v1.0.63-unsigned.hap) | 44,537,378 bytes | `8cfea5233a76d33c65f563d438a74ac90e5df1a13d880b2ce530afb896759545` (unsigned, for local verification) |
+| [APP](https://gitee.com/westanke/dsh-Chat/releases/download/v1.0.63/dsh-Chat-v1.0.63-harmony.app) | 20,898,160 bytes | `c989cdcd06f5ea51dabbda4a15724cf57c1945e6272f61401259c819c82c1797` |
 
 - Android: install the APK directly. Some Android builds show a risk-interception page; confirm and continue.
 - HarmonyOS: the `.app` is the store package (signed with the release cert, published on
