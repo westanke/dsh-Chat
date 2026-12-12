@@ -8,6 +8,7 @@
 
 import 'package:flutter/foundation.dart';
 
+import 'package:dshchat/bridge/dlog.dart';
 import 'package:dshchat/bridge/models.dart';
 import 'package:dshchat/design/app_settings.dart';
 import 'package:dshchat/ui/chat_expand_state.dart';
@@ -354,7 +355,34 @@ List<ChatRow> deriveRows(ChatRowsInput input) {
   final error = input.linkError;
   if (error != null) rows.add(LinkErrorRow(error, onRetry: input.errorRetry));
 
-  return rows;
+  return _dedupe(rows);
+}
+
+/// 行 key 必须唯一。
+///
+/// 列表侧把 `rows[i].key` 当成行标识喂给 `_rowKeys`（行级 GlobalKey，目录跳转
+/// 量位置用），`_index` 也是拿它建表。两行撞同一个 key 的后果不是「跳错位置」
+/// 这种小事，而是**同一个 GlobalKey 同时挂在两个位置**——框架报
+/// 「Duplicate GlobalKey detected in widget tree」，随后元素树的停用登记被打乱，
+/// 之后每一帧都撞 `_InactiveElements.remove` / `_activateRecursively` 断言，
+/// release 下表现成「某块内容永远画不出来、要重启 App」。
+///
+/// 真机现场（2026-12-12 21:33，鸿蒙）：`ar1499` 与 `sth` 两种 key 各撞过，
+/// 灰块就是这条链路的下游。撞 key 的典型来源是**同一轮的消息在过渡期出现两份**
+/// （本地回声 + 历史快照，或消息表被重复并回），于是 `turnsOf` 切出两个 start
+/// 相同（或 anchorSeq 相同）的轮。这里以「先到先得」收口：保住列表本身可渲染，
+/// 撞了就记一条日志，别让整页跟着躺。
+List<ChatRow> _dedupe(List<ChatRow> rows) {
+  final seen = <String>{};
+  final out = <ChatRow>[];
+  for (final row in rows) {
+    if (!seen.add(row.key)) {
+      DshLog.w('rows: 丢弃重复行 key=${row.key} (${row.runtimeType})');
+      continue;
+    }
+    out.add(row);
+  }
+  return out.length == rows.length ? rows : out;
 }
 
 /// 一条消息对应哪一行。

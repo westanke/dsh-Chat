@@ -13,6 +13,7 @@
 
 library;
 
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/l10n.dart';
@@ -123,13 +124,17 @@ mixin StickyCollapseState on ChangeNotifier {
   }
 
   /// 注销一个块。
+  ///
+  /// 通知一律推到帧末：`StickyHeader.dispose()` 与 `didUpdateWidget` 都会走到
+  /// 这里，那时树是**锁住**的，同步 `notifyListeners()` 会让监听方的
+  /// `setState` 撞上「widget tree was locked」（debug 断言；2026-12-12 展开
+  /// 思考全文后滑走、行被回收时复现）。修法与上游 asulada/dsh-Chat `496c202` 一致。
   void unregisterStickyBlock(String key) {
     _blocks.remove(key);
-    if (_trackedKey == key) {
-      _trackedKey = null;
-      _stickyVisible = false;
-      notifyListeners();
-    }
+    if (_trackedKey != key) return;
+    _trackedKey = null;
+    _stickyVisible = false;
+    SchedulerBinding.instance.addPostFrameCallback((_) => notifyListeners());
   }
 
   /// 跟踪某个块（同时只跟踪一个）。

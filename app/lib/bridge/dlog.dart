@@ -88,6 +88,17 @@ class DshLog {
 
   static void w(String msg) {
     if (!enabled) return;
+    _write(msg);
+  }
+
+  /// 致命异常专用：**无视「诊断日志」开关**照写。
+  ///
+  /// 理由：开关是给每帧打点降噪/降耗用的（用户会关掉），但「渲染出错只能看到一块灰」
+  /// 这种一次性现场不写就等于没有证据（2026-12-12 真机 `diagLog=false`，日志文件里
+  /// 只剩会话头）。这条只在未捕获异常时触发，不在任何帧路径上，不参与去重。
+  static void fatal(String msg) => _write(msg);
+
+  static void _write(String msg) {
     final now = DateTime.now();
     if (shouldSuppress(msg, _lastMsg, _lastAt, now)) {
       _suppressed++;

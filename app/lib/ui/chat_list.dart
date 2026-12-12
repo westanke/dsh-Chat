@@ -20,11 +20,13 @@
 import 'dart:async';
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/l10n.dart';
 import '../bridge/capabilities.dart';
 import '../bridge/capability_gate.dart';
+import '../bridge/dlog.dart';
 import '../bridge/gateway_api.dart';
 import '../bridge/gateway_events.dart';
 import '../bridge/history_questions.dart';
@@ -122,11 +124,34 @@ class _ChatListState extends State<ChatList> {
   List<ChatRow> _rows = const [];
   Map<String, int> _index = const {};
 
-  /// 行级 GlobalKey：目录跳转要量目标行的位置（见 `_jumpToRow`）。
+  /// 这一帧真正挂在树上、带 `ValueKey<String>(row.key)` 的行。
   ///
-  /// 挂在行内容上而不是外层 `ValueKey` 上：元素的复用键保持原来那套，
-  /// 这里只为「量得到」服务。
-  final Map<String, GlobalKey> _rowKeys = {};
+  /// 曾经给每行配一个 GlobalKey（`_rowKeys`）好让跳转 `findRenderObject`，
+  /// 但那类 key 一旦被框架「搬」到另一个 sliver（本页是上下两段
+  /// `SliverList` 拼的，`_split` 一动同一行就换段），旧 sliver 的
+  /// renderObject 这一帧没更新，就会报
+  /// `Duplicate GlobalKey detected in widget tree`——2026-12-12 真机
+  /// 21:55/21:56 连续两次，排查见 `调查报告-偶发灰块-20261212.md`。
+  /// 现在改成按需遍历元素树找行：值 key 不参与框架的身份判定，搬来搬去无害。
+  Map<String, BuildContext> _mountedRows() {
+    final out = <String, BuildContext>{};
+    final root = _stackKey.currentContext;
+    if (root == null) return out;
+    void visit(Element e) {
+      try {
+        final w = e.widget;
+        if (w is KeyedSubtree) {
+          final k = w.key;
+          if (k is ValueKey<String>) out[k.value] = e;
+        }
+        e.visitChildElements(visit);
+      } catch (_) {
+        // 停用/失效元素（重建中途）直接跳过：跳转下一轮再说。
+      }
+    }
+    visit(root as Element);
+    return out;
+  }
 
   /// 目录条目（按行序列指纹缓存：每条要跑一次空白折叠正则，
   /// 流式期间 build 每帧都来，不能每次现算）。
@@ -231,7 +256,7 @@ class _ChatListState extends State<ChatList> {
       _atBottom = atBottom;
       // 用户滚回底部 → 恢复粘性意图（唯一恢复通道）。
       if (!wasAtBottom && atBottom) _wantsBottom = true;
-      if (mounted) setState(() {});
+      _markListDirty();
     }
     _updateSticky();
   }
@@ -342,11 +367,31 @@ class _ChatListState extends State<ChatList> {
         _extentAtScrollStart = _scroll.hasClients
             ? _scroll.position.maxScrollExtent
             : 0;
-        if (mounted) setState(() {});
+        _markListDirty();
       }
       _restartSettleTimer();
     }
     return false;
+  }
+
+  /// 列表状态变更要走帧末刷新。
+  ///
+  /// `ScrollStartNotification` 不一定来自手势：内容尺寸一变，
+  /// `ScrollPosition.applyNewDimensions` 也会 `beginActivity` 派发一次，
+  /// 而那时正处在**布局阶段**——此时直接 `setState` 会撞
+  /// 「Build scheduled during frame」（debug 断言；release 下只会白白多排一帧）。
+  /// 2026-12-12 展开思考全文 + 流式追加时真机复现，修法与上游 asulada/dsh-Chat
+  /// `496c202` 一致。
+  void _markListDirty() {
+    if (!mounted) return;
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+      return;
+    }
+    setState(() {});
   }
 
   void _restartSettleTimer() {
@@ -478,6 +523,11 @@ class _ChatListState extends State<ChatList> {
     final rows = deriveRows(input);
     _rows = rows;
     _index = {for (var i = 0; i < rows.length; i++) rows[i].key: i};
+    if (_index.length != rows.length) {
+      // 不变量：行 key 唯一（`deriveRows` 已去重）。撞了会让两行共用同一个
+      // 元素身份，后果见 `deriveRows` 的注释。
+      DshLog.w('rows: key 不唯一 index=${_index.length} rows=${rows.length}');
+    }
     _previousKeys = {for (final row in rows) row.key};
 
     // 前插更早历史：老行的 delegate 下标不变，可见内容不跳位
@@ -834,7 +884,7 @@ class _ChatListState extends State<ChatList> {
       final row = _index[key];
       if (row == null) return; // 这一行没了（会话被清空/被折叠）
 
-      final box = _rowKeys[key]?.currentContext?.findRenderObject();
+      final box = _mountedRows()[key]?.findRenderObject();
       if (box is RenderBox && box.attached) {
         // 目标行上沿离视口上沿还有多远：正数 = 在下方（要往下滚），负数反之。
         final viewport = RenderAbstractViewport.of(box);
@@ -851,10 +901,10 @@ class _ChatListState extends State<ChatList> {
       if (widget.state.loadingOlder) continue;
 
       // 目标行这一帧还没构建：拿最近的已构建行 + 平均行高外推一段。
-      final nearest = _nearestBuiltIndex(row);
+      final live = _mountedRows();
+      final nearest = _nearestBuiltIndex(row, mounted: live);
       if (nearest == null) return;
-      final nearBox = _rowKeys[_rows[nearest].key]?.currentContext
-          ?.findRenderObject();
+      final nearBox = live[_rows[nearest].key]?.findRenderObject();
       if (nearBox is! RenderBox || !nearBox.attached) return;
       final nearOffset = RenderAbstractViewport.of(nearBox)
           .getOffsetToReveal(nearBox, 0.0)
@@ -874,12 +924,11 @@ class _ChatListState extends State<ChatList> {
   );
 
   /// 离 [index] 最近、且这一帧挂在树上的行下标。
-  int? _nearestBuiltIndex(int index) {
+  int? _nearestBuiltIndex(int index, {Map<String, BuildContext>? mounted}) {
     int? best;
     var bestGap = 1 << 30;
-    for (final entry in _rowKeys.entries) {
-      if (entry.value.currentContext == null) continue;
-      final i = _index[entry.key];
+    for (final key in (mounted ?? _mountedRows()).keys) {
+      final i = _index[key];
       if (i == null) continue;
       final gap = (i - index).abs();
       if (gap < bestGap) {
@@ -924,9 +973,6 @@ class _ChatListState extends State<ChatList> {
     final keyed = KeyedSubtree(
       key: ValueKey<String>(row.key),
       child: Center(
-        // 行级 GlobalKey 只给目录跳转量位置用（`_jumpToRow`）；元素的复用
-        // 键仍是外层那个 ValueKey，两者互不影响。
-        key: _rowKeys.putIfAbsent(row.key, GlobalKey.new),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: columnMax),
           child: Padding(

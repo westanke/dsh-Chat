@@ -4,6 +4,8 @@
 /// 真机上把真正的现场挤出视野，`run-as cat` 整份还会卡住。
 library;
 
+import 'dart:io';
+
 import 'package:dshchat/bridge/dlog.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -32,5 +34,23 @@ void main() {
     expect(content.substring(offset).length, lessThanOrEqualTo(1000));
     expect(content[offset - 1], '\n', reason: '必须从整行开头保留，别留半行');
     expect(DshLog.trimOffset('abc', 0), 0, reason: 'limit<=0 视为不裁剪');
+  });
+
+  test('诊断开关关掉时 w() 不写，fatal() 照写（未捕获异常不能没证据）', () {
+    final dir = Directory.systemTemp.createTempSync('dlog_fatal');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/dsh.log';
+    DshLog.init(path);
+    final wasEnabled = DshLog.enabled;
+    addTearDown(() => DshLog.enabled = wasEnabled);
+
+    DshLog.enabled = false;
+    DshLog.w('routine-frame-log');
+    DshLog.fatal('[flutter] RenderErrorBox 现场');
+    DshLog.enabled = true;
+
+    final text = File(path).readAsStringSync();
+    expect(text, isNot(contains('routine-frame-log')));
+    expect(text, contains('RenderErrorBox 现场'));
   });
 }

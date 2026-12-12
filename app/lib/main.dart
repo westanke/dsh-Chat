@@ -23,6 +23,7 @@ import 'bridge/device_tools_controller.dart';
 import 'bridge/asset_cache.dart';
 import 'bridge/bridge_version.dart';
 import 'bridge/dlog.dart';
+import 'bridge/error_capture.dart';
 import 'bridge/gateway.dart';
 import 'bridge/gitee_account.dart';
 import 'bridge/host_connect.dart';
@@ -50,6 +51,9 @@ Future<void> main() async {
   // 鸿蒙端只有原生能给出绝对路径（DshDevice.filesDir）。
   await DshDevice.init();
   DshLog.init(DshLog.resolvePath(filesDir: DshDevice.filesDir));
+  // release 包出错时默认只剩一块灰（#C4C4C4），异常本身被吞掉。装上钩子：
+  // 异常写进 dsh.log（设置页可读），错误块上也画出摘要。必须在 runApp 之前。
+  ErrorCapture.install();
   // 正文图片磁盘缓存落在同一个私有目录下（asset_cache/）；拿不到 filesDir
   // 时为 null，取图退化为分层直取。Android 原生通道不实现 filesDir，
   // 用与 DshLog 相同的私有目录兜底（否则缓存永远显示「未启用」）。
