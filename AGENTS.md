@@ -501,7 +501,9 @@ CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工�
   `Row[角标, gap, tail]` 包成同一个 `WidgetSpan`；`ui/md_view.dart` 传 `aiMarkTail`；
   `ui/chat_message_items.dart` 的 `_withTranslation` 改成 builder 形式（`Widget Function(Widget? aiTail)`），
   容器是 `ui/translate_block.dart` 的 `DsTranslatedBody`（译文/错误仍渲染在正文下方，错误点一下重试）。
-  思考块的胶囊**仍在下方的 `DsTranslateBlock`**（那里没有 AI 角标），别把两处合并。
+  思考块的胶囊走 `DsTranslateBlock`（那里没有 AI 角标），**但要 `chipLeading: true` 放在正文上方** ——
+  思考全文动辄几千像素，胶囊在底部等于「找不到」（2026-12-12 用户追加「我还想看思考的翻译」），
+  译文也紧跟胶囊渲染在原文之前，点完不用往下翻。回归用例 `app/test/thinking_translate_test.dart`。
   ② 翻译为什么一次都不成功（**两层**，2026-12-12 真机 + 本机 curl 定死）：
   a) 宿主偏好默认 `targetLanguage = 'auto'`，内核把它原样拼进 provider 请求 →
      Bing 的 `?to=auto` 实测 **HTTP 400**，宿主再把原因吞成 `Translation failed`。

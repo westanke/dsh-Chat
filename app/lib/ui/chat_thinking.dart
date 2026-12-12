@@ -120,6 +120,9 @@ class _ThinkingRowState extends State<ThinkingRow> {
       colors: widget.colors,
       sessionId: widget.sessionId,
       compact: true,
+      // 胶囊放正文上方：思考全文动辄几千像素，放底下等于「找不到」
+      // （2026-12-12 用户反馈「我还想看思考的翻译」）。
+      chipLeading: true,
       child: child,
     );
   }

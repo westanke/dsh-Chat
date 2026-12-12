@@ -36,6 +36,7 @@ class DsTranslateBlock extends StatefulWidget {
     this.sessionId,
     this.compact = false,
     this.label,
+    this.chipLeading = false,
   });
 
   final CotTranslator translator;
@@ -55,6 +56,11 @@ class DsTranslateBlock extends StatefulWidget {
   final bool compact;
 
   final String? label;
+
+  /// 胶囊放**原文上方**（原文很长时胶囊会沉到底部、找不着 —— 2026-12-12 用户
+  /// 反馈「我还想看思考的翻译」）。开启后译文也紧贴胶囊渲染在原文之前，
+  /// 点完不用再往下翻。
+  final bool chipLeading;
 
   @override
   State<DsTranslateBlock> createState() => _DsTranslateBlockState();
@@ -116,39 +122,40 @@ class _DsTranslateBlockState extends State<DsTranslateBlock> {
         (widget.compact ? DsTypography.codeBlockLabel : DsTypography.small)
             .copyWith(color: c.labelTertiary);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        widget.child,
-        Padding(
-          padding: const EdgeInsets.only(top: DsSpacing.thinkBodyPadTop),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DsTranslateChip(
-                label: widget.label ?? L10n.tr('chatrender.s170'),
-                busy: _busy,
-                expanded: _expanded,
-                style: labelStyle,
-                colors: c,
-                onTap: _toggle,
-              ),
-              if (_error != null) ...[
-                const SizedBox(width: DsSpacing.sepGap),
-                Flexible(
-                  child: Text(
-                    _error!,
-                    style: DsTypography.codeBlockLabel.copyWith(
-                      color: c.labelTertiary,
-                    ),
-                  ),
-                ),
-              ],
-            ],
+    final chip = Padding(
+      padding: EdgeInsets.only(
+        top: widget.chipLeading ? 0 : DsSpacing.thinkBodyPadTop,
+        bottom: widget.chipLeading ? DsSpacing.thinkBodyPadTop : 0,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          DsTranslateChip(
+            label: widget.label ?? L10n.tr('chatrender.s170'),
+            busy: _busy,
+            expanded: _expanded,
+            style: labelStyle,
+            colors: c,
+            onTap: _toggle,
           ),
-        ),
-        if (_translated != null)
-          Padding(
+          if (_error != null) ...[
+            const SizedBox(width: DsSpacing.sepGap),
+            Flexible(
+              child: Text(
+                _error!,
+                style: DsTypography.codeBlockLabel.copyWith(
+                  color: c.labelTertiary,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    final translated = _translated == null
+        ? null
+        : Padding(
             padding: const EdgeInsets.only(top: DsSpacing.thinkBodyPadTop),
             child: Container(
               padding: const EdgeInsets.symmetric(
@@ -168,7 +175,16 @@ class _DsTranslateBlockState extends State<DsTranslateBlock> {
                         .copyWith(color: c.labelPrimary),
               ),
             ),
-          ),
+          );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (widget.chipLeading) chip,
+        if (widget.chipLeading && translated != null) translated,
+        widget.child,
+        if (!widget.chipLeading) chip,
+        if (!widget.chipLeading && translated != null) translated,
       ],
     );
   }
