@@ -167,7 +167,9 @@ class _UpdateCheckRowState extends State<_UpdateCheckRow> {
   /// 不做「点了没反应」的黑洞。
   Future<void> _download(ReleaseInfo rel) async {
     if (!DshPlatform.supportsInAppUpdate) {
-      setState(() => _result = '请到${DshPlatform.updateStoreName}搜索「DSH Chat」升级');
+      setState(
+        () => _result = '请到${DshPlatform.updateStoreName}搜索「DSH Chat」升级',
+      );
       return;
     }
     final id = await DshPlatform.downloadApk(rel.apkUrl, rel.apkName);
@@ -235,7 +237,7 @@ class _UpdateCheckRowState extends State<_UpdateCheckRow> {
       title: title,
       subtitle: _checking
           ? '正在检查（Gitee → GitHub）…'
-          : result ?? '当前 ${_version ?? '…'} · 国内走 Gitee、国外走 GitHub',
+          : result ?? '当前 ${_version ?? '…'} · 国内走 Gitee / AtomGit、国外走 GitHub',
       onTap: _checking
           ? () {}
           : hasNew && latest != null
@@ -248,10 +250,7 @@ class _UpdateCheckRowState extends State<_UpdateCheckRow> {
 // ---------- 断开连接 ----------
 
 class _DisconnectSection extends StatelessWidget {
-  const _DisconnectSection({
-    required this.colors,
-    required this.onDisconnect,
-  });
+  const _DisconnectSection({required this.colors, required this.onDisconnect});
 
   final DsColors colors;
   final Future<void> Function() onDisconnect;
