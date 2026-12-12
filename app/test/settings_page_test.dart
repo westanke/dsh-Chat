@@ -1,6 +1,7 @@
 // 设置页单测：验证每个控件都真实接到 AppSettings（不是空开关）。
 import 'package:dshchat/bridge/gateway.dart';
 import 'package:dshchat/design/app_settings.dart';
+import 'package:dshchat/design/l10n.dart';
 import 'package:dshchat/design/tokens.dart';
 import 'package:dshchat/ui/settings_page.dart';
 import 'package:material_ui/material_ui.dart';
@@ -47,8 +48,65 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('theme segmented row actually changes AppSettings',
-      (tester) async {
+  testWidgets('工作步骤展示四档在窄屏拆两行、不溢出可点', (tester) async {
+    // 360dp 窄屏是鸿蒙 Mate X6 的实测逻辑宽度：四档一行放不下。
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    await pump(tester);
+    await tester.ensureVisible(find.text('完全展开'));
+    await tester.pumpAndSettle();
+
+    // 四档全部在树上（拆行后不靠横向滚动才可见）。
+    for (final label in ['简洁', '标准', '详细', '完全展开']) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    expect(tester.takeException(), isNull);
+
+    // 两行等分：四档的 x 中心应落在两个不同的行高上。
+    final tops = <double>{
+      for (final label in ['简洁', '标准', '详细', '完全展开'])
+        tester.getCenter(find.text(label)).dy.roundToDouble(),
+    };
+    expect(tops.length, 2, reason: '四档应拆成两行');
+
+    // 仍可点选（拆行不破坏回调）。
+    await tester.tap(find.text('完全展开'));
+    await tester.pump();
+    expect(appSettings.workStepsDetail, WorkStepsDetail.verbose);
+  });
+
+  testWidgets('英文窄屏下分段药丸不溢出、长标签可换行', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    addTearDown(() => LocaleController.instance.debugForce(AppLanguage.zh));
+    LocaleController.instance.debugForce(AppLanguage.en);
+
+    await pump(tester);
+    await tester.ensureVisible(find.text('On next message'));
+    await tester.pumpAndSettle();
+
+    // 英文档位名完整在树上；有溢出的话 tester.takeException() 会拿到 RenderFlex 错误。
+    for (final label in [
+      'Concise',
+      'Standard',
+      'Detailed',
+      'Fully expanded',
+      'After reply',
+      'On next message',
+      'All replies',
+      'Final answer only',
+    ]) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('theme segmented row actually changes AppSettings', (
+    tester,
+  ) async {
     await pump(tester);
     final dark = find.text('深色');
     await tester.ensureVisible(dark);
@@ -63,8 +121,9 @@ void main() {
     expect(appSettings.themeMode, AppThemeMode.light);
   });
 
-  testWidgets('busy-send segmented row actually changes AppSettings',
-      (tester) async {
+  testWidgets('busy-send segmented row actually changes AppSettings', (
+    tester,
+  ) async {
     await pump(tester);
     final steer = find.text('插话');
     await tester.ensureVisible(steer);
@@ -79,8 +138,9 @@ void main() {
     expect(appSettings.busySendMode, BusySendMode.queue);
   });
 
-  testWidgets('font slider is wired and disabled when following system',
-      (tester) async {
+  testWidgets('font slider is wired and disabled when following system', (
+    tester,
+  ) async {
     await pump(tester);
     final slider = tester.widget<Slider>(find.byType(Slider));
     expect(slider.onChanged, isNotNull);
@@ -109,8 +169,9 @@ void main() {
     expect(appSettings.diagLog, isFalse);
   });
 
-  testWidgets('general section rows are wired to the new settings',
-      (tester) async {
+  testWidgets('general section rows are wired to the new settings', (
+    tester,
+  ) async {
     await pump(tester);
     // 工作步骤展示（四档）。
     await tester.ensureVisible(find.text('完全展开'));
@@ -150,8 +211,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('connection section shows hello device scopes read-only',
-      (tester) async {
+  testWidgets('connection section shows hello device scopes read-only', (
+    tester,
+  ) async {
     final gw = GatewayClient(baseUrl: 'http://192.168.1.10:3090')
       ..device = {
         'name': 'My Bridge',
@@ -173,8 +235,9 @@ void main() {
     gw.dispose();
   });
 
-  testWidgets('unconnected state shows a placeholder, not fake rows',
-      (tester) async {
+  testWidgets('unconnected state shows a placeholder, not fake rows', (
+    tester,
+  ) async {
     await pump(tester);
     // 「未连接」在「连接」与「工作区」两区各出现一次（都是诚实的空态）。
     expect(find.text('未连接'), findsNWidgets(2));
@@ -182,8 +245,9 @@ void main() {
     expect(find.text('My Bridge'), findsNothing);
   });
 
-  testWidgets('disconnect asks for confirmation before invoking the callback',
-      (tester) async {
+  testWidgets('disconnect asks for confirmation before invoking the callback', (
+    tester,
+  ) async {
     var calls = 0;
     // SettingsPage 必须是可 pop 的路由：_confirm 成功后会 Navigator.pop 回到上一页。
     await tester.pumpWidget(
@@ -223,16 +287,15 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('关于页版本行读平台注入值（不写死，随发版同步）',
-      (tester) async {
+  testWidgets('关于页版本行读平台注入值（不写死，随发版同步）', (tester) async {
     // mock dsh/platform appVersion（与 platform.dart 同一通道名）。
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-      const MethodChannel('dsh/platform'),
-      (method) => method.method == 'appVersion'
-          ? Future.value(<String, Object>{'version': '1.0.14', 'code': 15})
-          : null,
-    );
+          const MethodChannel('dsh/platform'),
+          (method) => method.method == 'appVersion'
+              ? Future.value(<String, Object>{'version': '1.0.14', 'code': 15})
+              : null,
+        );
     await pump(tester);
     await tester.pump();
     expect(find.text('版本 1.0.14+15'), findsOneWidget);

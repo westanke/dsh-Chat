@@ -273,6 +273,14 @@ class _SegmentedRow<T extends Enum> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = colors;
+    // 四档在窄屏一行放不下（鸿蒙 360dp 会把末档切掉，英文更长），拆两行等分；
+    // 三档及以下一行等分铺满。等分后每档都能整词显示，不再需要横向滚动。
+    final rows = values.length > 3
+        ? [
+            values.sublist(0, (values.length + 1) ~/ 2),
+            values.sublist((values.length + 1) ~/ 2),
+          ]
+        : [values];
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: DsSpacing.settingsCardPadH,
@@ -290,38 +298,65 @@ class _SegmentedRow<T extends Enum> extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: SegmentedButton<T>(
-              segments: [
-                for (final v in values)
-                  ButtonSegment<T>(value: v, label: Text(labels[v] ?? v.name)),
-              ],
-              selected: <T>{selected},
-              onSelectionChanged: (s) => onChanged(s.first),
-              showSelectedIcon: false,
-              style: _segmentedStyle(c),
-            ),
-          ),
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0) const SizedBox(height: DsSpacing.settingsChipGap),
+            _pillRow(c, rows[i]),
+          ],
         ],
       ),
     );
   }
 
-  ButtonStyle _segmentedStyle(DsColors c) => ButtonStyle(
-    backgroundColor: WidgetStateProperty.resolveWith<Color?>(
-      (states) => states.contains(WidgetState.selected)
-          ? c.chipSelectedBg
-          : c.settingsField,
-    ),
-    foregroundColor: WidgetStateProperty.resolveWith<Color?>(
-      (states) => states.contains(WidgetState.selected)
-          ? c.chipSelectedFg
-          : c.labelPrimary,
-    ),
-    side: WidgetStateProperty.all(BorderSide.none),
-    textStyle: WidgetStateProperty.all(DsTypography.small),
-  );
+  Widget _pillRow(DsColors c, List<T> row) {
+    // IntrinsicHeight + stretch：同一行两个药丸等高（长标签换行后不出现高低不齐）。
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < row.length; i++) ...[
+            if (i > 0) const SizedBox(width: DsSpacing.settingsChipGap),
+            Expanded(child: _pill(c, row[i])),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _pill(DsColors c, T value) {
+    final isSelected = value == selected;
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      container: true,
+      child: GestureDetector(
+        onTap: () => onChanged(value),
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          constraints: const BoxConstraints(
+            minHeight: DsSpacing.settingsPillHeight,
+          ),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(
+            horizontal: DsSpacing.settingsChipPadH,
+            vertical: DsSpacing.settingsChipPadV,
+          ),
+          decoration: BoxDecoration(
+            color: isSelected ? c.chipSelectedBg : c.settingsField,
+            borderRadius: BorderRadius.circular(DsSpacing.settingsChipRadius),
+          ),
+          child: Text(
+            labels[value] ?? value.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: DsTypography.small.copyWith(
+              color: isSelected ? c.chipSelectedFg : c.labelPrimary,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _ScopeChip extends StatelessWidget {

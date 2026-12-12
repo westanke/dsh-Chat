@@ -15,7 +15,7 @@ enum DrawerFilter {
   all('sessions.s150'),
   running('sessions.s151'),
   pending('sessions.s152'),
-  unread('sessions.s153');
+  unread('sessions.s88');
 
   const DrawerFilter(this.labelKey);
 
@@ -109,22 +109,19 @@ class DrawerFilterBar extends StatelessWidget {
             ),
           ),
         ),
-        // 胶囊行（横向可滚，大字号时不挤爆）。
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+        // 胶囊行：能一行放下就一行，放不下（英文 / 大字号）自动换行 ——
+        // 原来横向滚动会把末档切一半，看起来像按钮坏了（2026-12-12）。
+        Padding(
           padding: const EdgeInsets.fromLTRB(
             DsSpacing.drawerFilterPadH,
             DsSpacing.drawerFilterPadTop,
             DsSpacing.drawerFilterPadH,
             DsSpacing.drawerFilterPadBottom,
           ),
-          child: Row(
-            children: [
-              for (final (i, f) in DrawerFilter.values.indexed) ...[
-                if (i > 0) const SizedBox(width: DsSpacing.drawerFilterGap),
-                _capsule(f),
-              ],
-            ],
+          child: Wrap(
+            spacing: DsSpacing.drawerFilterGap,
+            runSpacing: DsSpacing.drawerFilterGap,
+            children: [for (final f in DrawerFilter.values) _capsule(f)],
           ),
         ),
       ],
@@ -152,7 +149,9 @@ class DrawerFilterBar extends StatelessWidget {
               padding: const EdgeInsets.symmetric(
                 horizontal: DsSpacing.drawerFilterChipPadH,
               ),
+              // widthFactor: 1 —— Wrap 里按文字宽度收紧，否则胶囊会被拉满整行。
               child: Center(
+                widthFactor: 1,
                 child: Text(
                   _labelOf(f),
                   style: DsTypography.caption.copyWith(

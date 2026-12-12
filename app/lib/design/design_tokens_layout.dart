@@ -371,6 +371,9 @@ class DsSpacing {
   static const settingsChipPadH = 10.0;
   static const settingsChipPadV = 6.0;
   static const settingsChipRadius = 16.0;
+  // 设置页分段药丸（2026-12-12）：四档在窄屏一行放不下，改两行等分后
+  // 每档的最小高度；与 M3 SegmentedButton 的 40dp 对齐。
+  static const settingsPillHeight = 40.0;
 
   // ---- 正文目录（本工程自定义，2026-12-04 移植）----
   /// 正文右侧「点开目录」的边条宽度（2026-12-01：按轮次跳转）。
