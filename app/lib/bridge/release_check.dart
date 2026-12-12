@@ -1,9 +1,9 @@
 /// 应用新版本检测（真机反馈 2026-11-04 第 9 项）。
 ///
-/// 发布通道：release.sh 把 `dsh-Chat-v<VER>.apk` 同时发到 Gitee 与 GitHub
-/// Release（tag `v<name>`，见 scripts/release.sh）。国内直连 GitHub 不稳定、
-/// GitHub 直连 Gitee 也常见超时，所以两站都探测：先 Gitee（国内主站），
-/// 失败再 GitHub（国外），都失败返回 null（UI 提示「检查失败」）。
+/// 发布通道：release.sh 把 `dsh-Chat-v<VER>.apk` 同时发到 Gitee、AtomGit 与
+/// GitHub Release（tag `v<name>`，见 scripts/release.sh）。国内直连 GitHub
+/// 不稳定，所以三源都探测：Gitee（国内主站）→ AtomGit（国内备站，2026-12-12
+/// 接入）→ GitHub（国外兜底），都失败抛异常（UI 提示「检查失败」）。
 ///
 /// 对比口径：tag_name（`v1.0.0`）去掉 `v` 前缀后按语义化版本三段比较。
 /// 下载交给原生 DownloadManager（platform.dart 的 downloadApk，零权限）。
@@ -14,6 +14,9 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 const _repo = 'westanke/dsh-Chat';
+
+/// AtomGit 备站仓库（三远端拓扑与 Gitee 同批发布，见 AGENTS.md §10）。
+const _repoAtomgit = 'westanke163/dsh-Chat';
 
 /// 一条可下载的发布信息。
 class ReleaseInfo {
@@ -44,7 +47,7 @@ class ReleaseInfo {
   }
 }
 
-/// 拉最新发布：先 Gitee 后 GitHub；都失败抛 RequestException。
+/// 拉最新发布：Gitee → AtomGit → GitHub 依次探测，都失败抛 Exception。
 /// [client] 仅供测试注入 MockClient，生产用默认 http.Client。
 ///
 /// ⚠️ 先问**发布列表**、自己挑版本号最高的那条，而不是只信 `releases/latest`
@@ -53,51 +56,52 @@ class ReleaseInfo {
 /// `v1.0.28`（没有 APK），客户端据此判断「已是最新」——更新检查静默失效，
 /// 而界面上看不出任何异常。列表接口带 `assets`，按语义化版本挑最高的一条即可，
 /// 与「谁最后被创建」无关。
+///
+/// 2026-12-12：列表 `per_page` 用 100——Gitee 列表按创建时间倒序，`per_page=30`
+/// 在发布数超过 30 条后会**截掉最新批次**（当天 v1.0.60 排在第 34 位，客户端
+/// 在 30 条里只能挑到 v1.0.59，对最新版本静默失效）；GitHub 与 AtomGit 同理。
 Future<ReleaseInfo> fetchLatestRelease({http.Client? client}) async {
   final c = client ?? http.Client();
-  // Gitee：先列表（挑版本号最高的、且带 APK 的那条），列表失败/无 APK 再退回 latest。
-  try {
-    final r = await c
-        .get(
-          Uri.parse(
-              'https://gitee.com/api/v5/repos/$_repo/releases?per_page=30'),
-          headers: const {'Accept': 'application/json'},
-        )
-        .timeout(const Duration(seconds: 8));
-    if (r.statusCode == 200) {
-      final rel = _newestWithApk(jsonDecode(r.body));
-      if (rel != null) return rel;
+
+  /// 探测一个源：先列表（挑版本号最高的带 APK 的一条），列表失败/无 APK
+  /// 再退回该源的 `releases/latest`。
+  Future<ReleaseInfo?> probe(String host, String path) async {
+    try {
+      final r = await c
+          .get(
+            Uri.parse('https://$host$path?per_page=100'),
+            headers: const {'Accept': 'application/json'},
+          )
+          .timeout(const Duration(seconds: 8));
+      if (r.statusCode == 200) {
+        final rel = _newestWithApk(jsonDecode(r.body));
+        if (rel != null) return rel;
+      }
+    } on Exception {
+      // 落到该源的 latest 接口。
     }
-  } on Exception {
-    // 落到 latest 接口。
-  }
-  try {
-    final r = await c
-        .get(
-          Uri.parse('https://gitee.com/api/v5/repos/$_repo/releases/latest'),
-          headers: const {'Accept': 'application/json'},
-        )
-        .timeout(const Duration(seconds: 8));
-    if (r.statusCode == 200) {
-      final rel = _releaseFromJson(jsonDecode(r.body), gitee: true);
-      if (rel != null) return rel;
+    try {
+      final r = await c
+          .get(
+            Uri.parse('https://$host$path/latest'),
+            headers: const {'Accept': 'application/json'},
+          )
+          .timeout(const Duration(seconds: 8));
+      if (r.statusCode == 200) {
+        return _releaseFromJson(jsonDecode(r.body), gitee: true);
+      }
+    } on Exception {
+      // 落到下一个源。
     }
-  } on Exception {
-    // 落到 GitHub。
+    return null;
   }
-  // GitHub：api.github.com releases/latest（国内可能超时——上面的 8s 上限兜底）。
-  final r = await c
-      .get(
-        Uri.parse('https://api.github.com/repos/$_repo/releases/latest'),
-        headers: const {'Accept': 'application/vnd.github+json'},
-      )
-      .timeout(const Duration(seconds: 8));
-  if (r.statusCode != 200) {
-    throw Exception('release check failed (gitee+github)');
-  }
-  final rel = _releaseFromJson(jsonDecode(r.body), gitee: false);
+
+  // Gitee（国内主站）→ AtomGit（国内备站）→ GitHub（国外兜底）。
+  final rel = await probe('gitee.com', '/api/v5/repos/$_repo/releases') ??
+      await probe('atomgit.com', '/api/v5/repos/$_repoAtomgit/releases') ??
+      await probe('api.github.com', '/repos/$_repo/releases');
   if (rel == null) {
-    throw Exception('no apk asset in release');
+    throw Exception('release check failed (gitee+atomgit+github)');
   }
   return rel;
 }

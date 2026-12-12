@@ -1,6 +1,6 @@
-// release_check 单测（2026-11-15 更新链路修复）：
+// release_check 单测（2026-11-15 更新链路修复，2026-12-12 三源接入）：
 // - 附件匹配两套历史命名（dsh-Chat-v*.apk / dshchat-*_N-android.apk）
-// - Gitee 失败回退 GitHub
+// - 三源探测链：Gitee → AtomGit → GitHub（每源列表优先、latest 兜底）
 // - 版本比较 isNewerVersion 边界
 import 'dart:convert';
 
@@ -59,10 +59,13 @@ void main() {
     expect(() => fetchLatestRelease(client: none), throwsException);
   });
 
-  test('Gitee 挂了回退 GitHub', () async {
+  test('Gitee 挂了依次回退 AtomGit、GitHub', () async {
     final client = MockClient((r) async {
       if (r.url.host.endsWith('gitee.com')) {
         return http.Response('gateway timeout', 504);
+      }
+      if (r.url.host.endsWith('atomgit.com')) {
+        return http.Response('boom', 502);
       }
       return _json(_release('v1.0.15', [
         {
@@ -76,7 +79,44 @@ void main() {
     expect(rel.versionParts, [1, 0, 15]);
   });
 
-  test('两站都失败抛异常', () async {
+  test('Gitee 挂了由 AtomGit 接住（三源第二站）', () async {
+    final client = MockClient((r) async {
+      if (r.url.host.endsWith('gitee.com')) {
+        return http.Response('gateway timeout', 504);
+      }
+      // AtomGit 的资产字段与 Gitee 同形。
+      return _json(_release('v1.0.61', [
+        {
+          'name': 'dsh-Chat-v1.0.61.apk',
+          'browser_download_url':
+              'https://atomgit.com/westanke163/dsh-Chat/releases/download/v1.0.61/dsh-Chat-v1.0.61.apk',
+        },
+      ]));
+    });
+    final rel = await fetchLatestRelease(client: client);
+    expect(rel.tag, 'v1.0.61');
+    expect(rel.apkUrl, contains('atomgit.com'));
+  });
+
+  test('列表接口用 per_page=100，不截断最新批次（2026-12-12 修复）', () async {
+    String? seenQuery;
+    final client = MockClient((r) async {
+      if (r.url.path.endsWith('/releases')) {
+        seenQuery = r.url.query;
+        return _json(_release('v1.0.60', [
+          {
+            'name': 'dsh-Chat-v1.0.60.apk',
+            'browser_download_url': 'https://example.com/60.apk',
+          },
+        ]));
+      }
+      return http.Response('err', 500);
+    });
+    await fetchLatestRelease(client: client);
+    expect(seenQuery, contains('per_page=100'));
+  });
+
+  test('三站都失败抛异常', () async {
     final client = MockClient((r) async => http.Response('err', 503));
     expect(() => fetchLatestRelease(client: client), throwsException);
   });
