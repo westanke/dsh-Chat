@@ -22,6 +22,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../bridge/cot_translation.dart';
 import '../bridge/models.dart';
 import '../design/app_settings.dart';
 import '../design/tokens.dart';
@@ -34,6 +35,7 @@ import 'thinking_ticker.dart';
 import 'tool_glyph.dart';
 import 'tool_present.dart';
 import 'tool_titles.dart';
+import 'translate_block.dart';
 
 part 'process_detail.dart';
 
@@ -54,6 +56,8 @@ class DsProcessGroup extends StatelessWidget {
     this.reasoningHint,
     this.answerable,
     this.stickyState,
+    this.translator,
+    this.sessionId,
   });
 
   final ChatMessage group; // role == 'process'
@@ -75,6 +79,12 @@ class DsProcessGroup extends StatelessWidget {
 
   /// 粘性收起条宿主：组内每条命令行各自钉顶（组头不钉）。
   final StickyCollapseState? stickyState;
+
+  /// 翻译器（「思考」伪工具行的正文可翻译，2026-12-12 用户口径）。
+  final CotTranslator? translator;
+
+  /// 付费翻译源要的会话 id。
+  final String? sessionId;
 
   @override
   Widget build(BuildContext context) {
@@ -144,6 +154,8 @@ class DsProcessGroup extends StatelessWidget {
                 // processRows 为空时（老装配路径/纯工具组）退回「先思考后工具」。
                 for (final t in _rowsOf(group))
                   DsToolRow(
+                    translator: translator,
+                    sessionId: sessionId,
                     call: t,
                     colors: c,
                     // standard 只到工具行（标题+摘要），不渲染详情。
@@ -179,6 +191,8 @@ class DsToolRow extends StatefulWidget {
     this.answerable,
     this.stickyState,
     this.stickyKey,
+    this.translator,
+    this.sessionId,
   });
 
   final ToolCallInfo call;
@@ -191,6 +205,12 @@ class DsToolRow extends StatefulWidget {
 
   /// 该行的块标识（与 [stickyState] 配套，同一行跨重建不变）。
   final String? stickyKey;
+
+  /// 翻译器（思考伪工具行的正文可翻译）。
+  final CotTranslator? translator;
+
+  /// 付费翻译源要的会话 id。
+  final String? sessionId;
 
   @override
   State<DsToolRow> createState() => _DsToolRowState();
@@ -510,6 +530,8 @@ class _DsToolRowState extends State<DsToolRow> {
                   call: call,
                   colors: c,
                   answerable: widget.answerable,
+                  translator: widget.translator,
+                  sessionId: widget.sessionId,
                 ),
               ),
           ],

@@ -501,6 +501,11 @@ CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工�
   `Row[角标, gap, tail]` 包成同一个 `WidgetSpan`；`ui/md_view.dart` 传 `aiMarkTail`；
   `ui/chat_message_items.dart` 的 `_withTranslation` 改成 builder 形式（`Widget Function(Widget? aiTail)`），
   容器是 `ui/translate_block.dart` 的 `DsTranslatedBody`（译文/错误仍渲染在正文下方，错误点一下重试）。
+  思考有**两条渲染路径**，都要照顾到：`ThinkingRow`（历史 reasoning 字段）和 **bridge 插入的
+  `name='thinking'` 伪工具行**（过程组里那条「思考 · …」，正文是 ioCard）——后者的卡片由
+  `process_detail.dart` 的 `_thinkingBody` 画：不显示「输出」标签、段高 420/内边距 16，并套同一个翻译块
+  （2026-12-12 用户口径「取消输出两个字、展示的内容区域大点、把翻译加上、上下区域也大点」，
+  回归用例 `app/test/thinking_tool_row_test.dart`）。`DsToolRow`/`DsProcessGroup` 为此带 `translator`/`sessionId`。
   思考块的胶囊走 `DsTranslateBlock`（那里没有 AI 角标），**但要 `chipLeading: true` 放在正文上方** ——
   思考全文动辄几千像素，胶囊在底部等于「找不到」（2026-12-12 用户追加「我还想看思考的翻译」），
   译文也紧跟胶囊渲染在原文之前，点完不用往下翻。回归用例 `app/test/thinking_translate_test.dart`。

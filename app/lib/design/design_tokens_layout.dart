@@ -520,6 +520,11 @@ class DsSpacing {
   static const ioSectionPadV = 12.0;
   static const ioSectionPadH = 16.0;
 
+  /// 「思考」伪工具行的正文卡：段高上限与上下内边距（2026-12-12 用户口径
+  /// 「展示的内容区域大点、上下区域也大点」——思考正文比工具输出更该多露几行）。
+  static const thinkCardMaxHeight = 420.0;
+  static const thinkCardPadV = 16.0;
+
   /// 命令卡输出最大高度（terminalBody --dsl-terminal-output-max-height）。
   static const terminalMaxHeight = 224.0;
 

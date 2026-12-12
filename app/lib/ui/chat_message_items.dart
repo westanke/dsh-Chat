@@ -144,6 +144,8 @@ class MessageItem extends StatelessWidget {
               DsToolRow(
                 call: call,
                 colors: colors,
+                translator: state.translatorIfSupported,
+                sessionId: state.sessionId,
                 allowDetail: true,
                 answerable: _answerable,
                 // verbose 没有过程组包着，单行也要能在滑出屏顶后钉住。
@@ -168,6 +170,8 @@ class MessageItem extends StatelessWidget {
       return DsProcessGroup(
         group: message,
         colors: colors,
+        translator: state.translatorIfSupported,
+        sessionId: state.sessionId,
         detail: detail,
         expanded: state.isGroupExpanded(key),
         forceOpen: forceOpen,

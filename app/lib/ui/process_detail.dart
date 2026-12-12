@@ -23,10 +23,18 @@ class _ToolDetail extends StatelessWidget {
     required this.call,
     required this.colors,
     this.answerable,
+    this.translator,
+    this.sessionId,
   });
 
   final ToolCallInfo call;
   final DsColors colors;
+
+  /// 翻译器（思考伪工具行要能翻译，2026-12-12 用户口径）。
+  final CotTranslator? translator;
+
+  /// 付费翻译源要的会话 id。
+  final String? sessionId;
 
   /// ask_user_question 的 answerable 查询（挂起表里还有同 callId 提问）。
   final bool Function(String callId)? answerable;
@@ -118,6 +126,52 @@ class _ToolDetail extends StatelessWidget {
       return _caption(_t('chatrender.s173'));
     }
     return const SizedBox.shrink();
+  }
+
+  /// 思考伪工具行的正文块。
+  ///
+  /// 与工具 ioCard 的差别（用户 2026-12-12 口径）：不显示「输出」标签；上下内边距
+  /// 与段高上限都更大（思考是给人看的正文，不该被 150px 的窗口夹住）；
+  /// 有翻译器时外面套「译」胶囊，胶囊与译文都在正文上方。
+  Widget _thinkingBody(DsColors c) {
+    final text = (call.resultText ?? '').trim();
+    final card = Container(
+      margin: const EdgeInsets.only(
+        top: DsSpacing.ioCardGap,
+        left: DsSpacing.ioCardGap,
+      ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: DsSpacing.ioSectionPadH,
+        vertical: DsSpacing.thinkCardPadV,
+      ),
+      decoration: BoxDecoration(
+        color: c.mdCodeBlockBg,
+        borderRadius: BorderRadius.circular(DsSpacing.codeBlockRadius),
+        border: Border.all(color: c.borderL1, width: 0.5),
+      ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxHeight: DsSpacing.thinkCardMaxHeight,
+        ),
+        child: SingleChildScrollView(
+          child: Text(
+            text,
+            style: DsTypography.codeBlock.copyWith(color: c.labelSecondary),
+          ),
+        ),
+      ),
+    );
+    final t = translator;
+    if (t == null || !shouldOfferTranslation(text)) return card;
+    return DsTranslateBlock(
+      translator: t,
+      text: text,
+      colors: c,
+      sessionId: sessionId,
+      compact: true,
+      chipLeading: true,
+      child: card,
+    );
   }
 
   /// 通用输入/输出卡（官方 ioCard：markdown-code-block 底 + border-l1
@@ -277,6 +331,9 @@ class _ToolDetail extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = colors;
     final kind = activityKind(call.name);
+    // 「思考」伪工具行（bridge 在过程组里插入 name='thinking'）：正文是思考原文，
+    // 不是工具输出 —— 不画「输出」标签、给更高的段高上限，并支持翻译。
+    if (kind == ToolActivityKind.thinking) return _thinkingBody(c);
     final dur = _duration();
     final children = <Widget>[];
     if (dur != null) {
