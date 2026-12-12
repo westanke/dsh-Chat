@@ -177,14 +177,31 @@ class _DsTranslateBlockState extends State<DsTranslateBlock> {
             ),
           );
 
+    // 槽位固定（占位用 SizedBox.shrink + ValueKey）：一旦按条件增删子项，
+    // 下面 markdown 里的 `_IncrementalMdView`/`BidiText` 会在重建时被框架
+    // retake（同一个 GlobalKey 在一个 child list 里出现两次），真机直接红屏
+    // 「A GlobalKey was used multiple times inside one widget's child list」
+    // （2026-12-13 00:15 鸿蒙复现）。子项顺序与数量必须恒定。
+    Widget slot(String key, Widget? child) =>
+        KeyedSubtree(key: ValueKey<String>(key), child: child ?? const SizedBox.shrink());
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (widget.chipLeading) chip,
-        if (widget.chipLeading && translated != null) translated,
-        widget.child,
-        if (!widget.chipLeading) chip,
-        if (!widget.chipLeading && translated != null) translated,
+        slot('t.chipTop', widget.chipLeading ? chip : null),
+        slot(
+          't.translatedTop',
+          widget.chipLeading ? translated : null,
+        ),
+        slot('t.body', widget.child),
+        slot(
+          't.chipBottom',
+          widget.chipLeading ? null : chip,
+        ),
+        slot(
+          't.translatedBottom',
+          widget.chipLeading ? null : translated,
+        ),
       ],
     );
   }

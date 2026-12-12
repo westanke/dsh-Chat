@@ -6,6 +6,7 @@
 import 'package:dshchat/bridge/gateway.dart';
 import 'package:dshchat/design/tokens.dart';
 import 'package:dshchat/ui/chat_thinking.dart';
+import 'package:dshchat/ui/translate_block.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -69,5 +70,32 @@ void main() {
     expect(find.text('这是译文'), findsOneWidget);
     final transY = tester.getCenter(find.text('这是译文')).dy;
     expect(transY, lessThan(bodyY));
+  });
+
+  // 2026-12-13 00:15 鸿蒙真机：展开思考后红屏
+  // 「A GlobalKey was used multiple times inside one widget's child list」，
+  // 栈里是 BidiText ← _IncrementalMdView ← GptMarkdown ← DsMarkdownView ← DsTranslateBlock。
+  // 原因：译文/胶囊按条件增删子项，槽位变化让 markdown 内部 SelectableText 被 retake。
+  testWidgets('胶囊/译文显隐不改变子项数量，不触发 GlobalKey retake', (tester) async {
+    final t = _FakeTranslator();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DsTranslateBlock(
+            translator: t,
+            text: 'A rather long thinking body that is worth translating.',
+            colors: const DsColors(true),
+            chipLeading: true,
+            child: const SelectableText('A rather long thinking body.'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('译'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('译'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }
