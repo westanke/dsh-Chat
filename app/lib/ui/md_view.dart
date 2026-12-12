@@ -89,6 +89,7 @@ class DsMarkdownView extends StatelessWidget {
     this.onLinkTap,
     this.onOpenPath,
     this.aiMark = false,
+    this.aiMarkTail,
     this.cwd,
     this.cwdOf,
     this.loadImageBytes,
@@ -119,6 +120,12 @@ class DsMarkdownView extends StatelessWidget {
   /// 行内 AI 显式标识：正文末尾的最后一个字后面挂一个「AI」角标
   /// （鸿蒙 50104 §12.17；见 ui/ai_origin_mark.dart）。仅助手回复正文开启。
   final bool aiMark;
+
+  /// 挂在 AI 角标**右边同一行**的附属控件（当前是「译」胶囊）。
+  ///
+  /// 2026-12-12 用户口径：「把翻译的两个图标移动到 红色的 AI 后面」——
+  /// 正文尾巴上的小按钮跟角标同行，不另起一行。
+  final Widget? aiMarkTail;
 
   @override
   Widget build(BuildContext context) {
@@ -215,7 +222,7 @@ class DsMarkdownView extends StatelessWidget {
         useDollarSignsForLatex: true,
         // 行内 AI 角标的哨兵段在此换回角标控件（inline_directive.dart 两段式）。
         inlineDirectives: aiMark
-            ? [aiMarkDirective(colors)]
+            ? [aiMarkDirective(colors, tail: aiMarkTail)]
             : const <InlineDirective>[],
         // 链接可点（真机反馈第四轮 5）：外接浏览器打开，失败静默
         // （desktop/无法处理 scheme 时 launchUrl 抛异常，不打断聊天）。

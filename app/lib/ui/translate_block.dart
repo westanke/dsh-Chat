@@ -125,7 +125,7 @@ class _DsTranslateBlockState extends State<DsTranslateBlock> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _TranslateChip(
+              DsTranslateChip(
                 label: widget.label ?? L10n.tr('chatrender.s170'),
                 busy: _busy,
                 expanded: _expanded,
@@ -175,8 +175,12 @@ class _DsTranslateBlockState extends State<DsTranslateBlock> {
 }
 
 /// 「译」小胶囊：忙时转圈，展开时高亮。
-class _TranslateChip extends StatelessWidget {
-  const _TranslateChip({
+///
+/// 公开是为了能塞进正文流（挂在 AI 角标右边，见 [DsTranslatedBody]）——
+/// 它自己不发请求，只把点击交回给持有状态的容器。
+class DsTranslateChip extends StatelessWidget {
+  const DsTranslateChip({
+    super.key,
     required this.label,
     required this.busy,
     required this.expanded,
@@ -236,4 +240,133 @@ bool shouldOfferTranslation(String text, {int minChars = 8}) {
   final trimmed = text.trim();
   if (trimmed.isEmpty) return false;
   return trimmed.runes.length >= minChars;
+}
+
+/// 正文 + **行内**「译」胶囊：胶囊挂在「AI」角标右边同一行。
+///
+/// 为什么不用 [DsTranslateBlock]：思考块是「正文 + 下方一栏胶囊」，正文是一整段
+/// 控件；回复正文是 Markdown 流，胶囊得进流里（跟在角标后面），否则会另起一行
+/// 占掉一行高度。所以这里反过来 —— 正文由 [builder] 产出，容器把胶囊当参数
+/// 传进去，译文/错误仍渲染在正文下方。
+class DsTranslatedBody extends StatefulWidget {
+  const DsTranslatedBody({
+    super.key,
+    required this.translator,
+    required this.text,
+    required this.colors,
+    required this.builder,
+    this.sessionId,
+  });
+
+  final CotTranslator translator;
+
+  /// 发给内核的纯文本（正文原文，未格式化）。
+  final String text;
+
+  final DsColors colors;
+
+  /// 正文渲染；[aiTail] 是要挂到 AI 角标右边的胶囊（不能翻时为 null）。
+  final Widget Function(Widget? aiTail) builder;
+
+  final String? sessionId;
+
+  @override
+  State<DsTranslatedBody> createState() => _DsTranslatedBodyState();
+}
+
+class _DsTranslatedBodyState extends State<DsTranslatedBody> {
+  String? _translated;
+  bool _busy = false;
+  String? _error;
+
+  bool get _expanded => _translated != null;
+
+  Future<void> _toggle() async {
+    if (_busy) return;
+    if (_expanded) {
+      setState(() => _translated = null);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final result = await widget.translator.translate(
+      widget.text,
+      sessionId: widget.sessionId,
+    );
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (result.ok) {
+        _translated = result.text;
+      } else {
+        _error = result.reason;
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(DsTranslatedBody old) {
+    super.didUpdateWidget(old);
+    if (old.text != widget.text) {
+      _translated = null;
+      _error = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.colors;
+    final offered = shouldOfferTranslation(widget.text);
+    final chip = offered
+        ? DsTranslateChip(
+            label: L10n.tr('chatrender.s170'),
+            busy: _busy,
+            expanded: _expanded,
+            style: DsTypography.caption.copyWith(color: c.labelTertiary),
+            colors: c,
+            onTap: _toggle,
+          )
+        : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        widget.builder(chip),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: DsSpacing.thinkBodyPadTop),
+            // 点一下重试：内核那边多数失败是暂时的，重试比让用户重进会话便宜。
+            child: InkWell(
+              onTap: _busy ? null : _toggle,
+              borderRadius: BorderRadius.circular(DsSpacing.inlineCodeRadius),
+              child: Text(
+                _error!,
+                style: DsTypography.codeBlockLabel.copyWith(
+                  color: c.labelTertiary,
+                ),
+              ),
+            ),
+          ),
+        if (_translated != null)
+          Padding(
+            padding: const EdgeInsets.only(top: DsSpacing.thinkBodyPadTop),
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: DsSpacing.codeBlockPadH,
+                vertical: DsSpacing.codeBlockPadV,
+              ),
+              decoration: BoxDecoration(
+                color: c.bgOverlay,
+                borderRadius: BorderRadius.circular(DsSpacing.inlineCodeRadius),
+              ),
+              child: SelectableText(
+                _translated!,
+                style: DsTypography.base.copyWith(color: c.labelPrimary),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }

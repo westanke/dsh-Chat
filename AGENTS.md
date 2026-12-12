@@ -484,13 +484,38 @@ CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工�
   （图标 + 名字 + 大小，只画引用不下载）；本地乐观气泡也挂 `attachments`（`chat_state.send`），
   纯图/纯附件不再塞 `[附件]` 占位文案（那会让人以为发失败）。回归 `app/test/user_attachment_test.dart`。
   ② 时间：`ui/message_time.dart` 的 `messageTimeLabel` 三档（同日 `HH:mm` / `昨天 HH:mm` /
-  同年 `M月d日 HH:mm`，跨年补年份，未来时间按今天）；**只挂用户消息**（`!message.isUser` 直接返回 body），
-  数据用已有的 `startedAt`（本地回声发出时补 `DateTime.now()`）。回归 `app/test/message_time_test.dart`。
+  同年 `M月d日 HH:mm`，跨年补年份，未来时间按今天）；**用户与助手两条消息都挂**
+  （最初只挂用户消息，用户 2026-12-12 追加「给你回复的消息也加上」→ 去掉 `!message.isUser` 短路；
+  流式未结束不给），数据用已有的 `startedAt`（助手取自 `assistant/message` 的 `event.time`，
+  本地回声发出时补 `DateTime.now()`）。回归 `app/test/message_time_test.dart`。
   ③ 助手操作条右侧的「重新生成」图标已删（`ui/message_actions.dart` 的 `onRegenerate` 一并摘除，
   失败重试仍在错误条），`quote_preview_test.dart` 守着 `find.byTooltip('重新生成') findsNothing`。
   ④ 顺带修输入条 footer 溢出（真机 `OVERFLOWED BY 18 PIXELS`）：`composer_bar.dart` 的 `_footer`
   套 `LayoutBuilder`，chip 上限收到 `min(composerModelChipMaxWidth, box.maxWidth - 出口键宽)` ——
   346dp 屏且右侧多出「定时」键时 footer 只剩 ~118dp，140 的固定上限必然溢出。
+
+- `「译」胶囊挪到 AI 角标后面 + 长文分段翻译` —— 2026-12-12 用户口径：「把翻译的两个图标移动到红色的 AI 后面；
+  另外翻译我没一次成功过」。
+  ① 位置：回复正文原来在正文下方另起一行画「译」胶囊（图标 + 译字），现在**内联在 AI 角标右边同一行** ——
+  `ui/ai_origin_mark.dart` 的 `aiMarkDirectiveSpan(colors, {tail})` / `aiMarkDirective(colors, {tail})` 把
+  `Row[角标, gap, tail]` 包成同一个 `WidgetSpan`；`ui/md_view.dart` 传 `aiMarkTail`；
+  `ui/chat_message_items.dart` 的 `_withTranslation` 改成 builder 形式（`Widget Function(Widget? aiTail)`），
+  容器是 `ui/translate_block.dart` 的 `DsTranslatedBody`（译文/错误仍渲染在正文下方，错误点一下重试）。
+  思考块的胶囊**仍在下方的 `DsTranslateBlock`**（那里没有 AI 角标），别把两处合并。
+  ② 翻译为什么一次都不成功（**两层**，2026-12-12 真机 + 本机 curl 定死）：
+  a) 宿主偏好默认 `targetLanguage = 'auto'`，内核把它原样拼进 provider 请求 →
+     Bing 的 `?to=auto` 实测 **HTTP 400**，宿主再把原因吞成 `Translation failed`。
+     官方的语义是「auto 由客户端按界面语言展开」，所以 `bridge/cot_translation.dart` 的
+     `resolveTargetLanguage()` 在 `auto`/空串时换成本 `zh-Hans`（英文界面 `en`），
+     缓存键也用解析后的语言（切界面语言不复用旧译文）。**别再照抄 `auto` 往下发**。
+  b) 宿主 `maxTextChars` 默认 **4000**（客户端兜底常量是 8000），长回复普遍超限 → 旧实现直接回「太长」。
+     现在超限时走 `splitForTranslation()`（空行分段 → 句末标点 → rune 硬切，预算取 max×3/4），
+     逐段 `kernelCall` 后按 `\n\n` 拼回、缓存整段；任一段失败即整体失败。
+  ③ 排障要点：宿主把**所有**失败都包成 `RemoteError('cotTranslation/failed', 'Translation failed')`，
+  真实原因（provider/language 没选、网络、超限）到不了客户端 —— 所以 `_translateChunk` 里失败必打
+  `DshLog.w('translate 失败: code=… msg=…')`，真机复现先看 dsh.log 这行。
+  回归用例：`app/test/translate_block_test.dart` 的「行内胶囊」组、`app/test/cot_translation_split_test.dart`
+  （分段 + `resolveTargetLanguage`）。
 
 - `偶发灰块真因：目录跳转把行的 GlobalKey 跨 sliver 搬迁` ——（2026-12-12 21:55/21:56 真机日志定死，
   报告 §12）聊天页正文是**上下两段 `SliverList`**（`center: _centerKey`，`_split` 前后反向/正向生长），

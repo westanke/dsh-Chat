@@ -5,6 +5,7 @@
 
 import 'package:dshchat/bridge/gateway.dart';
 import 'package:dshchat/design/tokens.dart';
+import 'package:dshchat/ui/ai_origin_mark.dart';
 import 'package:dshchat/ui/translate_block.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -146,6 +147,73 @@ void main() {
       await tester.pumpWidget(build('hello world, this is long enough, now longer'));
       await tester.pumpAndSettle();
       expect(find.text('译文'), findsNothing);
+    });
+  });
+
+  group('行内胶囊（2026-12-12 用户口径：挪到红色 AI 角标后面）', () {
+    test('aiMarkDirectiveSpan 带 tail 时，角标与胶囊在同一行', () {
+      const colors = DsColors(false);
+      final span = aiMarkDirectiveSpan(colors, tail: const Text('译'));
+      expect(span, isA<WidgetSpan>());
+      final child = (span as WidgetSpan).child;
+      expect(child, isA<Row>());
+      final row = child as Row;
+      // 角标 + 间距 + 胶囊
+      expect(row.children.length, 3);
+      expect(row.children.first, isA<AiOriginMark>());
+      expect(row.children.last, isA<Text>());
+      // 不带 tail 时保持原样（只有一个角标）
+      final plain = aiMarkDirectiveSpan(colors) as WidgetSpan;
+      expect(plain.child, isA<AiOriginMark>());
+    });
+
+    testWidgets('DsTranslatedBody 把胶囊交给 builder（挂在角标右侧）', (tester) async {
+      final t = _FakeTranslator();
+      Widget? gotTail;
+      await tester.pumpWidget(
+        _host(
+          DsTranslatedBody(
+            translator: t,
+            text: '这是一段足够长的正文，需要翻译',
+            colors: const DsColors(false),
+            sessionId: 's1',
+            builder: (aiTail) {
+              gotTail = aiTail;
+              // 真实调用点把胶囊塞进 Markdown 流的角标右侧；这里等价摆放。
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [const Text('正文'), ?aiTail],
+              );
+            },
+          ),
+        ),
+      );
+      expect(gotTail, isNotNull);
+      expect(find.text('正文'), findsOneWidget);
+      // 点胶囊 → 翻出来；再点 → 收回
+      await tester.tap(find.text('译'));
+      await tester.pumpAndSettle();
+      expect(t.calls, 1);
+      expect(find.text('译文'), findsOneWidget);
+    });
+
+    testWidgets('太短的正文不塞胶囊', (tester) async {
+      final t = _FakeTranslator();
+      Widget? gotTail;
+      await tester.pumpWidget(
+        _host(
+          DsTranslatedBody(
+            translator: t,
+            text: 'ok',
+            colors: const DsColors(false),
+            builder: (aiTail) {
+              gotTail = aiTail;
+              return const Text('正文');
+            },
+          ),
+        ),
+      );
+      expect(gotTail, isNull);
     });
   });
 }

@@ -15,8 +15,10 @@
 /// 内核 `CotTranslationController` 会拒掉「不是自己配的 provider / 不是自己配的语言」：
 /// 调用方显式传 `provider` 且与主机配置不同 → `Translation provider is not selected`；
 /// `targetLanguage` 非 `auto` 且与主机配置不同 → `Translation language is not selected`。
-/// 所以本模块**从不**自选 provider 与语言，一律照抄 `limits` 返回的主机偏好；「翻译成
-/// 什么语言」在设置页里调，不在聊天页里挑。这也是官方 App 的行为。
+/// 所以本模块**从不**自选 provider 与语言；「翻译成什么语言」在设置页里调，不在聊天页里挑。
+/// 唯一的例外是偏好为 `auto`（跟随界面语言）：内核不会替你展开它，`to=auto` 会被 provider
+/// 拒绝（Bing 实测 HTTP 400），所以客户端按界面语言换成具体 tag 再发 —— 见
+/// [resolveTargetLanguage]。
 ///
 /// ## 缓存
 ///
@@ -26,6 +28,8 @@
 /// 缓存无上限但只存已翻译的短段落 —— 单条上限 [maxTextChars]，总条数受界面里出现的
 /// 段落数约束，不做 LRU。
 library;
+
+import 'package:flutter/foundation.dart';
 
 import '../bridge/gateway.dart';
 import '../design/l10n.dart';
@@ -210,20 +214,50 @@ class CotTranslator {
     if (snap == null) {
       return CotTranslationResult.failed(L10n.tr('bridge-core.s48'));
     }
-    if (trimmed.runes.length > snap.maxTextChars) {
-      return CotTranslationResult.failed(
-        L10n.tr('bridge-core.s49', {'max': snap.maxTextChars}),
-      );
-    }
-    final prefix = snap.cacheKeyPrefix;
+    // 缓存键用**解析后**的语言：界面语言一换（auto 档），旧译文不能复用。
+    final resolvedTarget = resolveTargetLanguage(snap.targetLanguage);
+    final prefix = '${snap.provider}|$resolvedTarget';
     final hit = _cache.lookup(prefix, trimmed);
     if (hit != null) return CotTranslationResult.ok(hit);
 
+    // 超长就**分段翻再拼**（2026-12-12：用户报「翻译没一次成功过」——宿主的
+    // 单次上限是 4000 个 UTF-16 单元，本会话的回复普遍超过它，旧实现直接拒）。
+    // 段落优先、段落太长按句切、再不行硬切；宁可多跑几次也不给一句「太长」。
+    final chunks = trimmed.runes.length > snap.maxTextChars
+        ? splitForTranslation(trimmed, snap.maxTextChars)
+        : <String>[trimmed];
+    if (chunks.length > 1) {
+      DshLog.w('translate 分段: ${chunks.length} 段 (max=${snap.maxTextChars})');
+    }
+    final parts = <String>[];
+    for (final chunk in chunks) {
+      final one = await _translateChunk(
+        chunk,
+        snap,
+        sessionId: sessionId,
+        sourceLanguage: sourceLanguage,
+      );
+      if (!one.ok) return one;
+      parts.add(one.text!);
+    }
+    final joined = parts.join('\n\n');
+    _cache.store(prefix, trimmed, joined);
+    return CotTranslationResult.ok(joined);
+  }
+
+  /// 翻**一段**（已保证不超过 `maxTextChars`）。
+  Future<CotTranslationResult> _translateChunk(
+    String text,
+    CotTranslationSnapshot snap, {
+    required String sessionId,
+    String? sourceLanguage,
+  }) async {
     // `request` 的键**严格**：内核 codec 多一个少一个都拒。可选项只在有值时带。
     final request = <String, dynamic>{
-      'text': trimmed,
-      // `targetLanguage` 必填；照抄主机偏好（`auto` 表示跟随界面语言）。
-      'targetLanguage': snap.targetLanguage,
+      'text': text,
+      // `targetLanguage` 必填。主机偏好是 `auto` 时必须换成具体语言 ——
+      // 内核把偏好原样拼进 provider 请求，Bing 收到 `to=auto` 直接 400。
+      'targetLanguage': resolveTargetLanguage(snap.targetLanguage),
       if (sourceLanguage != null && sourceLanguage.isNotEmpty)
         'sourceLanguage': sourceLanguage,
       // **不传 provider**：让内核用主机配置。传了且与主机不同会被硬闸拒。
@@ -236,13 +270,17 @@ class CotTranslator {
       timeout: const Duration(seconds: 45),
     );
     if (!res.ok) {
+      // 内核把所有失败都收成 cotTranslation/failed + 'Translation failed'，
+      // 真原因到不了客户端（Host 侧 RemoteError 丢了 message）。码与原始 message
+      // 至少落一份日志，下次真机复现能看。
+      DshLog.w('translate 失败: code=${res.code} msg=${res.message}');
       return CotTranslationResult.failed(_humanizeError(res.code, res.message));
     }
     final value = res.value;
     if (value is! String || value.trim().isEmpty) {
+      DshLog.w('translate 返回空 (code=${res.code})');
       return CotTranslationResult.failed(L10n.tr('bridge-core.s50'));
     }
-    _cache.store(prefix, trimmed, value);
     return CotTranslationResult.ok(value);
   }
 
@@ -279,4 +317,133 @@ class CotTranslator {
     _cache.clear();
     _snapshot = null;
   }
+}
+
+/// 把主机偏好语言解析成真正发给 provider 的 tag。
+///
+/// 主机偏好可以是 `auto`（「跟随界面语言」）。**不能把 `auto` 原样发下去**：
+/// 内核把 `targetLanguage` 直接拼进 provider 的请求，Bing 的
+/// `?to=auto` 实测返回 HTTP 400（2026-12-12 真机复现，本机 curl 复验），
+/// 表现为每次翻译都失败、且宿主把原因吞成 `Translation failed`。
+/// 官方 Web 客户端的语义就是「auto 由客户端按浏览器区域语言展开」。
+///
+/// 返回 `zh-Hans` / `en`：内核的 `language()` 会把 `zh-*` 再映射成
+/// provider 自己的写法（Google `zh-CN`、Bing `zh-Hans`），所以这里给 provider
+/// 无关的 tag 就够。
+@visibleForTesting
+String resolveTargetLanguage(String preferred, {bool? englishUi}) {
+  final p = preferred.trim();
+  if (p.isNotEmpty && p.toLowerCase() != 'auto') return p;
+  final en = englishUi ?? LocaleController.instance.isEnglish;
+  return en ? 'en' : 'zh-Hans';
+}
+
+/// 把长文切成若干段，每段不超过 [maxChars]（rune 计）。
+///
+/// 分段策略（从贵到便宜，只在必要时下沉）：
+/// 1. 空行分段（段落）—— 翻出来最自然，段间空行保留；
+/// 2. 单段仍超限就按句末标点（。！？；.!?;）切；
+/// 3. 还没有就按 rune 硬切（URL、长表格行、无标点长串）。
+///
+/// 预算取 `maxChars` 的 3/4：内核按 UTF-16 计数，中文/emoji 的 rune 与 code unit
+/// 不等长，留四分之一余量免得「正好超一格」被拒。
+@visibleForTesting
+List<String> splitForTranslation(String text, int maxChars) {
+  final limit = maxChars <= 0 ? 4000 : maxChars;
+  final budget = limit <= 4 ? limit : (limit * 3 ~/ 4);
+  final out = <String>[];
+  var buf = StringBuffer();
+  var bufLen = 0;
+
+  void flush() {
+    final s = buf.toString().trim();
+    if (s.isNotEmpty) out.add(s);
+    buf = StringBuffer();
+    bufLen = 0;
+  }
+
+  for (final para in text.split(RegExp(r'\n{2,}'))) {
+    final len = para.runes.length;
+    if (len > budget) {
+      flush();
+      out.addAll(_splitBySentences(para, budget));
+      continue;
+    }
+    // 段间空行算进下一个候选的长度账里（拼起来会多 2 个字符）。
+    final extra = bufLen == 0 ? 0 : 2;
+    if (bufLen + extra + len > budget) {
+      flush();
+      buf.write(para);
+      bufLen = len;
+    } else {
+      if (bufLen > 0) buf.write('\n\n');
+      buf.write(para);
+      bufLen += extra + len;
+    }
+  }
+  flush();
+  if (out.isEmpty) {
+    final only = text.trim();
+    return only.isEmpty ? const <String>[] : <String>[only];
+  }
+  return out;
+}
+
+/// 单段超限：按句末标点切；单句仍超限就硬切。
+List<String> _splitBySentences(String para, int budget) {
+  final out = <String>[];
+  var buf = StringBuffer();
+  var bufLen = 0;
+
+  void flush() {
+    final s = buf.toString().trim();
+    if (s.isNotEmpty) out.add(s);
+    buf = StringBuffer();
+    bufLen = 0;
+  }
+
+  for (final sentence in _sentences(para)) {
+    final len = sentence.runes.length;
+    if (len > budget) {
+      flush();
+      out.addAll(_hardCut(sentence, budget));
+      continue;
+    }
+    if (bufLen + len > budget) flush();
+    buf.write(sentence);
+    bufLen += len;
+  }
+  flush();
+  return out.where((s) => s.isNotEmpty).toList();
+}
+
+/// 按句末标点（含换行）切开，标点留在前一句末尾。
+Iterable<String> _sentences(String text) sync* {
+  var start = 0;
+  for (var i = 0; i < text.length; i++) {
+    final c = text.codeUnitAt(i);
+    if (c == 0x3002 || // 。
+        c == 0xFF01 || // ！
+        c == 0xFF1F || // ？
+        c == 0xFF1B || // ；
+        c == 0x0A ||
+        c == 0x21 ||
+        c == 0x3F ||
+        c == 0x3B) {
+      yield text.substring(start, i + 1);
+      start = i + 1;
+    }
+  }
+  if (start < text.length) yield text.substring(start);
+}
+
+/// 按 rune 硬切（不拆代理对）。
+List<String> _hardCut(String text, int budget) {
+  final out = <String>[];
+  final runes = text.runes.toList();
+  for (var i = 0; i < runes.length; i += budget) {
+    final end = (i + budget < runes.length) ? i + budget : runes.length;
+    out.add(String.fromCharCodes(runes.sublist(i, end)));
+  }
+  return out;
 }

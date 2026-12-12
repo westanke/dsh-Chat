@@ -95,16 +95,32 @@ class AiOriginMark extends StatelessWidget {
 /// 行内角标跨度：正文末尾的最后一个字后面直接跟一个「AI」角标。
 ///
 /// `PlaceholderAlignment.middle` 让角标在行内与文字居中对齐，不把正文行撑高。
-InlineSpan aiMarkDirectiveSpan(DsColors colors) => WidgetSpan(
-  alignment: PlaceholderAlignment.middle,
-  child: AiOriginMark(colors: colors),
-);
+///
+/// [tail] 挂在角标**右边同一行**（2026-12-12 用户口径：「把翻译的两个图标移动到
+/// 红色的 AI 后面」）—— 正文尾巴上的附属控件跟着角标走，不再另起一行，
+/// 少占一行高度；传 null 时就是原来那个孤零零的角标。
+InlineSpan aiMarkDirectiveSpan(DsColors colors, {Widget? tail}) {
+  final mark = AiOriginMark(colors: colors);
+  if (tail == null) {
+    return WidgetSpan(
+      alignment: PlaceholderAlignment.middle,
+      child: mark,
+    );
+  }
+  return WidgetSpan(
+    alignment: PlaceholderAlignment.middle,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [mark, const SizedBox(width: DsSpacing.sepGap), tail],
+    ),
+  );
+}
 
 /// 构造行内角标的 `InlineDirective`，交给 `GptMarkdown(inlineDirectives: …)`。
-InlineDirective aiMarkDirective(DsColors colors) => InlineDirective(
+InlineDirective aiMarkDirective(DsColors colors, {Widget? tail}) => InlineDirective(
   open: kAiMarkDirectiveOpen,
   close: kAiMarkDirectiveClose,
-  builder: (context, payload, style) => aiMarkDirectiveSpan(colors),
+  builder: (context, payload, style) => aiMarkDirectiveSpan(colors, tail: tail),
 );
 
 /// 把角标哨兵段插到正文末尾的最后一个字后面，返回可直接渲染的正文。

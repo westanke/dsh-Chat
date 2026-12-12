@@ -30,22 +30,25 @@ import 'work_steps.dart';
 
 /// 正文外套一层「译」（能力可用、且这段够长才套）。
 ///
-/// 与思考行同一条判据：由 `ChatState.translatorIfSupported` 统一判定能力，
-/// 本函数只负责「这段值不值得出按钮」（[shouldOfferTranslation]）。
+/// 回复正文 + 「译」胶囊：胶囊**挂在 AI 角标右边同一行**（2026-12-12 用户口径），
+/// 正文由 [builder] 产出、把胶囊作为 `aiTail` 传进去。
+///
+/// 与思考行的区别：思考块是一整段控件，胶囊在它下方（[DsTranslateBlock]）；
+/// 回复是 Markdown 流，胶囊必须进流里，否则会另起一行白占高度。
 Widget _withTranslation(
   ChatState state,
   DsColors colors,
   String text,
-  Widget child,
+  Widget Function(Widget? aiTail) builder,
 ) {
   final t = state.translatorIfSupported;
-  if (t == null || !shouldOfferTranslation(text)) return child;
-  return DsTranslateBlock(
+  if (t == null || !shouldOfferTranslation(text)) return builder(null);
+  return DsTranslatedBody(
     translator: t,
     text: text,
     colors: colors,
     sessionId: state.sessionId,
-    child: child,
+    builder: builder,
   );
 }
 
@@ -389,10 +392,12 @@ class MessageItem extends StatelessWidget {
                 state,
                 colors,
                 message.text,
-                DsMarkdownView(
+                (aiTail) => DsMarkdownView(
                   text: message.text,
                   colors: colors,
                   aiMark: true,
+                  // 「译」胶囊跟角标同行（用户 2026-12-12 口径）。
+                  aiMarkTail: aiTail,
                   cwd: sessionCwdOf(state),
                   cwdOf: () => sessionCwdOf(state),
                   loadImageBytes: (path) =>
@@ -446,8 +451,8 @@ class MessageItem extends StatelessWidget {
       onDoubleTap: () => _copyAll(context),
       child: bubble,
     );
-    // 时间戳只挂用户消息（2026-12-12 用户口径；助手回复下方不给）。
-    if (!message.isUser) return body;
+    // 时间戳两条消息都给（2026-12-12 口径：先只挂用户消息，用户随后要求
+    // 「给你回复的消息也加上」→ 助手回复也挂，位置同样在气泡/操作条下方）。
     final sentAt = message.startedAt;
     if (message.streaming || sentAt == null) return body;
     return Column(
@@ -487,11 +492,12 @@ class StreamingItem extends StatelessWidget {
           state,
           colors,
           state.streamText,
-          DsMarkdownView(
+          (aiTail) => DsMarkdownView(
             text: state.streamText,
             colors: colors,
             streaming: true,
             aiMark: true,
+            aiMarkTail: aiTail,
             cwd: sessionCwdOf(state),
             cwdOf: () => sessionCwdOf(state),
             loadImageBytes: (path) => loadWorkspaceImageBytes(state, path),
