@@ -71,15 +71,22 @@ class DrawerToolbar extends StatelessWidget {
                 children: [
                   const SizedBox(width: 6),
                   Flexible(
-                    child: Text(
-                      // 与启动器显示名一致（Android `android:label`、鸿蒙
-                      // `AppScope` 的 `app_name`、iOS `CFBundleDisplayName` 都是
-                      // `DSH Chat`）；这里曾写成 `dsh-Chat`，看起来像另一个应用。
-                      'DSH Chat',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: DsTypography.smallStrong.copyWith(
-                        color: colors.labelPrimary,
+                    // 抽屉只有 288 宽，英文「New chat」比「新对话」宽，标题会被
+                    // 挤成「DSH C…」（2026-12-12 真机反馈）。这里改成缩放而不是
+                    // 截断：放得下就原样，放不下整体等比缩一点，始终是完整的品牌名。
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        // 与启动器显示名一致（Android `android:label`、鸿蒙
+                        // `AppScope` 的 `app_name`、iOS `CFBundleDisplayName` 都是
+                        // `DSH Chat`）；这里曾写成 `dsh-Chat`，看起来像另一个应用。
+                        'DSH Chat',
+                        maxLines: 1,
+                        softWrap: false,
+                        style: DsTypography.smallStrong.copyWith(
+                          color: colors.labelPrimary,
+                        ),
                       ),
                     ),
                   ),
