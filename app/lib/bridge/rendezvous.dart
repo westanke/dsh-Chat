@@ -341,48 +341,6 @@ Map<dynamic, dynamic> decodeContentsEnvelope(String body) {
   return envelope;
 }
 
-/// 校验令牌登录的 Gitee 账号与桥的账号一致（用户要求「必须同一个账号」）。
-Future<void> verifyRendezvousAccount(
-  RendezvousConfig config, {
-  required String token,
-  Duration timeout = const Duration(seconds: 8),
-  http.Client? client,
-}) async {
-  if (token.trim().isEmpty || config.login.isEmpty) return;
-  final owned = client == null;
-  final http.Client httpClient = client ?? http.Client();
-  try {
-    final res = await httpClient
-        .get(
-          Uri.parse('https://gitee.com/api/v5/user'),
-          headers: {'authorization': 'token ${token.trim()}'},
-        )
-        .timeout(timeout);
-    if (res.statusCode == 401 || res.statusCode == 403) {
-      throw RendezvousException(L10n.tr('bridge-net.s111'));
-    }
-    if (res.statusCode != 200) {
-      throw RendezvousException(
-        L10n.tr('bridge-net.s112', {'status': res.statusCode}),
-      );
-    }
-    final body = jsonDecode(res.body);
-    final login = body is Map ? body['login'] : null;
-    if (login is! String || login.isEmpty) {
-      throw RendezvousException(L10n.tr('bridge-net.s113'));
-    }
-    if (login != config.login) {
-      throw RendezvousException(
-        L10n.tr('bridge-net.s114', {'login': config.login}),
-      );
-    }
-  } on TimeoutException {
-    throw RendezvousException(L10n.tr('bridge-net.s115'));
-  } finally {
-    if (owned) httpClient.close();
-  }
-}
-
 Future<RendezvousSnapshot> fetchSnapshot(
   RendezvousConfig config, {
   String token = '',

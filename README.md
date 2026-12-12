@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/promo-16x9.png" alt="dsh-Chat：新会话、会话抽屉与设置（Android / iOS / HarmonyOS）" width="100%">
+  <img src="assets/promo-16x9.png" alt="dsh-Chat 客户端主界面与设置页（示意）" width="100%">
 </p>
 
 <p align="center">
@@ -40,12 +40,12 @@
 <p align="center">
   <a href="assets/screenshots/chat.png"><img src="assets/screenshots/chat.png" width="270" alt="新会话：工作目录、建议卡片与输入条"></a>
   <a href="assets/screenshots/sessions.png"><img src="assets/screenshots/sessions.png" width="270" alt="会话抽屉：搜索、分组、运行中/待确认/未读筛选与已归档开关"></a>
-  <a href="assets/screenshots/settings.png"><img src="assets/screenshots/settings.png" width="270" alt="设置页：外观、字号与工作步骤展示"></a>
+  <a href="assets/screenshots/settings.png"><img src="assets/screenshots/settings.png" width="270" alt="设置页：六类折叠分区（连接与设备 / 工作区 / 外观与语言 / 对话与工作流 / 通知 / 诊断与关于）"></a>
 </p>
 
 左：新会话页，工作目录、四张建议卡片与输入条；顶部胶囊点一下能看这一轮的信息与统计。
 中：会话抽屉，搜索、日期分组、运行中/待确认/未读筛选，以及「显示已归档」开关。
-右：设置页，界面风格、应用内字号缩放与工作步骤展示。三张均为整屏等比缩放，未裁切。
+右：设置页，六类分区折叠（连接与设备 / 工作区 / 外观与语言 / 对话与工作流 / 通知 / 诊断与关于），同时只展开一类。三张均为整屏等比缩放，未裁切。
 
 > 截图来自 HarmonyOS 真机（API 26）。Android 与鸿蒙共用同一套 Flutter UI；
 > iOS 已补齐原生桥、尚未做真机视觉验收。
@@ -60,7 +60,7 @@
   只进无障碍文案不占行、退出码徽标；展开后按工具类型给专属视图（Bash 等宽命令 + IO 区、
   diff `+N -M` 与行内差异、read 行窗口、search 命中、web 结果、提问卡）。实时帧驱动，不靠防抖重拉。
 - **过程组**：连续调用收成一行标题，运行中带实时参数与闪烁；四档展示（简洁/标准/详细/完全展开）
-  与收起时机都由设置驱动；轮尾一行 `已完成，用时 X` / `处理失败`。
+  与收起时机都由设置驱动；轮尾一行 `已完成 · 用时 X` / `处理失败`。
 - **思考流**：呼吸光点环 + 扫光亮标 + 三行高实时窗口；正文开始后收成首行摘要，轮结束自动收起；
   点一下展开全文（Markdown），再点收回。
 - **改动与产出**：每轮结束补「改动了 N 个文件」（逐文件 `+N −M`，点开进 diff 页）与
@@ -75,7 +75,7 @@
   失败原因内联显示。IPv6 全球单播按公网直连处理。
 - **iroh 隧道（实验性，图省事就走它）**：桥与手机各自起 iroh 端点、QUIC 打洞直连，
   打不通再经中继 —— 只有 4G/5G、没有公网 IP 也能连。ticket 由会合服务随地址一起下发，
-  手机上把「设置 → iroh 隧道」打开即可，**不用再抄 `DSH1:` 长码**。隧道起不来自动回落
+  手机上把「设置 → 连接与设备 → iroh 隧道」打开即可，**不用再抄 `DSH1:` 长码**。隧道起不来自动回落
   地址表，永远不会因此连不上桥。
 - **多服务端**：同一个 Gitee 账号下挂着几台桥（家里一台、公司一台、以后更多）时，连接页会把它们
   都列出来（名字 / 桥版本 / 地址数 / 更新时间），选一台再配对；连上以后在会话抽屉底部
@@ -91,7 +91,7 @@
 
 | 平台 | 现在到哪一步 |
 |---|---|
-| **Android** | **已真机验证**：配对、自动重连、流式对话、Markdown、工具行五态与详情、过程组四档、思考预览、提问卡、抽屉、深色模式、分享。v1.0.57 APK 17.8 MB |
+| **Android** | **已真机验证**：配对、自动重连、流式对话、Markdown、工具行五态与详情、过程组四档、思考预览、提问卡、抽屉、深色模式、分享。v1.0.62 APK 18.0 MB |
 | **iOS** | 原生桥已补齐 IANA 时区、私有目录、通知、TTS、分享、选图、打开文件；CI 已构建出未签名 IPA。**未在 iPhone 真机验证**；安装/更新走 App Store |
 | **HarmonyOS** | **Flutter-OH 版已真机验证**（API 26，HUAWEI Mate X6）：配对、聊天、会话、分享、TTS、选图、通知与点击回跳均通过；**iroh 隧道走 dart:ffi 进程内**，真机已连上（设置页显示 `已连接 http://127.0.0.1:<port>` 即为隧道）。正式 release HAP 需 AGC 正式签名 |
 
@@ -142,7 +142,7 @@ IPv6 直连、Cloudflare 隧道、端口映射都要求「外面能进来」。i
 
 1. 电脑侧：DSH WebUI「手机设置 → iroh 隧道」打开开关。桥会确保 `iroh-serve` 就位
    （缺失时自动下载校验），拿到 ticket 后由会合服务随地址一起下发。
-2. 手机侧：「设置 → iroh 隧道」打开开关，**不用填任何东西**。连接时 App 先在进程内起隧道，
+2. 手机侧：「设置 → 连接与设备 → iroh 隧道」打开开关，**不用填任何东西**。连接时 App 先在进程内起隧道，
    把 `127.0.0.1:<port>` 当作桥地址 —— 之后 WS/REST 全部走这条隧道，协议层没变。
 3. 判断走没走隧道：设置页「已连接」后面是 `127.0.0.1:<port>` 就是隧道；是 `192.168.x.x` /
    `[2409:...]` 就是原来的地址表。隧道起不来会自动回落，界面上只会多一句原因。
@@ -248,7 +248,7 @@ IPv6 直连、Cloudflare 隧道、端口映射都要求「外面能进来」。i
 cd app
 flutter pub get             # 依赖变更后必跑
 flutter analyze             # 提交前必绿
-flutter test                # 616 例
+flutter test                # 1381 例
 
 flutter build apk --release --target-platform android-arm64
 flutter build hap --release --no-codesign   # 鸿蒙 HAP（未签名）
@@ -263,7 +263,7 @@ flutter build hap --release --no-codesign   # 鸿蒙 HAP（未签名）
 
 | 工作流 | 内容 |
 |---|---|
-| [`ci.yml`](.github/workflows/ci.yml) | `docs-check` + `flutter analyze` + `flutter test`（616 例）；用 Flutter-OH SDK |
+| [`ci.yml`](.github/workflows/ci.yml) | `docs-check` + `flutter analyze` + `flutter test`（1381 例）；用 Flutter-OH SDK |
 | [`release.yml`](.github/workflows/release.yml) | tag 触发：Ubuntu 出 APK、`macos-15` 出未签名 IPA；HAP 为可选 self-hosted job（需 `BUILD_HAP=true` 与真实鸿蒙 SDK） |
 | [`mirror-sync.yml`](.github/workflows/mirror-sync.yml) | Gitee → GitHub 镜像同步；GitHub 是从站，日常推送目标是 Gitee |
 

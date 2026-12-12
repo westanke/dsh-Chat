@@ -136,24 +136,6 @@ String baseNameOf(String path) {
   return slash < 0 ? normalized : normalized.substring(slash + 1);
 }
 
-/// 从 content 数组里挑出媒体块（幂等、去重、最多 [maxMediaPerMessage] 条）。
-/// content 是 primitive 字符串时直接返回空表。
-List<ContentMediaRef> mediaRefsOf(dynamic content) {
-  if (content is! List) return const [];
-  final out = <ContentMediaRef>[];
-  final seen = <String>{};
-  for (final block in content) {
-    if (block is! Map) continue;
-    if (block['type'] != 'media') continue;
-    final ref = ContentMediaRef.from(Map<String, dynamic>.from(block));
-    if (!ref.isValid) continue;
-    if (!seen.add(ref.path)) continue;
-    out.add(ref);
-    if (out.length >= maxMediaPerMessage) break;
-  }
-  return out;
-}
-
 /// 单条消息最多渲染几条媒体块（与桥 `MEDIA_BLOCK_MAX_PER_MESSAGE` 同值）。
 const int maxMediaPerMessage = 8;
 

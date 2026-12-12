@@ -76,11 +76,8 @@ Future<String> uploadAttachmentWs(
   }
   final chunkBytes = attachmentChunkSize(_asInt(opened['chunkBytes']));
   var offset = 0;
-  while (offset < bytes.length) {
-    final end = offset + chunkBytes < bytes.length
-        ? offset + chunkBytes
-        : bytes.length;
-    final chunk = bytes.sublist(offset, end);
+  for (final chunk in splitAttachmentChunks(bytes, chunkBytes)) {
+    final end = offset + chunk.length;
     final reply = await gateway.request('file-upload-chunk', {
       'uploadId': uploadId,
       'offset': offset,

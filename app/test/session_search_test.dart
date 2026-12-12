@@ -1,7 +1,7 @@
 /// 会话内容搜索的纯逻辑回归（`session/search`，走 `dshrb-v1` 通用调用面）。
 ///
 /// 这里只测不碰网络的部分：返回值解析、args 拼装。真正的调用链要靠联调
-/// （见 docs/protocol-conformance.md §4.1 与 docs/design-tokens.md §4.14）。
+/// （hello 握手见 `bridge/gateway.dart`，界面口径见 docs/design-tokens.md §4.14）。
 library;
 
 import 'package:dshchat/bridge/gateway.dart';

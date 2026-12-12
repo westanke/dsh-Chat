@@ -65,19 +65,6 @@ Uint8List wavFromPcm16(
   return out;
 }
 
-/// 是否是 RIFF/WAVE 头（原生返回格式兜底核对）。
-bool isWavBytes(List<int> bytes) {
-  if (bytes.length < 12) return false;
-  return bytes[0] == 0x52 &&
-      bytes[1] == 0x49 &&
-      bytes[2] == 0x46 &&
-      bytes[3] == 0x46 &&
-      bytes[8] == 0x57 &&
-      bytes[9] == 0x41 &&
-      bytes[10] == 0x56 &&
-      bytes[11] == 0x45;
-}
-
 /// WAV 总字节 → 录音时长（毫秒，按 16 kHz 单声道 PCM16 算）。
 int wavDurationMs(int wavBytes) {
   final pcm = math.max(0, wavBytes - speechWavHeaderBytes);

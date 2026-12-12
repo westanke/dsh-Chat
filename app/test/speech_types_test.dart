@@ -34,13 +34,11 @@ void main() {
       expect(data.getUint16(34, Endian.little), speechBitsPerSample);
       expect(data.getUint32(40, Endian.little), pcm.length);
       expect(wav.sublist(speechWavHeaderBytes), pcm);
-      expect(isWavBytes(wav), isTrue);
     });
 
     test('空 PCM 也是合法 WAV（只有头）', () {
       final wav = wavFromPcm16(const <int>[]);
       expect(wav.length, speechWavHeaderBytes);
-      expect(isWavBytes(wav), isTrue);
       expect(wavDurationMs(wav.length), 0);
     });
 
@@ -204,7 +202,6 @@ void main() {
       });
       final wav = recording.toWavBytes();
       expect(wav.length, speechWavHeaderBytes + 4);
-      expect(isWavBytes(wav), isTrue);
     });
 
     test('没有 base64 / 原生报错时抛 SpeechException', () {

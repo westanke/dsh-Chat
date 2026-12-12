@@ -133,8 +133,7 @@ class DshPlatform {
   ///
   /// 返回 {path, name, mediaType}（原生侧已按字节魔数定类型，并把内核不收的
   /// HEIC/HEIF/BMP/AVIF 转码成 JPEG/PNG 后复制进应用缓存目录）；
-  /// 失败返回 {error: 中文原因}（不再静默吞掉，docs/huawei-heic-upload-report.md
-  /// §4.4）；用户取消返回 null。
+  /// 失败返回 {error: 中文原因}（不再静默吞掉）；用户取消返回 null。
   static Future<Map<String, String>?> pickImage() async {
     try {
       final r = await _channel.invokeMethod<Map<Object?, Object?>>('pickImage');

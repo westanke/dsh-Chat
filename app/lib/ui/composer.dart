@@ -452,7 +452,7 @@ class ComposerState extends State<Composer> {
 
   /// 调系统选择器选图 → 核对真实 mediaType → base64 暂存。
   /// 真实类型由原生侧按字节魔数判定并回传（HEIC 等已转码），这里不再按文件名
-  /// 扩展名猜类型（华为 DISPLAY_NAME 常无扩展名，见 huawei-heic-upload-report.md）。
+  /// 扩展名猜类型（华为 DISPLAY_NAME 常无扩展名）。
   /// 解析逻辑在 composer_widgets.dart 的 resolvePickedImage（同库顶层函数）。
   /// 会话从「新对话」变成有 id 后，命令面板要换一份带宿主命令的清单
   /// （IKX5MV：新对话里斜杠命令派发完会话才建出来）。

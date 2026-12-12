@@ -173,7 +173,7 @@ void main() {
     expect(same.endpoints, host.endpoints);
   });
 
-  test('DSH1 配置码解析、过期标记与账号校验', () async {
+  test('DSH1 配置码解析与过期标记', () async {
     Map<String, dynamic> body({required int exp, String login = 'westanke'}) => {
       'v': 1,
       'k': 'rdv',
@@ -202,27 +202,6 @@ void main() {
           .millisecondsSinceEpoch,
     )));
     expect(expired!.isExpired, isTrue);
-
-    final ok = MockClient((req) async {
-      expect(req.url.path, '/api/v5/user');
-      expect(req.headers['authorization'], 'token gt');
-      return http.Response(jsonEncode({'login': 'westanke'}), 200);
-    });
-    await verifyRendezvousAccount(config, token: 'gt', client: ok);
-
-    final other = MockClient(
-      (_) async => http.Response(jsonEncode({'login': 'someone'}), 200),
-    );
-    expect(
-      () => verifyRendezvousAccount(config, token: 'gt', client: other),
-      throwsA(
-        isA<RendezvousException>().having(
-          (e) => e.message,
-          'message',
-          contains('Gitee 账号'),
-        ),
-      ),
-    );
   });
 
   test('同一账号多台桥：按文件路径各存各的配置', () async {

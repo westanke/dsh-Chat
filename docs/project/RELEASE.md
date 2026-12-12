@@ -13,8 +13,8 @@
 
 | 平台 | 产物 | 怎么出 | 能不能上架 | 当前状态 |
 |---|---|---|---|---|
-| Android | `.apk` | `flutter build apk --release --target-platform android-arm64` | 能（APK 直传 Gitee Release） | **已发版**（v1.0.39），已装机验证（vivo V2080A） |
-| 鸿蒙 | `.app`（上架，主流程）/ `.hap`（真机直装，备用） | `scripts/harmony-release.sh`（skill + hvigor assembleApp）/ `scripts/sign-hap.sh` | 本机可出**发布证书签名的 .app** 并上传 AGC | **已真机验证**（HUAWEI Mate X6 / API 26，debug 签名安装 v1.0.39；v1.0.39 实测相册大图发送成功） |
+| Android | `.apk` | `flutter build apk --release --target-platform android-arm64` | 能（APK 直传 Gitee Release） | **已发版**（v1.0.62），已装机验证（vivo V2080A） |
+| 鸿蒙 | `.app`（上架，主流程）/ `.hap`（真机直装，备用） | `scripts/harmony-release.sh`（skill + hvigor assembleApp）/ `scripts/sign-hap.sh` | 本机可出**发布证书签名的 .app** 并上传 AGC | **已真机验证**（HUAWEI Mate X6 / API 26，debug 签名安装 1.0.62；AGC 上架暂停，见 §5） |
 | iOS | `.ipa` | 本机 Linux **打不了** → GitHub Actions macOS（`release.yml` 已改用 Flutter-OH）打未签名 IPA | 需 Apple 开发者证书 | **2026-11-25 已在 `macos-15` runner 实跑成功**（未签名 IPA 12,128,741 字节，run 45613676673）；未真机；iOS 原生桥已补齐通知/TTS/分享/选图/打开文件，安装走 App Store |
 
 三端**共用一份 Dart 代码**（`app/lib/`）。平台差异全在两处：
@@ -61,7 +61,7 @@ cd app
 
 flutter pub get                                  # 依赖变更后必跑
 flutter analyze                                  # 提交前必绿
-flutter test                                     # 621 例
+flutter test                                     # 1381 例
 
 # Android 调试包（装机验证用）
 flutter build apk --debug
@@ -98,7 +98,7 @@ cd /media/wangke/OFFICE/workspace/dsh-Chat
 source /media/wangke/OFFICE/workspace/tools/env.sh
 
 # 1) 先 bump 版本：app/pubspec.yaml 的 version: <name>+<code>
-#    versionName 1.0.36 / versionCode 37 → 1.0.37 / 38
+#    versionName <ver> / versionCode <code>（比上一个 Release 大）
 #    versionCode 必须比上一个 Release 大，否则应用市场拒收
 
 # 2) 跑发版脚本（阶段 A）
@@ -138,14 +138,14 @@ export HAP_KEYSTORE_PWD=...
 export HAP_KEY_PWD=...
 bash scripts/sign-hap.sh \
   app/build/ohos/hap/entry-default-unsigned.hap \
-  artifacts/dsh-Chat-v1.0.37-harmony.hap
+  artifacts/dsh-Chat-v<ver>-harmony.hap
 # 脚本内部用 verify-app 验签；默认 release 材料（发布证书 + 发布 p7b）
 ```
 
 阶段 A 结束后**人工**做：
 
 ```sh
-git add -A && git commit -m "release: v1.0.37+38 产物与文档"
+git add -A && git commit -m "release: v<ver>+<code> 产物与文档"
 ```
 
 > 为什么要先提交：tag 必须指向「文档与产物一致」的提交，否则 tag 里是旧文档，
@@ -239,7 +239,7 @@ HAP job 若启用也要绿）。
 
 - **触发**：`push.tags: ["v*"]`（发版推 tag 即自动跑）或 Actions 页 `workflow_dispatch`（可传 tag）；
 - **演练**：tag 名以 `-ci` 结尾 → `TESTONLY=1`，只构建、不建 Release
-  （例：`v1.0.38-ci` 是演练 tag，验完可删）；
+  （例：`v<ver>-ci` 是演练 tag，验完可删）；
 - **产物**：`artifacts/dsh-Chat-<tag>.apk` + `SHA256SUMS.txt`，同时进 Actions artifact 与 Release 附件；
 - **前提**：项目设置 → 基础设置 →「Actions 权限控制」已开启；代码化流水线需 AtomGit
   **内测名额**（名额有限，找客服申请）；要让它建 Release/传附件，再在

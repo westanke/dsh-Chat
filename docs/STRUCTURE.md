@@ -1,14 +1,6 @@
 # STRUCTURE — dsh-Chat
 
 > 宪法 §8 要求：lib/ 下文件增删与结构变更，**同提交**更新本表。
-| `bridge/device_tools_native.dart` | **手机能力原生通道**（2026-12-03）：`MethodChannel('dshchat/device_tools')` + `EventChannel('dshchat/device_tools/events')`；`describe`/`invoke`/`cancel`/`requestPermission` + 结果与权限事件；`MissingPluginException` 全吞掉并回「本机不支持」，桌面/iOS 未实现时不崩不登记 | ✅ 单测覆盖（`test/device_tools_binder_test.dart`） |
-| `bridge/device_tools_binder.dart` | **手机能力编排**（2026-12-03）：连接就绪 → `describe` → `device-tools-register`（`capabilityRevision` 取 hello 的 `device-tools-vN` 且同连接严格递增、鸿蒙不传 platform）；收 `device-tool-invoke` → 原生 → `device-tool-result`（`status` 只认 `success`/`error`）；超时走 `outcome_unknown` 不重试、写入类失败不重试、只读失败重试一次；重连重新登记 | ✅ 单测覆盖（`test/device_tools_binder_test.dart`） |
-| `ui/device_capabilities_sheet.dart` | 「手机能力」设置面板（2026-12-03）：7 模块开关 + 权限状态 + 「本机不支持」；开启前先 `requestPermission`，成功后带 `permissionChanges` 重新登记；顶部说明「只在你手机上执行，桥只转发调用」 | ✅ analyze |
-| `ui/file_ops_sheet.dart` | 文件卡「⋯」操作面板（2026-12-03）：打开/预览、复制路径、分享、重命名、删除（移入回收站）、回收站恢复、下载到本机（进度+取消）、分块上传（进度+取消）；重命名对话框自持 controller（退场动画期间不 dispose） | ✅ 单测覆盖（`test/artifact_file_actions_test.dart`） |
-| `ui/file_ops_actions.dart` | 文件操作动作层（2026-12-03）：`renameWorkspaceFile`/`deleteWorkspaceFile`/下载会话/上传任务/分块计划；错误码 → 中文（FILE_404/FORBIDDEN_SCOPE/PROTOCOL/CANCELLED/SHA256_MISMATCH…）；相对路径跳过 `roots/resolve` | ✅ 单测覆盖（`test/file_ops_test.dart`） |
-| `ui/workspace_change_source.dart` | 工作区变更适配层（2026-12-03）：把桥的 summary/diff 映射成既有 `TurnChanges`/`FileChange`/`CodeDiffLine`（填真实行号）；binary/oversized/unknown 三档占位；能力位缺失/请求失败/空表时**回退本地推导**，不白屏 | ✅ 单测覆盖（`test/workspace_change_source_test.dart`） |
-| `ui/team_view.dart` | 团队面板（2026-12-03）：成员（角色·阶段·error）/任务（状态、`blockedBy` 解析成标题、写范围 chip、owner）；`migrationRequired`/`unavailable`/`unknown` 三态各有文案与重试，不画成空团队 | ✅ 单测覆盖（`test/team_view_test.dart`） |
-| `ui/composer_command_menu.dart` | 斜杠面板二级菜单（2026-12-03，`part of composer.dart`）：`/model`、`/permission` 触发选项列表，150ms 防抖带 query 重查 + 本地过滤；选中发 `command-select`（model 的 optionId 原样回传）；`commands-v1` 缺失时不出子菜单 | ✅ 单测覆盖（`test/composer_command_menu_test.dart`） |
 
 ## 根目录
 
@@ -17,7 +9,7 @@
 | `README.md` | 中文 README：hero、实际效果、平台状态、下载、构建、CI、文档与已知限制 |
 | `README.en.md` | 英文 README，与中文版同步维护 |
 | `assets/promo-16x9.png` / `assets/promo-16x9.en.png` | README hero 图（中文 / 英文） |
-| `assets/screenshots/{chat,sessions,settings}.jpg` | 实际效果截图（2026-11-25 鸿蒙真机，设备 ID 已隐去） |
+| `assets/screenshots/{chat,sessions,settings}.png` | 实际效果截图（2026-11-25 鸿蒙真机，设备 ID 已隐去） |
 | `assets/l10n/zh.json` / `assets/l10n/en.json` | 界面文案字典（键 → 文本）：中文原文即 zh 表，`L10n.tr(key)` 取值；插值用 `{name}` 占位（2026-12-12 中英双语） |
 | `screenshots.json` | README/市场取图清单 |
 
@@ -27,14 +19,22 @@
 |---|---|
 | `design-tokens.md` | 设计基准（官方 Web token + App 实测像素），token 单一事实来源 |
 | `STRUCTURE.md` | 本文件 |
-| `feedback-2026-11-04-report.md` | 真机反馈 8 条调查报告（模板） |
-| `huawei-heic-upload-report.md` | 华为手机 HEIC 图片无法上传调查报告（根因 / 内核 4 种白名单一手证据 / 魔数嗅探+转码修法 / 验证边界 / 外部来源索引） |
-| `connect-host-remove-report.md` | 连接页历史主机无删除功能调查报告（记录库缺单条删除 / 卡片删除按钮+二次确认 / 失效记录入口 / 凭证清理 / 验证边界与回归项） |
+| `privacy-policy-zh-CN.html` | 应用市场上架用隐私政策公开页（内容与 `app/lib/ui/legal_docs.dart` 的 `kLegalVersion` 对齐） |
+| `project/README.md` | 项目文档索引与待建清单 |
+| `project/RELEASE.md` | 三端构建、签名、发布与回读流程 |
 
 ## app/lib/
 
 | 文件 | 用途 | 状态 |
 |---|---|---|
+| `bridge/device_tools_native.dart` | **手机能力原生通道**（2026-12-03）：`MethodChannel('dshchat/device_tools')` + `EventChannel('dshchat/device_tools/events')`；`describe`/`invoke`/`cancel`/`requestPermission` + 结果与权限事件；`MissingPluginException` 全吞掉并回「本机不支持」，桌面/iOS 未实现时不崩不登记 | ✅ 单测覆盖（`test/device_tools_binder_test.dart`） |
+| `bridge/device_tools_binder.dart` | **手机能力编排**（2026-12-03）：连接就绪 → `describe` → `device-tools-register`（`capabilityRevision` 取 hello 的 `device-tools-vN` 且同连接严格递增、鸿蒙不传 platform）；收 `device-tool-invoke` → 原生 → `device-tool-result`（`status` 只认 `success`/`error`）；超时走 `outcome_unknown` 不重试、写入类失败不重试、只读失败重试一次；重连重新登记 | ✅ 单测覆盖（`test/device_tools_binder_test.dart`） |
+| `ui/device_capabilities_sheet.dart` | 「手机能力」设置面板（2026-12-03）：7 模块开关 + 权限状态 + 「本机不支持」；开启前先 `requestPermission`，成功后带 `permissionChanges` 重新登记；顶部说明「只在你手机上执行，桥只转发调用」 | ✅ analyze |
+| `ui/file_ops_sheet.dart` | 文件卡「⋯」操作面板（2026-12-03）：打开/预览、复制路径、分享、重命名、删除（移入回收站）、回收站恢复、下载到本机（进度+取消）、分块上传（进度+取消）；重命名对话框自持 controller（退场动画期间不 dispose） | ✅ 单测覆盖（`test/artifact_file_actions_test.dart`） |
+| `ui/file_ops_actions.dart` | 文件操作动作层（2026-12-03）：`renameWorkspaceFile`/`deleteWorkspaceFile`/下载会话/上传任务/分块计划；错误码 → 中文（FILE_404/FORBIDDEN_SCOPE/PROTOCOL/CANCELLED/SHA256_MISMATCH…）；相对路径跳过 `roots/resolve` | ✅ 单测覆盖（`test/file_ops_test.dart`） |
+| `ui/workspace_change_source.dart` | 工作区变更适配层（2026-12-03）：把桥的 summary/diff 映射成既有 `TurnChanges`/`FileChange`/`CodeDiffLine`（填真实行号）；binary/oversized/unknown 三档占位；能力位缺失/请求失败/空表时**回退本地推导**，不白屏 | ✅ 单测覆盖（`test/workspace_change_source_test.dart`） |
+| `ui/team_view.dart` | 团队面板（2026-12-03）：成员（角色·阶段·error）/任务（状态、`blockedBy` 解析成标题、写范围 chip、owner）；`migrationRequired`/`unavailable`/`unknown` 三态各有文案与重试，不画成空团队 | ✅ 单测覆盖（`test/team_view_test.dart`） |
+| `ui/composer_command_menu.dart` | 斜杠面板二级菜单（2026-12-03，`part of composer.dart`）：`/model`、`/permission` 触发选项列表，150ms 防抖带 query 重查 + 本地过滤；选中发 `command-select`（model 的 optionId 原样回传）；`commands-v1` 缺失时不出子菜单 | ✅ 单测覆盖（`test/composer_command_menu_test.dart`） |
 | `main.dart` | 入口：DshLog 初始化、`AssetCache.init`（filesDir，读设置开总开关）、主题装配（三档 / 字号缩放由 `AppSettings` 驱动）、**中文本地化（flutter_localizations + locale zh，TextField 长按菜单中文，第二轮反馈 D）**、自动连接（凭证持久化）、路由（连接页 ⇄ 聊天页 ⇄ 设置页） | ✅ 装机验证 |
 | `design/l10n.dart` | 界面语言三档（跟随系统 / 简体中文 / English）：`AppLanguage` + `LocaleController`（ChangeNotifier，持久化 key `dsh.language`，`acceptLanguage` 供桥分流 App 通道文案）+ `L10n.tr(key, params)`；文案在 `assets/l10n/{zh,en}.json`，切语言由根 `ListenableBuilder` 整树重建；测试走 `flutter_test_config.dart` 的 `L10n.debugLoadFromDisk()`（**不能**初始化 TestWidgetsFlutterBinding，会把 HttpClient 换成假 400） | ✅ 单测覆盖 |
 | `design/tokens.dart` | DsPalette / DsColors / DsTypography —— 全部样式值唯一出口（§4.4 设置页、§4.6 FAB/滚动动效 token）；DsSpacing/DsMotion 体量大拆 `design/design_tokens_layout.dart`（part of tokens.dart，引用方只 import tokens.dart） | ✅ |
@@ -70,7 +70,7 @@
 | `bridge/credentials.dart` | shared_preferences 持久化 `{baseUrl, token}`，实现「一次配对，此后自动连接」 | ✅ |
 | `bridge/hosts.dart` | 主机记录库 `DshHosts`（shared_preferences 单键 `dsh.hosts` JSON 数组，FNV-1a 幂等 id；`load/upsert/remove/clear`，upsert/remove 按 id 或 baseUrl 命中——同一主机换 LAN/隧道地址不新增行；删空写 `[]`）+ DSH1 配置文本宽容解码 `decodeDsh1`（companion ConnectionShare 口径：前缀任意位置/双字母表/补填充/失败返回 null；**2026-11-22 IKX5KQ：`endpoints` 全量留进 `DshHost.endpoints`，`baseUrl` 取首个，兼容顶层 baseUrl 老码**），`DshHost.candidates` 给出「baseUrl+endpoints 去重」连接候选表 | ✅ 单测覆盖 |
 | `bridge/endpoint_select.dart` | **候选地址探活择优（IKX5KQ）**：`classifyEndpoint`/`isPrivateHost`（10/8、172.16/12、192.168/16、100.64/10 CGNAT、回环、`.local`、IPv6 ULA/link-local 算 LAN；`trycloudflare/ngrok/tunnel` 算隧道）、`probeEndpoint`（`GET /api/v1/healthz` 免鉴权，**强制 DIRECT 不走系统代理**，单条默认 2.5s 超时，<500 算可达、5xx 记原因）、`probeEndpoints`（并发，总耗时≈最慢一条）、`pickEndpoint`（LAN 延迟 ≤ 最快×1.5 优先，其余按延迟，并列看上次成功地址；companion `EndpointSelection.rank` 口径）、`selectEndpoint`/`EndpointSelection.note`（诊断句「试了 N 条：… → 选 X」/全失败逐条原因）、`normalizeEndpoints` | ✅ 单测覆盖 |
-| `bridge/host_connect.dart` | **主机直连（探活+失败换地址，IKX5KQ）**：`connectHost(DshHost)` —— 多候选时先 `selectEndpoint` 择优，`GatewayClient.setEndpointCandidates` 挂着全表，握手失败按候选轮换每条试一次（单地址老码只试一次、报错语义不变）；成功后把本次地址写回 `DshHost{baseUrl, preferredEndpoint}`（下次启动先试它）；失败抛 `HostConnectException{message, note}` 带探活诊断。`pairHost(DshHost, code:…, deviceId:…, deviceName:…)` 是同一套探活/换址逻辑的**无 token 版本**：先择优再去选中的地址上兑换一次性配对码，成功后把整张候选表记进主机记录（桥 `/remote tunnel` 的一行短码入口）。连接页直连与 `main._autoConnect` 共用 | ✅ 单测覆盖（前置校验）+ 真机待验 |
+| `bridge/host_connect.dart` | **主机直连（探活+失败换地址，IKX5KQ）**：`connectHost(DshHost)` —— 多候选时先 `selectEndpoint` 择优，`GatewayClient.setEndpointCandidates` 挂着全表，握手失败按候选轮换每条试一次（单地址老码只试一次、报错语义不变）；成功后把本次地址写回 `DshHost{baseUrl, preferredEndpoint}`（下次启动先试它）；失败抛 `HostConnectException{message, note}` 带探活诊断。`pairHost(DshHost, code:…, deviceId:…, deviceName:…)` 是同一套探活/换址逻辑的**无 token 版本**：先择优再去选中的地址上兑换一次性配对码，成功后把整张候选表记进主机记录（桥 `/remote tunnel` 的一行短码入口）。连接页直连与 `main._autoConnect` 共用 | ✅ 单测覆盖（前置校验）+ 真机验证 |
 | `bridge/gitee_account.dart` | **同账号自动拉地址**：Gitee OAuth 授权码登录（本地 `HttpServer` 在 3090 接 `http://127.0.0.1:3090/manage/rendezvous/oauth/callback` 回调，state 校验，code 换 token；refresh_token 续期）；`GiteeAccountStore` 持久化令牌（prefs `dsh.gitee.tokens`）；`discoverRendezvous()` 读 `<login>/dsh-rendezvous` 的私有 `state.json`（明文地址，仓库权限即访问控制），返回 `GiteeDiscovery` | ✅ 单测 |
 | `bridge/rendezvous.dart` | **会合服务（桥「会合服务」面板的客户端半边）**：二维码 JSON `{v:1,repo,branch,path,key}` → `RendezvousConfig`；拉 Gitee raw 文件（`https://gitee.com/<repo>/raw/<branch>/<path>`）→ `{v,seq,blob:{iv,ct}}`；`decryptEnvelope` 用 HKDF-SHA256(salt=`dsh-rendezvous-v1`, info=`room-key`) + AES-256-GCM（AAD=`dsh-rendezvous-v1|<seq>`）解出 `addresses`；私有仓库走 Gitee contents API 并带 `authorization: token`，令牌存本机 prefs（`RendezvousStore.giteeToken`）；`RendezvousStore` 持久化坐标与上次 seq/地址（60s 缓存）；`applyRendezvous(DshHost)` 在 `connectHost` 里合并地址（拉取失败退回缓存/老地址，绝不阻塞连接） | ✅ 单测（含桥端生成密文的跨语言往返） |
 | `bridge/pairing_link.dart` | **一行短码解析（桥 `/remote tunnel` 的回复形状）**：`parsePairingLink('https://a,http://192.168.1.126:3090#AB3DE7JK')` → `PairingLink{endpoints, code}`（`baseUrl` 取第一条）；只取第一行有内容的行、按最后一个 `#` 切分、地址用 `,` 分隔、剥尾部 `/` 与误贴的 `/api/v1`、校验每条 scheme 为 http(s) 与配对码字符集；不是这个形状返回 null，连接页再回落到 `decodeDsh1`（DSH1 长文本仍支持） | ✅ 单测覆盖 |
@@ -81,7 +81,7 @@
 | `bridge/platform.dart` | MethodChannel `dsh/platform`：系统 TTS 朗读（speak/stopSpeak）+ 系统分享（share）+ 系统选图器（pickImage→缓存路径 **+ 真实 mediaType；失败回 {error: 中文原因} 不再静默 null，华为 HEIC 修复**）+ **系统打开文件（openFile：字节写缓存目录 FileProvider + ACTION_VIEW，m03452 文件卡用）** + **系统分享文件本体（shareFile：ACTION_SEND + createChooser，产物卡/交付卡用；平台不支持回 false，Dart 侧回退路径分享）**+ **系统下载器下载 APK（downloadApk 返回任务 id + downloadStatus 轮询进度 + installApk 拉起安装，第二轮反馈 C）**+ **appVersion（读 gradle versionName/longVersionCode，Flutter 工具链从 pubspec version 自动注入，成功缓存、失败回 null 降级；2026-11-15 发版号漂移修复）**，零第三方依赖；Android `MainActivity`/`PlatformFile` 实现，iOS `DshPlatformChannels`/`DshFileShare` 实现，鸿蒙 `shareFile` 暂回 false 走路径分享 | ✅ |
 | `bridge/iroh.dart` | iroh 隧道（实验性第二 provider）客户端侧：`IrohLauncher` 拿本地端口（`--relay-mode ap/custom/off`），就绪判据是隧道端口的 `/api/v1/healthz`，`IrohTunnel.baseUrl` 直接喂 `GatewayClient`；失败一律抛 `IrohLaunchException` 让调用方回落地址表。启动方式二选一：Android 注入 `startInProcess`（见 `bridge/iroh_native.dart`），桌面用随包 sidecar 可执行文件 | 🧪 单测 |
 | `bridge/iroh_native.dart` | iroh 隧道的**进程内**启动入口，按平台分两条：Android → `MethodChannel('dsh/iroh')` 的 `start` → Kotlin `IrohBridge.startNative` → Rust JNI 注入 ndk-context 后跑 `dial_with`（子进程在 Android 上行不通：netdev/DNS 要 Application context，纯进程必 panic）；鸿蒙 → 转 `bridge/iroh_ffi.dart`（沙箱不允许 exec，只能 dlopen） | 🧪 单测（注入点）+ 真机 |
-| `bridge/iroh_ffi.dart` | 鸿蒙端的 `dart:ffi` 绑定：`DynamicLibrary.open('libiroh_bridge.so')`（失败回落 `/data/storage/el1/bundle/libs/arm64/`）→ `iroh_serve_start(ticket, relayMode, relayUrl, port)` C ABI → Rust `ffi_bridge.rs` 起后台线程跑 `dial_with`。OHOS 的 netdev 走标准 socket/ifaddrs，不需要 Application context，所以省掉 ArkTS 中转 | 🧪 单测（门面）+ 鸿蒙真机待验 |
+| `bridge/iroh_ffi.dart` | 鸿蒙端的 `dart:ffi` 绑定：`DynamicLibrary.open('libiroh_bridge.so')`（失败回落 `/data/storage/el1/bundle/libs/arm64/`）→ `iroh_serve_start(ticket, relayMode, relayUrl, port)` C ABI → Rust `ffi_bridge.rs` 起后台线程跑 `dial_with`。OHOS 的 netdev 走标准 socket/ifaddrs，不需要 Application context，所以省掉 ArkTS 中转 | 🧪 单测（门面）+ ✅ 2026-12-10 鸿蒙真机验证 |
 | `bridge/image_media_type.dart` | 图片真实类型纯 Dart 判据（华为 HEIC 修复）：`supportedImageMediaTypes`（内核内联 prompt 只收 4 种，源自 dsh-attachment-local `imageLimits.mediaTypes`）/ `isSupportedImageMediaType` / `mediaTypeExtension` / `sniffImageMediaType`（字节魔数嗅探，与 bridge `image-handoff.ts` 的 `sniffMediaType` 同表：PNG/JPEG/GIF/WEBP/BMP/HEIC/AVIF）；供 composer 兜底核对原生回传，平台无关 | ✅ 单测覆盖 |
 | `bridge/release_check.dart` | 新版本检测：`fetchLatestRelease({http.Client? client})` 三源依次探测 —— Gitee（国内主站）→ AtomGit（国内备站，2026-12-12 接入，`westanke163/dsh-Chat`）→ GitHub（国外兜底），每源先拉**发布列表**（`releases?per_page=100`，8s 超时）由 `_newestWithApk` 按语义化版本挑最高且有 APK 的一条，列表失败/无 APK 才退回该源 `releases/latest` —— `latest` 取的是「最后创建」而非版本最高，2026-12-04 重建旧版后它指向 v1.0.28、更新检查静默失效；`per_page` 从 30 改 100 是因为 Gitee 列表按创建时间倒序、发布超过 30 条后会截掉最新批次（2026-12-12 实测 v1.0.60 排第 34 位，30 条里只能挑到 v1.0.59），`ReleaseInfo` 挑 APK 资产（**小写前缀 `dsh-chat-` / `dshchat-` 两种历史命名都放行，2026-11-15：sync-gitee-release.sh 产物 dshchat-* 之前被过滤导致远端 v1.0.14 识别不到**），`isNewerVersion` 语义化三段比较（真机反馈第 9 项） | ✅ 单测覆盖 |
 | `bridge/release_notes.dart` | **「本次更新」变更清单数据源（2026-11-30）**：`fetchReleaseChanges(latestTag, {fromTag, client, limit})` —— 先从 Gitee releases 分页找出「版本号小于本次 tag 的最大 tag」作基线，再走 Gitee compare（失败落 GitHub compare）取 `commits[].commit.message` 首行；去重后按序返回，异常一律返回空列表（拿不到不报错，只是不显示明细） | ✅ 单测覆盖 |
@@ -122,7 +122,7 @@
 | `ui/translate_block.dart` | **按需翻译按钮（issue #33，2026-12-11）**：`DsTranslateBlock(translator, text, colors, child, {sessionId, compact, label})` —— 原文由 `child` 渲染，下方一行「译」胶囊（忙时转圈、展开时高亮），译文追加在原文下（`SelectableText` + `bgOverlay` 底）；`didUpdateWidget` 在文本变化时作废旧译文（流式追加）；`shouldOfferTranslation(text, {minChars=8})` 决定这段值不值得出按钮 | ✅ analyze |
 | `ui/chat_thinking_glyph.dart` | 思考行图形件（2026-11-20 task-7，独立库）：`ThinkAtom`（静止原子图标：两道交错椭圆轨道 + 中心点，自绘 path，未复用官方素材）+ `ThinkingOrb`（思考中呼吸光点环：22 个点绕圆周，半径按双波 sin 扰动、近点更亮，按 `thinkingBreath` 循环；系统关动画时静止） | ✅ analyze |
 | `ui/work_steps.dart` | 收起后显示的回复纯函数（2026-11-16 官方通用设置批次）：`turnsOf`（轮 = 每条 user 到下一条 user 前）/ `lastTurnOf` / `turnIsRunning`（轮内未 committed seq<0 或流式收尾中）/ `finalReplyIndexOf`（最后一条「有可见正文且不带工具调用」的 assistant 消息）/ `visibleMessagesOf(messages, FoldedReplies, streaming)`——all 或轮运行中全可见，final 且轮完成只保留最终回答（process 组交给 A/B 收起逻辑；无合格 assistant 消息则整轮全显示不猜） | ✅ 单测覆盖 |
-| `bridge/media.dart` | 助手回复媒体块（`type:'media'` 附加块，2026-12-08；**本仓 checkout 的桥尚未投影该块**，块出现即生效，不认的 type 照旧忽略）：`ContentMediaRef`（`mediaType`/`path`/`name`，缺 MIME 按 22 种扩展名兜底，`isValid` 只要 path）、`mediaRefsOf`（只挑 `type:'media'`、按 path 去重、单条上限 `maxMediaPerMessage = 8`）、`mediaRefsFromText`（桥未投影时的正文降级：绝对路径 + 视频/音频扩展名，≤3 条）、`normalizeMediaPath`/`baseNameOf`/`mediaTypeForName`；块里**没有字节**，取字节/取地址在 UI 层 | ✅ 单测覆盖（media_test） |
+| `bridge/media.dart` | 助手回复媒体块（`type:'media'` 附加块，2026-12-08；**桥 ≥2.24.0 投影该块；未投影时走正文路径兜底**，不认的 type 照旧忽略）：`ContentMediaRef`（`mediaType`/`path`/`name`，缺 MIME 按 22 种扩展名兜底，`isValid` 只要 path）、`mediaRefsOf`（只挑 `type:'media'`、按 path 去重、单条上限 `maxMediaPerMessage = 8`）、`mediaRefsFromText`（桥未投影时的正文降级：绝对路径 + 视频/音频扩展名，≤3 条）、`normalizeMediaPath`/`baseNameOf`/`mediaTypeForName`；块里**没有字节**，取字节/取地址在 UI 层 | ✅ 单测覆盖（media_test） |
 | `ui/chat_media.dart` | 媒体块渲染 `DsMediaList`：图片走 `MediaFetcher`（resolve → content 取字节，单张上限 `maxMediaFetchBytes = 24 MiB`，同路径进程内记忆避免重复下载，命中全局 `AssetCache`）、视频交 `DsVideoTile`（`media_video_tile.dart`）、音频与无内嵌解码器平台（桌面）的文件行走 `_MediaFileTile` → `openWorkspaceFile`（音频进 `FullscreenAudioPage`，无解码器的视频/音频按 `maxSystemMediaOpenBytes = 64 MiB` 上限交给系统）、其余文件出文件行并在状态行写明原因；图片点按进全屏 `InteractiveViewer`；`DsInlineMediaFromText` 认正文媒体路径（先 resolve，解析不到静默跳过） | ✅ 单测覆盖（media_test）+ Android 真机验证 |
 | `ui/media_player.dart` | 媒体播放核心（2026-12-09 拆出界面后的公共层）：`MediaSource`/`MediaSourceResolver`/`gatewayMediaSource`（resolve → content 端点 URL + `Authorization` 头，不把 token 写进 URL）；`mediaContentUri` 纯函数；`inlineVideoSupported`/`inlineVideoEnabled` 平台闸（android / ios / ohos 三端开，加平台只改这一处）；**`openMediaController` 统一启动顺序：纹理优先，Android 纹理初始化失败才换 platformView** —— platformView 对没有视频轨的容器（纯音频 mp3、只有音轨的 mp4）会在原生层抛 `sendInitialized called with no video playing` 且不可捕获、整进程退出，所以音频路径 `allowPlatformView: false`；`describeMediaError`/`mediaClock` | ✅ 单测覆盖（media_test 纯函数）+ Android 真机验证 |
 | `ui/media_video_tile.dart` | 视频块内嵌 `DsVideoTile`（2026-12-09 从 media_player.dart 拆出）：**不下载整段字节**，`openMediaController` 边下边播（桥 content 支持 Range/206/ETag）；懒初始化（点一下才起解码器）；播放/暂停、进度条与 `m:ss` 时间；纹理与 platformView 两条路都失败时降级「点按全屏播放」（`FullscreenVideoPage`） | ✅ analyze + Android 真机验证 |
@@ -165,7 +165,7 @@
 | `bridge/files_transfer.dart` | **分块帧归集器**：两个分块帧在 `REQUEST_ID_ECHO_EXCLUDED` 里，`FileFrameRouter`（每连接一个，Expando 存放）按 transferId/uploadId 归集文本帧与二进制块；`WsUploadSession.run()` 按 `nextOffset` 续传、非前进超 6 次报 PROTOCOL、确认丢失时回查 `uploadStatus` 对齐 | ✅ analyze |
 | `bridge/device_tools.dart` | **设备工具代理 7 帧（`device-tools-v1`，缺口清单 §3.1）**：`DeviceToolModule` 七模块 / `DeviceToolModuleState.tools` 为 null 时**省略键**（协议：不写=沿用旧工具集）/ `DeviceToolRegistration` / `DeviceToolStatus` / `DeviceToolInvocation` / `DeviceToolCancel` | ✅ 单测覆盖（`test/device_tools_test.dart`） |
 | `bridge/device_tool_outcome.dart` | 工具结果与重试策略：`DeviceToolOutcome`（`toJson()` **不含 tool**，避免污染服务端键集白名单）、`kDeviceToolWriteTools`（13 项，对齐 bridge `device-tool-validation.ts:39-44`）、`DeviceToolOutcomePolicy.shouldAutoRetry`（`outcome_unknown`/写入类失败一律不重试——可能已落库） | ✅ 单测覆盖 |
-| `bridge/device_tools_controller.dart` | 设备工具控制器：登记/状态/结果/取消的状态机（`register`/`refreshStatus`/`sendResult`/`sendCancelled` + `ingestInvoke`/`ingestCancel`/`ingestPermissions`）。**原生 29 个工具处理器尚未实现**，故运行时不向桥登记（不登记桥就不会推 invoke） | ✅ analyze |
+| `bridge/device_tools_controller.dart` | 设备工具控制器：登记/状态/结果/取消的状态机（`register`/`refreshStatus`/`sendResult`/`sendCancelled` + `ingestInvoke`/`ingestCancel`/`ingestPermissions`）。**原生 29 个工具处理器已实现并登记（Android）；iOS 未实现时回「本机不支持」** | ✅ analyze |
 | `bridge/plugin_frames.dart` | **插件管理 16 帧（`plugin-management-v1` + `plugin-updates-v1`）**：catalog/inspect/install(+status/cancel)/detail/remove/update/versions/registries/settings(+mutate)/bundle-set-enabled/entry-set-enabled/version-exemptions(+set)；统一 `{ok,value}` 解包，缺位抛中文 NOT_SUPPORTED；`kPluginFrameReplyKinds` 记 16 帧的应答 kind（三帧不同名） | ✅ analyze |
 | `bridge/plugin_models.dart` | 插件模型：`PluginUpdateStep`/`PluginUpdatePhase`/`PluginApplication`/`ChangeStage` 枚举（wire+中文）、`ChangeResult`、两层更新结果 `PluginUpdateResult`（含 restore 失败）、`PluginInspection`、`PluginSettingsOp` 等，`raw` 原样保留 | ✅ analyze |
 | `bridge/plugin_catalog.dart` | 列表侧模型：`PluginCatalog`（裸数组或 `{bundles|items|plugins|data}` 都吃）/`PluginBundleSummary`/`PluginBundleDetail`/`PluginVersionList`/`PluginRegistriesConfig`/`PluginVersionExemptions`/`PluginInstallCancellation` | ✅ analyze |
@@ -173,7 +173,6 @@
 | `bridge/workspace_changes.dart` | **工作区变更帧（`workspace-changes-v1`，缺口清单 §3.3）**：`workspaceChangesSummary(sessionId,seq)` 取文件清单、`workspaceChangesDiff(...)` 取单文件 diff（45s 超时，桥内 30s）；`ChangedFile.binary/oversized` 用 `bool?` 表达「未知」；`DiffHunk` 行自带 +/-/空格前缀；错误码中文化。桥刻意不发 cwd/snapshot | ✅ 单测覆盖（`test/workspace_changes_test.dart`） |
 | `bridge/team_frames.dart` | **智能团队/子会话目录（`agent-team` / `subagents`）**：`AgentTeamMember`/`AgentTeamTask`/`SubagentCatalogEntry`；`TeamProjectionState` 四态——`migration-required` **完全不带投影键**、`unavailable` 带键但值为 null，两者都不能画成空团队；无独立能力位（看 hello.frames） | ✅ 单测覆盖（`test/team_frames_test.dart`） |
 | `bridge/command_frames.dart` | **命令与模型选择帧（`commands-v1`）**：`command-options`/`command-select`（二级菜单 = 模型/权限）/`command-execute`/`commands`/`permission` + `host`/`providers`/`default-model`/`models`/`select-model`；`encodeModelOptionId` 与桥逐字一致（`base64url(JSON.stringify([provider,model]))`，无填充）。`save-default-model` 桥回 NOT_IMPLEMENTED，走 REST | ✅ 单测覆盖（`test/command_frames_test.dart`） |
-| `bridge/speech_subscribe.dart` | **语音输入帧（`speech-input-v1`）**：`subscribeSpeech`/`unsubscribeSpeech`/`configureSpeech`/`cancelSpeechPreparation` + `speechPushEvents` 四类推送。**2026-12-11 起只管语音**：原来这里还混着 `schedule-catalog`/`schedule-list`/`schedule-update`/`schedule-delete-inactive` 四帧的第二套实现（生产代码从不调用），已删除——日程只有 `gateway_schedule.dart` 一个事实来源 | ✅ 单测覆盖（`test/speech_subscribe_test.dart`） |
 | `bridge/bridge_version.dart` | 桥（dsh-remote-bridge）版本对比（2026-11-30）：`fetchRunningBridgeVersion(baseUrl)` 读 `GET /api/v1/healthz` 的 `pluginVersion`（运行版本，老桥无此字段 → null）；`fetchLatestBridgeVersion()` 先 Gitee 后 GitHub 拉 releases/latest 的 `tag_name`（已发布版本）；`bridgeVersionParts` / `isBridgeOutdated` 纯函数比较；**取不到一律 null，不当 0.0.0 误报「有新版」** | ✅ 单测覆盖 |
 | `ui/settings_page.dart` | 设置页主文件：Scaffold + 分区骨架（`settings_sections.dart` / `settings_bridge.dart` / `settings_legal.dart` / `settings_widgets.dart` / `settings_update.dart` 是同库 `part`，共享私有成员，宪法 §7 控行数）；普通返回即退出（二次确认挪到主页——第五轮勘误：用户要的是退出 APP 二次确认，不是设置页） | ✅ 单测覆盖 |
 | `ui/language_selector.dart` | 界面语言控件：设置页三档分段 `DsLanguageSegmented` + 连接页一行下拉 `DsLanguageDropdown`（同一 `LocaleController`，切换即整树重建） | ✅ 单测覆盖 |
@@ -379,7 +378,7 @@
 
 | 文件 | 用途 |
 |---|---|
-| `ohos/AppScope/app.json5` | 应用级配置：bundleName `com.dsh.dshchat`（与 Android applicationId 同名同源，§2）、vendor `dsh`、versionCode 38 / versionName 1.0.37（对齐 `app/pubspec.yaml`）、icon / label |
+| `ohos/AppScope/app.json5` | 应用级配置：bundleName `com.dsh.dshchat`（与 Android applicationId 同名同源，§2）、vendor `dsh`、versionCode 63 / versionName 1.0.62（对齐 `app/pubspec.yaml`）、icon / label |
 | `ohos/AppScope/resources/base/element/string.json` | 应用级字符串：`app_name` = `DSH Chat` |
 | `ohos/AppScope/resources/base/media/app_icon.png` | 应用级图标（1024×1024，AGC 上架审核要求） |
 | `ohos/build-profile.json5` | 工程级构建配置：products[default] 的 `compatibleSdkVersion` / `targetSdkVersion` = **26.0.0**、`runtimeOS` HarmonyOS、buildModeSet debug/profile/release；`app.signingConfigs`（签名配置，本机为空 → 构建须 `--no-codesign`） |
@@ -422,7 +421,7 @@
 
 ## bridge 协议引用
 
-- 消费对象：`dsh-remote-bridge`（协议基线 v2.10.0，2026-11-19 起对齐到 v2.12.1 的
+- 消费对象：`dsh-remote-bridge`（最低 v2.10.0；截至 2026-12 现役 2.28.0；2026-11-19 起对齐到 v2.12.1 的
   `session-stats` / `context-usage` 帧、`hello.capabilities` 能力位、`history` 字节预算截断标记、
   WS close code 语义），协议 `dsh-mobile-v1`，hello.protocol=3。
 - 事实来源：`/media/wangke/OFFICE/workspace/dsh-remote-bridge/docs/api/`（openapi/asyncapi）

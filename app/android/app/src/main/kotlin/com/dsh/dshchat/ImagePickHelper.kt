@@ -7,7 +7,7 @@ import java.io.ByteArrayOutputStream
 /**
  * 选图后的字节处理：按字节魔数定真实类型 + 把内核不收的格式在客户端转码。
  *
- * 背景（docs/huawei-heic-upload-report.md）：
+ * 背景（华为 HEIC 上传修复）：
  * - 判类型只信字节，不信 OpenableColumns.DISPLAY_NAME —— 华为/荣耀图库常返回
  *   无扩展名、纯数字 ID 或 null 的显示名，按文件名猜扩展名必然误拒。
  * - 内核内联 prompt 只收 png/jpeg/webp/gif 四种

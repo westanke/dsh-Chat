@@ -1,6 +1,5 @@
 import 'package:dshchat/bridge/gitee_account.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test('GiteeTokens JSON 往返', () {
@@ -24,11 +23,6 @@ void main() {
       GiteeTokens.tryParse('{"access":"","refresh":""}'),
       isNull,
     );
-  });
-
-  test('未登录时静默刷新直接返回 null', () async {
-    SharedPreferences.setMockInitialValues({});
-    expect(await refreshAddressesIfLoggedIn(), isNull);
   });
 
   test('回调地址与桥端一致', () {

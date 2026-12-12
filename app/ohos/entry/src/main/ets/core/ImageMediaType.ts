@@ -3,7 +3,7 @@
  * 移植自安卓版 app/lib/bridge/image_media_type.dart，魔数表与
  * bridge `src/host/image-handoff.ts` sniffMediaType、安卓侧 ImagePickHelper 同表。
  *
- * 背景（安卓仓 docs/huawei-heic-upload-report.md）：
+ * 背景（华为 HEIC 上传修复）：
  * - 判类型只信**字节魔数**，不信文件名扩展名——华为/荣耀图库常返回无扩展名、
  *   纯数字 ID 或 null 的显示名，按文件名猜扩展名会把 JPEG 误拒、也认不出 HEIC。
  * - 内核内联 prompt 只收 4 种 mediaType（dsh-attachment-local 的

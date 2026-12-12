@@ -1,7 +1,7 @@
 /// 通用内核调用面（`dshrb-v1`）的纯逻辑回归。
 ///
 /// 覆盖三件不依赖连接的东西：目录帧的宽容解析、结果帧的三态、在飞登记表的结算语义。
-/// 「真的能调到内核端点」属于联调范畴（见 docs/protocol-conformance.md §4.1）。
+/// 「真的能调到内核端点」属于联调范畴（hello 握手见 `bridge/gateway.dart`）。
 library;
 
 import 'dart:async';
@@ -158,16 +158,6 @@ void main() {
       KernelEndpoint(endpoint: 'messageFeedback/put', scope: 'chat.write', summary: '反馈'),
       KernelEndpoint(endpoint: 'session/state', scope: 'chat.read', summary: '状态'),
     ];
-
-    test('groupKernelEndpointsByScope 按 scope 分组且保持原序', () {
-      final grouped = groupKernelEndpointsByScope(catalog);
-      expect(grouped.keys, ['chat.read', 'chat.write']);
-      expect(grouped['chat.read']!.map((e) => e.endpoint), [
-        'session/search',
-        'session/state',
-      ]);
-      expect(grouped['chat.write']!.single.endpoint, 'messageFeedback/put');
-    });
 
     test('describeKernelCatalog 空表时说明原因，非空时列出端点名', () {
       expect(describeKernelCatalog(const []), contains('dshrb-v1'));

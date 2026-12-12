@@ -50,34 +50,6 @@ void main() {
     });
   });
 
-  group('mediaRefsOf', () {
-    test('只挑 type=media，跳过文本/图片块，按 path 去重，限 8 条', () {
-      final content = <dynamic>[
-        {'type': 'text', 'text': '见 D:/x/a.png'},
-        {'type': 'image', 'attachmentId': '7f/abc'}, // image 块不是 media
-        for (var i = 0; i < 10; i++)
-          {'type': 'media', 'mediaType': 'image/png', 'path': 'D:/x/$i.png'},
-        {'type': 'media', 'mediaType': 'image/png', 'path': 'D:/x/3.png'},
-      ];
-      final refs = mediaRefsOf(content);
-      expect(refs.length, maxMediaPerMessage);
-      expect(refs.map((r) => r.path), [
-        'D:/x/0.png',
-        'D:/x/1.png',
-        'D:/x/2.png',
-        'D:/x/3.png',
-        'D:/x/4.png',
-        'D:/x/5.png',
-        'D:/x/6.png',
-        'D:/x/7.png',
-      ]);
-    });
-
-    test('content 是字符串时返回空表（纯文本消息）', () {
-      expect(mediaRefsOf('hello'), isEmpty);
-    });
-  });
-
   group('ContentParts.parse', () {
     test('媒体块进 ContentParts.media，且不影响正文拼接', () {
       final parts = ContentParts.from([

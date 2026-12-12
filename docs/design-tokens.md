@@ -374,6 +374,8 @@ ioCard/轮尾行/思考行全部复用既有语义色（mdCodeBlockBg/borderL1/b
 
 ### 4.12.1 鸿蒙落点（2026-11-21 移植）
 
+> 历史：ArkTS 工程已于 2026-11-27 移除，现由 Flutter-OH 的同一套 Dart UI 承担。
+
 鸿蒙没有 Flutter 的 `CustomMultiChildLayout`，落点改为「Column + 绝对定位渐隐带」：
 `Column[TopBar, MessageList(layoutWeight 1), Composer]`，Stack 末尾叠一条
 `chatVeilFeather + chatListOverlap` 高的 `LinearGradient`（`bgBase` α0 → 实心，
@@ -435,7 +437,7 @@ ioCard/轮尾行/思考行全部复用既有语义色（mdCodeBlockBg/borderL1/b
 ## 4.14 会话内容搜索 · 抽屉正文命中（2026-11-20 task-8）
 
 抽屉搜索框原先只按**标题**本地过滤；本轮接上内核端点 `session/search`（走
-`dshrb-v1` 通用调用面，见 docs/protocol-conformance.md §4.1），正文命中单独成节。
+`dshrb-v1` 通用调用面，`hello.protocol` 由 hello 帧携带并在 `app/lib/bridge/gateway.dart` 校验），正文命中单独成节。
 
 | 元素 | token | 取值 | 依据 |
 |---|---|---|---|
@@ -591,10 +593,9 @@ turnChangesOf(messages, turn)
 - 「生成文件」里 markdown 相对路径按**本轮最后一次 bash 的 `meta.cwd`** 拼绝对；
   没有 cwd 就跳过，不猜路径。
 - 正在跑的轮次不出卡（`input.streaming && identical(turns.last, turn)`）。
-- 这是对 dsh-go 的对齐实现（dsh-go 的 change_card / artifact_card
-  / turn_summary），**没有**接 `.dsh-mobile` 新插件的
-  `workspace-changes-v1`（REST `/api/changes.summary`、`/api/changes.diff`）——
-  本仓桥 2.13.0 还没有那组端点，等桥升级再切。
+- 这是对 dsh-go 的对齐实现（dsh-go 的 change_card / artifact_card / turn_summary），
+  **已接** `workspace-changes-v1`（`app/lib/bridge/workspace_changes.dart`、
+  `app/lib/ui/workspace_change_source.dart`）；REST `/api/changes.*` 仅兼容回退。
 
 ## 4.18 输入条：多图 · @ 引用 · 任务条（2026-11-21 工单 1–5）
 

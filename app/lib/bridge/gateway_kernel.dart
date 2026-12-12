@@ -283,17 +283,6 @@ String describeKernelCatalog(List<KernelEndpoint> catalog) => catalog.isEmpty
     ? '空（桥未提供 dshrb-v1，或目录帧未到）'
     : '${catalog.length} 条：${catalog.map((e) => e.endpoint).join('、')}';
 
-/// 便于诊断页/设置页显示：目录按 scope 分组。
-Map<String, List<KernelEndpoint>> groupKernelEndpointsByScope(
-  List<KernelEndpoint> catalog,
-) {
-  final out = <String, List<KernelEndpoint>>{};
-  for (final e in catalog) {
-    (out[e.scope] ??= <KernelEndpoint>[]).add(e);
-  }
-  return out;
-}
-
 /// 调试用（`debugPrint` 走 DSH 日志前缀，避免混进普通 stdout）。
 void logKernelCatalog(List<KernelEndpoint> catalog) {
   // vivo 的 logcat 会滤掉 flutter/debugPrint，真机联调只能靠文件日志：

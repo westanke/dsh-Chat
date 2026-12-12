@@ -1,4 +1,4 @@
-// 新对话里发斜杠命令（IKX5MV）：`/tunnel` 过去因为 sessionId 为空被当成
+// 新对话里发斜杠命令（IKX5MV）：`/remote tunnel` 过去因为 sessionId 为空被当成
 // 普通消息发给模型；现在先上屏命令卡，再 session-create，然后 command-execute，
 // 且重拉历史后命令卡仍在。
 import 'package:dshchat/bridge/gateway.dart';
@@ -42,7 +42,7 @@ class _FakeGateway extends GatewayClient {
         return <String, dynamic>{'sessionId': 'sid-new'};
       case 'command-execute':
         return <String, dynamic>{
-          'result': {'kind': 'ok', 'text': 'tunnel 已切换'},
+          'result': {'kind': 'ok', 'text': 'remote tunnel 已切换'},
         };
       case 'sessions':
         return <String, dynamic>{'sessions': <dynamic>[], 'roots': <dynamic>[]};
@@ -67,7 +67,7 @@ void main() {
       const SessionLocation(rootId: 'root-1', cwd: 'projects/dsh', label: 'dsh'),
     );
 
-    await state.runCommand('/tunnel');
+    await state.runCommand('/remote tunnel');
 
     final types = gw.requests
         .map((r) => r.$1)
@@ -76,7 +76,7 @@ void main() {
     expect(types, ['session-create', 'command-execute']);
     expect(state.sessionId, 'sid-new');
     final card = state.messages.singleWhere((m) => m.role == 'command');
-    expect(card.text, '/tunnel\n✓ tunnel 已切换');
+    expect(card.text, '/remote tunnel\n✓ remote tunnel 已切换');
     // 执行成功后 reloadHistory 已跑过，卡不能又被冲掉（merge 的经典坑）。
     expect(state.messages.where((m) => m.role == 'command'), hasLength(1));
     expect(state.pendingLocation, isNull);
@@ -89,7 +89,7 @@ void main() {
       const SessionLocation(rootId: 'root-1', cwd: 'projects/dsh', label: 'dsh'),
     );
 
-    await state.runCommand('/tunnel');
+    await state.runCommand('/remote tunnel');
     expect(state.messages.where((m) => m.role == 'command'), hasLength(1));
 
     // 切到另一个会话并拉历史：上一会话的卡片不能跟过来（真机 2026-11-23）。
@@ -135,7 +135,7 @@ void main() {
       const SessionLocation(rootId: 'root-1', cwd: '', label: '根目录'),
     );
 
-    await state.runCommand('/tunnel');
+    await state.runCommand('/remote tunnel');
 
     final card = state.messages.singleWhere((m) => m.role == 'command');
     expect(card.text, contains('✗'));

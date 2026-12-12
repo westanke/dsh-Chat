@@ -1,6 +1,6 @@
 /// 图片真实类型的纯 Dart 判据（平台无关、可单测）。
 ///
-/// 背景（docs/huawei-heic-upload-report.md）：
+/// 背景（华为 HEIC 上传修复）：
 /// - 判类型只信**字节魔数**，不信文件名扩展名或 `OpenableColumns.DISPLAY_NAME`——
 ///   华为/荣耀图库常返回无扩展名、纯数字 ID 或 null 的显示名，按文件名猜扩展名
 ///   会把 JPEG 误拒、也认不出 HEIC。

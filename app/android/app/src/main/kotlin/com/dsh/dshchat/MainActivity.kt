@@ -185,7 +185,7 @@ class MainActivity : FlutterActivity() {
                             type = "image/*"
                             addCategory(Intent.CATEGORY_OPENABLE)
                             // 部分 DocumentsProvider / 华为图库实现下补临时读授权更稳妥
-                            // （docs/huawei-heic-upload-report.md §4.5）。
+                            // （华为图库部分实现下补临时读授权更稳妥）。
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
                         try {
@@ -533,8 +533,7 @@ class MainActivity : FlutterActivity() {
      *
      * 单张失败只回 `{error}`，不影响同批其它张：按字节魔数定真实类型（不信
      * DISPLAY_NAME——华为常无扩展名/纯数字），内核不收的格式（HEIC/HEIF/BMP/
-     * AVIF）在客户端转码成 JPEG/PNG 后再发（见 docs/huawei-heic-upload-report.md
-     * §3/§4.3）。
+     * AVIF）在客户端转码成 JPEG/PNG 后再发。
      */
     private fun cachePickedUri(uri: Uri): Map<String, String> {
         return try {

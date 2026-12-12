@@ -185,20 +185,6 @@ Future<GiteeTokens> giteeLogin() async {
   return _exchangeCode(code);
 }
 
-/// 连接前的静默刷新：登录过 Gitee 就拉一次最新地址，失败返回 null 不打扰连接。
-Future<List<String>?> refreshAddressesIfLoggedIn() async {
-  final tokens = await GiteeAccountStore.load();
-  if (tokens == null) return null;
-  try {
-    final found = await discoverRendezvous();
-    return found.addresses;
-  } on GiteeAccountException {
-    return null;
-  } on Exception {
-    return null;
-  }
-}
-
 /// 令牌模式：用户直接粘 Gitee 令牌（不跳 OAuth），读同一个私有会合仓库。
 ///
 /// 与「用 Gitee 账号自动获取地址」二选一；粘贴的令牌多为长期令牌，所以不存
@@ -236,12 +222,6 @@ Future<List<GiteeDiscovery>> loginWithGiteeTokenHosts(String token) async {
   final hosts = await _fetchHostList(tokens);
   await GiteeAccountStore.save(tokens);
   return hosts;
-}
-
-/// 已登录则直接拉地址；令牌过期先 refresh。
-Future<GiteeDiscovery> discoverRendezvous() async {
-  final hosts = await discoverRendezvousHosts();
-  return hosts.first;
 }
 
 /// 已登录则拉回该账号下全部桥（多服务端）：先列 `hosts/`，老桥回落 `state.json`。

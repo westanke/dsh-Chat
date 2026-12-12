@@ -64,8 +64,7 @@ class _RoundIconButton extends StatelessWidget {
 
 /// 解析选图回传：失败原因优先，其次核对真实 mediaType。
 /// 原生侧已按字节魔数定类型并把 HEIC 等转码；旧版通道没回 mediaType 时
-/// 读缓存字节自己嗅探（华为 DISPLAY_NAME 常无扩展名，不能按文件名猜，
-/// 见 docs/huawei-heic-upload-report.md §4.2）。
+/// 读缓存字节自己嗅探（华为 DISPLAY_NAME 常无扩展名，不能按文件名猜）。
 Future<({String? error, String? mediaType})> resolvePickedImage(
   Map<String, String> picked,
 ) async {

@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/promo-16x9.en.png" alt="dsh-Chat: new chat, session drawer and settings on Android, iOS and HarmonyOS" width="100%">
+  <img src="assets/promo-16x9.en.png" alt="dsh-Chat main screens (illustrative)" width="100%">
 </p>
 
 <p align="center">
@@ -43,12 +43,12 @@ bundle id — belongs to this project.
 <p align="center">
   <a href="assets/screenshots/chat.png"><img src="assets/screenshots/chat.png" width="270" alt="New chat: working directory, suggestion cards and the composer"></a>
   <a href="assets/screenshots/sessions.png"><img src="assets/screenshots/sessions.png" width="270" alt="Session drawer: search, groups, running / pending / unread filters and the archived toggle"></a>
-  <a href="assets/screenshots/settings.png"><img src="assets/screenshots/settings.png" width="270" alt="Settings: appearance, font scale and work-step detail"></a>
+  <a href="assets/screenshots/settings.png"><img src="assets/screenshots/settings.png" width="270" alt="Settings: six collapsible sections (connection & devices / workspace / appearance & language / chat & workflow / notifications / diagnostics & about)"></a>
 </p>
 
 Left: chat, with Markdown, tool calls, process groups and a “changed N files” card on one timeline.
 Middle: the session drawer, with search, date groups, running/waiting/unread filters and the current bridge.
-Right: settings, with connection state, device permissions, appearance and notifications; the device id is redacted.
+Right: settings, with six collapsible sections (connection & devices / workspace / appearance & language / chat & workflow / notifications / diagnostics & about); only one section is open at a time, and the device id is redacted.
 
 > Screenshots taken on HarmonyOS hardware (API 26). Android and HarmonyOS share the same Flutter UI;
 > iOS has the native bridge but has not gone through on-device visual verification yet.
@@ -92,7 +92,7 @@ Right: settings, with connection state, device permissions, appearance and notif
 
 | Platform | Status |
 |---|---|
-| **Android** | **Verified on Android hardware**: pairing, auto-reconnect, streaming, Markdown, tool details, process groups, thinking, question cards, drawer, dark mode and sharing. v1.0.57 APK is 17.8 MB |
+| **Android** | **Verified on Android hardware**: pairing, auto-reconnect, streaming, Markdown, tool details, process groups, thinking, question cards, drawer, dark mode and sharing. v1.0.62 APK is 18.0 MB |
 | **iOS** | Native bridge covers IANA time zone, private directory, notifications, TTS, sharing, image picker and file opening. CI builds an unsigned IPA. **Not verified on an iPhone**; updates go through the App Store |
 | **HarmonyOS** | **Flutter-OH build verified on HarmonyOS hardware / API 26**: pairing, chat, sessions, sharing, TTS, picker and notifications (including tap-to-return) passed. Release distribution needs an AGC certificate/profile |
 
@@ -230,7 +230,7 @@ needs HarmonyOS SDK API 26. The SDKs are not bundled in this repository.
 cd app
 flutter pub get
 flutter analyze
-flutter test                # 616 cases
+flutter test                # 1381 cases
 
 flutter build apk --release --target-platform android-arm64
 flutter build hap --release --no-codesign
@@ -245,7 +245,7 @@ flutter build hap --release --no-codesign
 
 | Workflow | What it does |
 |---|---|
-| [`ci.yml`](.github/workflows/ci.yml) | `docs-check` + `flutter analyze` + `flutter test` (616); uses the Flutter-OH SDK |
+| [`ci.yml`](.github/workflows/ci.yml) | `docs-check` + `flutter analyze` + `flutter test` (1381); uses the Flutter-OH SDK |
 | [`release.yml`](.github/workflows/release.yml) | On a tag: Ubuntu builds the APK, `macos-15` builds an unsigned IPA; HAP is an optional self-hosted job (`BUILD_HAP=true` plus a real HarmonyOS SDK) |
 | [`mirror-sync.yml`](.github/workflows/mirror-sync.yml) | Gitee → GitHub mirror; GitHub is a read-only mirror, day-to-day pushes go to Gitee |
 
@@ -275,7 +275,7 @@ dsh-Chat/
 - **HarmonyOS release signing**: a release HAP signed with the project certificate can fail with
   `signature verification failed due to not trusted app source` on some devices. Distribution needs
   an AGC certificate/profile.
-- **App label**: v1.0.36 and earlier HAPs still show `dshchat` on the launcher; v1.0.38 and later use `DSH Chat`.
+- **App label**: v1.0.36 and earlier HAPs still show `dshchat` on the launcher; v1.0.37 and later use `DSH Chat`.
 - **Toolchain is pinned**: all three platforms share the Flutter-OH SDK; replacing it with upstream
   stable breaks the ohos forks.
 - **Updates**: only Android supports in-app download/install; iOS and HarmonyOS use their stores.
