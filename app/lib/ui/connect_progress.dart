@@ -344,6 +344,7 @@ class ConnectProgressHost {
   }
 
   Future<void> close() async {
+    if (_closed) return;
     _closed = true;
     // 等面板真的建起来（最多 2s）：快连接下 pop 不会丢，慢连接不额外拖延。
     await _opened.future.timeout(

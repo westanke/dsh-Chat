@@ -4,6 +4,7 @@
 /// 配对/导入成功后凭证写入 DshCredentials 并 upsert 进 DshHosts。
 library;
 
+import 'dart:async';
 import 'dart:io' show HttpClient;
 
 import 'package:material_ui/material_ui.dart';
@@ -43,6 +44,11 @@ class _ConnectPageState extends State<ConnectPage> {
   final _deviceId =
       'dsh-chat-${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}';
   bool _busy = false;
+
+  /// 当前连接进度面板；页面被替换/销毁时在 dispose 里收掉它 ——
+  /// 否则「启动自动连接成功把页面换成聊天页」和「用户刚点了历史主机」撞车时，
+  /// 面板会留在聊天页上面永远关不掉（真机反馈 2026-12-12）。
+  ConnectProgressHost? _progressSheet;
   _ConnectSection? _open = _ConnectSection.rendezvous;
 
   /// 用户有没有手动展开过分组：有历史主机时默认全收起（省一屏高度），
@@ -97,6 +103,8 @@ class _ConnectPageState extends State<ConnectPage> {
 
   @override
   void dispose() {
+    // 页面被替换时（自动连接成功）面板必须跟着走，见 _progressSheet 注释。
+    unawaited(_progressSheet?.close() ?? Future<void>.value());
     _host.dispose();
     _code.dispose();
     _config.dispose();
@@ -232,6 +240,7 @@ class _ConnectPageState extends State<ConnectPage> {
       c,
       hostName: host.displayName.isEmpty ? '这台桥' : host.displayName,
     )..open();
+    _progressSheet = sheet;
     final progress = sheet.progress;
     try {
       // 候选表探活择优 + 失败换下一条（IKX5KQ）；单地址老码行为不变。
