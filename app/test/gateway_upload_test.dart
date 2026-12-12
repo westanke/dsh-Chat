@@ -53,6 +53,8 @@ void _wireChunks(_FakeGateway gw, {int? chunkBytes = 2}) {
 }
 
 void main() {
+  _uploadChunkAckTest();
+
   group('纯函数', () {
     test('sha256 小写 hex（桥要求 64 位）', () {
       expect(
@@ -258,5 +260,32 @@ void main() {
       );
       expect(gw.requests, isEmpty);
     });
+  });
+}
+
+/// 分块回执必须结算在途请求。
+///
+/// 2026-12-12 真机（鸿蒙）：发送附件一直失败，报「请求 file-upload-chunk 超时」，
+/// 但桥侧日志明明回了 `file-upload-chunk-accepted`（`gw <- kind=… rid=r141-…`）。
+/// 根因：`_onFrame` 把这个 kind 当特殊帧喂给分块归集器后就 `break` 了，
+/// 没结算 `_pending` 里那条 requestId —— `uploadAttachmentWs` 走的正是
+/// `gateway.request('file-upload-chunk')`，于是永远挂到 30 秒超时。
+void _uploadChunkAckTest() {
+  test('收到 file-upload-chunk-accepted：按 data.requestId 结算在途请求', () async {
+    final gw = _FakeGateway();
+    final (rid, completer) = gw.debugExpect('file-upload-chunk');
+    gw.debugIngestFrame({
+      'kind': 'file-upload-chunk-accepted',
+      'data': {
+        // 桥的注入层不覆盖这个 kind（REQUEST_ID_ECHO_EXCLUDED），
+        // requestId 是 handler 自己写进 data 的。
+        'requestId': rid,
+        'uploadId': 'u1',
+        'sessionId': 's1',
+        'nextOffset': 4096,
+      },
+    });
+    final reply = await completer.future.timeout(const Duration(seconds: 1));
+    expect(reply['nextOffset'], 4096);
   });
 }

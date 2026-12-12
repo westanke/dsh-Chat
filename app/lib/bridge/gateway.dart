@@ -284,6 +284,22 @@ class GatewayClient {
   void debugSetKernelCatalog(List<KernelEndpoint> endpoints) =>
       _catalog.value = endpoints;
 
+  /// 测试用：喂一帧进来 —— 与真从 WS 收到的路径完全一致（同样的 `_onFrame`）。
+  ///
+  /// 用来钉「帧到了却没结算在途请求」这类协议时序回归：真机日志里能同时看到
+  /// `gw <- kind=…` 与 30 秒后的「请求 … 超时」，但单测里没有真桥。
+  @visibleForTesting
+  void debugIngestFrame(Map<String, dynamic> frame) => _onFrame(jsonEncode(frame));
+
+  /// 测试用：登记一条在途请求（不发送，只为等 [debugIngestFrame] 结算它）。
+  @visibleForTesting
+  (String, Completer<Map<String, dynamic>>) debugExpect(String type) {
+    final requestId = 'debug-${++_requestSeq}';
+    final completer = Completer<Map<String, dynamic>>();
+    _pending.add(requestId, type, completer);
+    return (requestId, completer);
+  }
+
   /// 思考与回复翻译（`cotTranslation/*`，走上面的通用调用面）。懒建：没人用翻译
   /// 就不占内存，也免得在构造期碰 [kernelCall] 的初始化顺序。
   CotTranslator? _translator;
@@ -623,15 +639,21 @@ class GatewayClient {
         DshLog.w('gw subscribed sid=$subSid');
         _eventCtrl.add(SubscribedEvent(subSid));
       case 'file-upload-chunk-accepted':
-        // 上传块确认（桥 src/host/ws-file-transfer.ts:715）。**不回显 requestId**，
-        // 但数据里带 requestId（handler 自己写的）+ nextOffset —— 断点续传
-        // 要靠 nextOffset 校验「服务端收到哪了」。
+        // 上传块确认（桥 src/host/ws-file-transfer.ts:715）。**不进注入层的
+        // requestId 回显表**（`REQUEST_ID_ECHO_EXCLUDED`），但 handler 自己把
+        // 请求里的 requestId 原样写进了 data —— 所以它既要喂给分块归集器，
+        // 也要结算在途请求。
         DshLog.w(
           'gw upload-chunk-accepted upload=${data['uploadId']} '
           'next=${data['nextOffset']}',
         );
         fileFrameRouterFor(this)
             .ingestFrame('file-upload-chunk-accepted', data);
+        // 2026-12-12 真机（鸿蒙）：桥明明回了 accepted（日志有此帧），客户端
+        // 30 秒后仍报「发送失败：请求 file-upload-chunk 超时」，附件一直发不出去。
+        // 根因就是这里只喂归集器、`_pending` 没结算 —— `uploadAttachmentWs`
+        // 走的是 `request()`，它等的正是这条 requestId。
+        _completeByRequestId(requestId, data);
         break;
       case 'file-download-chunk':
         // 下载块元数据（桥 src/host/ws-file-transfer.ts:533）。**不回显 requestId**。
@@ -721,10 +743,18 @@ class GatewayClient {
         // 应答帧：requestId 回显关联（协议统一规则）。排除表见 bridge
         // REQUEST_ID_ECHO_EXCLUDED_KINDS：subscribed / event /
         // approval-resolved / kernel-endpoints 等不回显，它们各有分支。
-        final p = _pending.take(requestId);
-        if (p != null && !p.isCompleted) {
-          p.completer.complete(data);
-        }
+        _completeByRequestId(requestId, data);
+    }
+  }
+
+  /// 按 requestId 结算一条在途请求（没有这一条就什么都不做）。
+  ///
+  /// 只给「帧本身带 requestId、但 kind 在回显排除表里」的分支用（如
+  /// `file-upload-chunk-accepted`：handler 自己写 requestId）。
+  void _completeByRequestId(String? requestId, Map<String, dynamic> data) {
+    final pending = _pending.take(requestId);
+    if (pending != null && !pending.isCompleted) {
+      pending.completer.complete(data);
     }
   }
 
