@@ -1034,7 +1034,7 @@ class ChatState extends ChangeNotifier
 
   /// 确保当前有会话可挂（IKX5MV：斜杠命令必须带 sessionId 才能派发）。
   ///
-  /// 新对话（sessionId 为空）里发 `/tunnel` 之类宿主命令时先建会话，路径与
+  /// 新对话（sessionId 为空）里发宿主斜杠命令时先建会话，路径与
   /// send() 的预建通道一致：选了目录 → session-create{rootId,cwd}；否则
   /// 手机工作区 → session-create{workspaceId}；老桥没工作区 → 未分组兜底。
   /// 返回建好/已有的会话 id；建不出来返回 null（调用方给错误卡，别静默）。

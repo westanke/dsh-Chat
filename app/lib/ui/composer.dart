@@ -455,7 +455,7 @@ class ComposerState extends State<Composer> {
   /// 扩展名猜类型（华为 DISPLAY_NAME 常无扩展名，见 huawei-heic-upload-report.md）。
   /// 解析逻辑在 composer_widgets.dart 的 resolvePickedImage（同库顶层函数）。
   /// 会话从「新对话」变成有 id 后，命令面板要换一份带宿主命令的清单
-  /// （IKX5MV：新对话里 `/tunnel` 派发完会话才建出来）。
+  /// （IKX5MV：新对话里斜杠命令派发完会话才建出来）。
   ///
   /// 切会话时先把当前输入存进旧会话草稿，再载入新会话草稿
   /// （对照 chat-demo drafts.ts：草稿按会话各自保留，不串台）。

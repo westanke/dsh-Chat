@@ -342,7 +342,7 @@ class _ConnectPageState extends State<ConnectPage> {
   }
 
   /// 导入配置文本：`DSH1:…` 长码直接连（有 token）或填表；`<地址>#<配对码>`
-  /// 短码自动拆进地址与配对码两格并立即配对（桥 `/tunnel` 的回复形状）。
+  /// 短码自动拆进地址与配对码两格并立即配对（桥 `/remote tunnel` 的回复形状）。
   Future<void> _importConfig() async {
     if (_busy) return;
     final text = _config.text;

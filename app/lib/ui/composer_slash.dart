@@ -231,7 +231,7 @@ extension on ComposerState {
     final sessionId = widget.sessionId;
     // 新对话没有 sessionId 也要走命令派发：命令卡先上屏，ChatState
     // ensureSessionOpen 建好会话后 execute（IKX5MV——老逻辑在这里直接
-    // return false，`/tunnel` 被当正文发给了模型）。新对话面板里还没有
+    // return false，斜杠命令被当正文发给了模型）。新对话面板里还没有
     // 宿主命令（`commands` 帧要 sessionId），用客户端功能兜底判定。
     final palette = _palette ??
         (sessionId == null ? appSlashCommands() : const <SlashCommand>[]);

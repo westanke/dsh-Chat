@@ -478,7 +478,7 @@ Future<HostConnectResult> pairDiscoveredBridge(
   );
 }
 
-/// 用一次性配对码换令牌，多候选时同样先探活、失败换地址（桥 `/tunnel` 的一行短码入口）。
+/// 用一次性配对码换令牌，多候选时同样先探活、失败换地址（桥 `/remote tunnel` 的一行短码入口）。
 ///
 /// 为什么不复用 [connectHost]：那条路要有 token；这里恰恰是**还没有 token**、
 /// 要先在选中的地址上完成配对。配对只在一条地址上做——成功了就把整张候选表
