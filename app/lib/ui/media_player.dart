@@ -34,6 +34,7 @@ import 'package:video_player/video_player.dart';
 import '../bridge/dlog.dart';
 import '../bridge/gateway.dart';
 import '../bridge/media.dart';
+import '../design/l10n.dart';
 
 /// 一次播放需要的全部材料：地址 + 请求头。
 class MediaSource {
@@ -77,7 +78,7 @@ MediaSourceResolver gatewayMediaSource(GatewayClient gateway) {
   return (ContentMediaRef ref) async {
     final token = gateway.token;
     if (token == null || token.isEmpty) {
-      throw RequestException('NO_TOKEN', '尚未配对');
+      throw RequestException('NO_TOKEN', L10n.tr('chatrender.s160'));
     }
     final resolved = await gatewayResolvePath(gateway, ref.path);
     return MediaSource(
@@ -88,9 +89,8 @@ MediaSourceResolver gatewayMediaSource(GatewayClient gateway) {
 }
 
 /// 原生异常的可读描述（日志用，不含 token）。
-String describeMediaError(Object e) => e is PlatformException
-    ? '${e.code} | ${e.message} | ${e.details}'
-    : '$e';
+String describeMediaError(Object e) =>
+    e is PlatformException ? '${e.code} | ${e.message} | ${e.details}' : '$e';
 
 /// 打开一个已解析的媒体地址，返回**已 initialize** 的控制器。
 ///

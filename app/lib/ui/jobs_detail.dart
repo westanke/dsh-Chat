@@ -13,9 +13,14 @@ extension _JobsDetail on _JobsSheetState {
     // `label` 一个文本字段，所以能显示的全文上限由它决定。
     final command = job.label.trim();
     final meta = <String>[
-      '${job.kind} · 开始于 ${formatJobTime(job.startedAt)}',
-      if (job.owner?.isNotEmpty ?? false) '发起者：${job.owner}',
-      if (job.detail?.isNotEmpty ?? false) '结束原因：${job.detail}',
+      L10n.tr('ui-schedule.s18', {
+        'kind': job.kind,
+        'time': formatJobTime(job.startedAt),
+      }),
+      if (job.owner?.isNotEmpty ?? false)
+        L10n.tr('ui-schedule.s19', {'owner': job.owner}),
+      if (job.detail?.isNotEmpty ?? false)
+        L10n.tr('ui-schedule.s20', {'detail': job.detail}),
     ].join('\n');
     return Column(
       children: [
@@ -76,7 +81,7 @@ extension _JobsDetail on _JobsSheetState {
     }
     final output = _output;
     if (output == null || output.isEmpty) {
-      return _message('这个任务还没有产生输出');
+      return _message(L10n.tr('ui-schedule.s21'));
     }
     final warn = output.truncated;
     return Column(
@@ -113,8 +118,10 @@ extension _JobsDetail on _JobsSheetState {
               Expanded(
                 child: Text(
                   warn
-                      ? '输出较长，较早的部分已被桥端裁剪，无法再取回'
-                      : '输出 ${output.output.length} 字符',
+                      ? L10n.tr('ui-schedule.s22')
+                      : L10n.tr('ui-schedule.s23', {
+                          'count': output.output.length,
+                        }),
                   style: DsTypography.caption.copyWith(
                     color: warn ? c.settingsWarnFg : c.labelTertiary,
                   ),
@@ -164,7 +171,10 @@ extension _JobsDetail on _JobsSheetState {
               ),
             ),
             if (retry != null)
-              TextButton(onPressed: retry, child: const Text('重试')),
+              TextButton(
+                onPressed: retry,
+                child: Text(L10n.tr('ui-schedule.s24')),
+              ),
           ],
         ),
       ),
@@ -182,12 +192,12 @@ extension _JobsDetail on _JobsSheetState {
             Icon(Icons.bolt_outlined, size: 36, color: c.labelTertiary),
             const SizedBox(height: 8),
             Text(
-              '这个会话没有后台任务',
+              L10n.tr('ui-schedule.s25'),
               style: DsTypography.baseStrong.copyWith(color: c.labelPrimary),
             ),
             const SizedBox(height: 4),
             Text(
-              '任务由工具在后台启动，运行中的任务会显示在这里。',
+              L10n.tr('ui-schedule.s26'),
               style: DsTypography.small.copyWith(color: c.labelTertiary),
             ),
           ],
@@ -269,7 +279,10 @@ extension _JobsDetail on _JobsSheetState {
                 TextButton(
                   key: ValueKey('job-stop-${job.id}'),
                   onPressed: _busy ? null : stop,
-                  child: Text('停止', style: TextStyle(color: c.danger)),
+                  child: Text(
+                    L10n.tr('ui-schedule.s27'),
+                    style: TextStyle(color: c.danger),
+                  ),
                 ),
               ],
             ],

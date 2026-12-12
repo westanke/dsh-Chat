@@ -7,6 +7,7 @@ library;
 
 import '../bridge/models.dart';
 import '../bridge/questions.dart';
+import '../design/l10n.dart';
 import 'tool_present.dart';
 
 /// 一条已提交的 ask 答案（resultText JSON answers 数组的元素）。
@@ -109,20 +110,25 @@ List<UserQuestion>? askQuestions(String? rawArguments) {
 ///   custom 非空计数）；
 /// - 解析失败 → 原参数摘要兜底。
 String? askSummary(ToolCallInfo call, bool Function(String callId) answerable) {
-  if (isCallRunning(call)) return '等待回答';
+  if (isCallRunning(call)) return L10n.tr('composer.s58');
   // 工具结果 error.code='ASK_CANCELLED' →「已取消」（官方 ask.cancelled；
   // TOOL_OUTCOME_UNKNOWN 等其余分类走失败态，不进这里）。
-  if (call.errorCode == 'ASK_CANCELLED') return '已取消';
+  if (call.errorCode == 'ASK_CANCELLED') return L10n.tr('composer.s59');
   final result = askResultOf(call.resultText);
   if (result != null) {
     if (result.pending) {
-      return answerable(call.callId) ? '已继续工作，仍可回答' : '已结束';
+      return answerable(call.callId)
+          ? L10n.tr('composer.s60')
+          : L10n.tr('composer.s61');
     }
     final answers = result.answers;
     if (answers != null) {
       // 官方 answeredPresentation 的 total 用答案批次数（answers.length）。
       final answered = answers.where((a) => a.answered).length;
-      return '$answered/${answers.length} 已回答';
+      return L10n.tr('composer.s62', {
+        'answered': answered,
+        'total': answers.length,
+      });
     }
   }
   return call.summary;

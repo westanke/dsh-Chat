@@ -17,6 +17,7 @@ import 'dart:convert';
 
 import '../bridge/history_page.dart';
 import '../bridge/tool_call.dart';
+import '../design/l10n.dart';
 import 'code_diff.dart';
 import 'work_steps.dart';
 
@@ -230,22 +231,26 @@ class _FileBuilder {
 
 /// 文件类型（决定图标与「图片 · PNG」这类说明文字）。
 enum ArtifactKind {
-  image('图片'),
+  image('chatrender.s151'),
   pdf('PDF'),
-  document('文档'),
-  spreadsheet('表格'),
-  slides('幻灯片'),
-  archive('压缩包'),
-  audio('音频'),
-  video('视频'),
-  web('网页'),
+  document('chatrender.s152'),
+  spreadsheet('chatrender.s4'),
+  slides('chatrender.s153'),
+  archive('chatrender.s154'),
+  audio('chatrender.s155'),
+  video('chatrender.s156'),
+  web('chatrender.s157'),
   markdown('Markdown'),
-  text('文本'),
-  other('文件');
+  text('chatrender.s158'),
+  other('chatrender.s159');
 
-  const ArtifactKind(this.label);
+  const ArtifactKind(this.keyOrLabel);
 
-  final String label;
+  /// 有对应文案键时是键名；PDF/Markdown 这类不翻译的用原词兜底。
+  final String keyOrLabel;
+
+  String get label =>
+      keyOrLabel.startsWith('chatrender.') ? L10n.tr(keyOrLabel) : keyOrLabel;
 }
 
 /// 本轮生成的一个文件。
@@ -272,10 +277,7 @@ class ArtifactFile {
 ///
 /// 已 `present` 交付的文件不在这里（那由 role=='files' 的交付卡渲染，
 /// 两张卡同时出现就重复了）。
-List<ArtifactFile> turnArtifactsOf(
-  List<ChatMessage> messages,
-  TurnRange turn,
-) {
+List<ArtifactFile> turnArtifactsOf(List<ChatMessage> messages, TurnRange turn) {
   if (turn.start < 0 || turn.end > messages.length || turn.start >= turn.end) {
     return const [];
   }
@@ -307,7 +309,8 @@ List<ArtifactFile> turnArtifactsOf(
     }
   }
   return [
-    for (final path in paths) ArtifactFile(path: path, kind: artifactKindOf(path)),
+    for (final path in paths)
+      ArtifactFile(path: path, kind: artifactKindOf(path)),
   ];
 }
 
@@ -321,19 +324,41 @@ ArtifactKind artifactKindOf(String path) {
   if (dot < 0 || dot == path.length - 1) return ArtifactKind.other;
   final ext = path.substring(dot + 1).toLowerCase();
   return switch (ext) {
-    'png' || 'jpg' || 'jpeg' || 'gif' || 'webp' || 'bmp' || 'svg' || 'heic' =>
-      ArtifactKind.image,
+    'png' ||
+    'jpg' ||
+    'jpeg' ||
+    'gif' ||
+    'webp' ||
+    'bmp' ||
+    'svg' ||
+    'heic' => ArtifactKind.image,
     'pdf' => ArtifactKind.pdf,
     'doc' || 'docx' || 'rtf' || 'odt' => ArtifactKind.document,
     'xls' || 'xlsx' || 'csv' || 'ods' => ArtifactKind.spreadsheet,
     'ppt' || 'pptx' || 'odp' || 'key' => ArtifactKind.slides,
-    'zip' || 'tar' || 'gz' || 'tgz' || '7z' || 'rar' || 'xz' => ArtifactKind.archive,
+    'zip' ||
+    'tar' ||
+    'gz' ||
+    'tgz' ||
+    '7z' ||
+    'rar' ||
+    'xz' => ArtifactKind.archive,
     'mp3' || 'wav' || 'm4a' || 'flac' || 'ogg' || 'aac' => ArtifactKind.audio,
     'mp4' || 'mov' || 'mkv' || 'webm' || 'avi' => ArtifactKind.video,
     'html' || 'htm' => ArtifactKind.web,
     'md' || 'markdown' => ArtifactKind.markdown,
-    'txt' || 'log' || 'json' || 'yaml' || 'yml' || 'xml' || 'toml' ||
-    'dart' || 'ts' || 'js' || 'py' || 'sh' => ArtifactKind.text,
+    'txt' ||
+    'log' ||
+    'json' ||
+    'yaml' ||
+    'yml' ||
+    'xml' ||
+    'toml' ||
+    'dart' ||
+    'ts' ||
+    'js' ||
+    'py' ||
+    'sh' => ArtifactKind.text,
     _ => ArtifactKind.other,
   };
 }

@@ -10,6 +10,7 @@ import '../bridge/files_frames.dart' as ff;
 import '../bridge/files_models.dart';
 import '../bridge/files_transfer.dart';
 import '../bridge/gateway.dart';
+import '../design/l10n.dart';
 
 /// 用户主动取消（不是失败，面板不该弹「操作失败」）。
 class FileOpCancelled implements Exception {
@@ -18,28 +19,28 @@ class FileOpCancelled implements Exception {
 
 /// 文件动作失败 → 用户可读中文；其余错误统一给通用失败 + 可重试。
 String fileOpErrorMessage(Object error) {
-  if (error is FileOpCancelled) return '已取消';
-  if (error is! RequestException) return '操作失败，请重试';
+  if (error is FileOpCancelled) return L10n.tr('ui-misc.s100');
+  if (error is! RequestException) return L10n.tr('ui-misc.s103');
   switch (error.code) {
     case 'FILE_404':
-      return '文件不在授权目录内';
+      return L10n.tr('ui-misc.s104');
     case 'FORBIDDEN_SCOPE':
-      return '没有文件权限';
+      return L10n.tr('ui-misc.s105');
     case 'PROTOCOL':
-      return '传输中断';
+      return L10n.tr('ui-misc.s106');
     case 'CANCELLED':
-      return '已取消';
+      return L10n.tr('ui-misc.s100');
     case 'PAYLOAD_TOO_LARGE':
-      return '文件超过单帧上限，请改用分块上传';
+      return L10n.tr('ui-misc.s107');
     case 'SHA256_MISMATCH':
-      return '文件校验失败，内容可能已损坏';
+      return L10n.tr('ui-misc.s108');
     case 'NOT_SUPPORTED':
-      return '当前主机版本不支持该文件操作';
+      return L10n.tr('ui-misc.s109');
     case 'TIMEOUT':
     case 'NOT_CONNECTED':
-      return '连接异常，请重试';
+      return L10n.tr('ui-misc.s110');
     default:
-      return '操作失败，请重试';
+      return L10n.tr('ui-misc.s103');
   }
 }
 
@@ -47,6 +48,7 @@ String fileOpErrorMessage(Object error) {
 bool fileOpWasCancelled(Object error) =>
     error is FileOpCancelled ||
     (error is RequestException && error.code == 'CANCELLED');
+
 /// 字节数的短文案（进度/回收站行用）。
 String formatFileBytes(int bytes) {
   const units = ['B', 'KB', 'MB', 'GB'];
@@ -92,8 +94,7 @@ Future<FileOpsTarget> resolveFileOpsTarget(
   return FileOpsTarget(rootId: resolved.rootId, path: resolved.path);
 }
 
-String? _preferredRoot(String? explicit, String resolved) =>
-    resolved.isNotEmpty
+String? _preferredRoot(String? explicit, String resolved) => resolved.isNotEmpty
     ? resolved
     : (explicit != null && explicit.isNotEmpty ? explicit : null);
 
@@ -105,7 +106,7 @@ Future<FileRenameResult> renameWorkspaceFile({
   String? rootId,
 }) async {
   if (!isValidFileName(newName)) {
-    throw RequestException('BAD_NAME', '文件名不合法');
+    throw RequestException('BAD_NAME', L10n.tr('ui-misc.s111'));
   }
   final target = await resolveFileOpsTarget(gateway, path);
   return ff.FileFrames(gateway).renameFile(
@@ -157,7 +158,7 @@ class FileDownloadProgress {
     if (chunk.offset != _offset) {
       throw RequestException(
         'PROTOCOL',
-        '下载块 offset 不连续：期望 $_offset，收到 ${chunk.offset}',
+        L10n.tr('ui-misc.s112', {'expected': _offset, 'actual': chunk.offset}),
       );
     }
     if (chunk.eof && chunk.sha256 != null && chunk.sha256!.isNotEmpty) {
@@ -209,16 +210,14 @@ class FileDownloadSession {
   Future<FileDownloadResult> run({
     void Function(FileDownloadProgress progress)? onProgress,
   }) async {
-    if (_running) throw StateError('FileDownloadSession 已在运行');
+    if (_running) throw StateError(L10n.tr('ui-misc.s113'));
     final done = _result;
     if (done != null) return done;
     if (_cancelRequested) throw const FileOpCancelled();
     _running = true;
     try {
-      final opened = _opened ??= await ff.FileFrames(gateway).openDownload(
-        sessionId: sessionId,
-        path: path,
-      );
+      final opened = _opened ??= await ff.FileFrames(gateway)
+          .openDownload(sessionId: sessionId, path: path);
       if (_cancelRequested) {
         await _cancelQuietly(opened.transferId);
         throw const FileOpCancelled();
@@ -229,10 +228,8 @@ class FileDownloadSession {
           await _cancelQuietly(opened.transferId);
           throw const FileOpCancelled();
         }
-        final chunk = await ff.FileFrames(gateway).readDownload(
-          opened.transferId,
-          offset: progress.offset,
-        );
+        final chunk = await ff.FileFrames(gateway)
+            .readDownload(opened.transferId, offset: progress.offset);
         progress.add(chunk);
         onProgress?.call(progress);
         if (chunk.eof) break;
@@ -240,7 +237,10 @@ class FileDownloadSession {
       if (progress.offset != opened.size) {
         throw RequestException(
           'PROTOCOL',
-          '下载大小不一致：收到 ${progress.offset}，声明 ${opened.size}',
+          L10n.tr('ui-misc.s114', {
+            'received': progress.offset,
+            'declared': opened.size,
+          }),
         );
       }
       final bytes = progress.takeBytes();
@@ -249,7 +249,7 @@ class FileDownloadSession {
           ? fileSha256Hex(bytes)
           : null;
       if (serverSha != null && serverSha.isNotEmpty && actualSha != serverSha) {
-        throw RequestException('SHA256_MISMATCH', '下载校验失败：sha256 不一致');
+        throw RequestException('SHA256_MISMATCH', L10n.tr('ui-misc.s115'));
       }
       final result = FileDownloadResult(
         name: opened.name.isEmpty ? _baseName(opened.path) : opened.name,
@@ -296,9 +296,15 @@ class UploadSlice {
 /// 把 [total] 字节按 [chunkBytes] 切成 `(index, offset, length)`；确认里的
 /// `nextOffset` 可能要求从任意偏移重发，所以实际发块仍以当前 `_sent` 为准。
 List<UploadSlice> planUploadChunks(int total, int chunkBytes) {
-  if (total < 0) throw ArgumentError.value(total, 'total', '不能为负');
+  if (total < 0) {
+    throw ArgumentError.value(total, 'total', L10n.tr('ui-misc.s116'));
+  }
   if (chunkBytes <= 0) {
-    throw ArgumentError.value(chunkBytes, 'chunkBytes', '必须大于 0');
+    throw ArgumentError.value(
+      chunkBytes,
+      'chunkBytes',
+      L10n.tr('ui-misc.s117'),
+    );
   }
   final slices = <UploadSlice>[];
   for (var offset = 0; offset < total; offset += chunkBytes) {
@@ -363,7 +369,7 @@ class FileUploadTask {
   Future<UploadCompleted> run({
     void Function(FileUploadProgress progress)? onProgress,
   }) async {
-    if (_running) throw StateError('FileUploadTask 已在运行');
+    if (_running) throw StateError(L10n.tr('ui-misc.s118'));
     final done = _completed;
     if (done != null) return done;
     if (_cancelRequested) throw const FileOpCancelled();
@@ -379,7 +385,7 @@ class FileUploadTask {
         await _cancelQuietly(opened.uploadId);
         throw RequestException(
           'PAYLOAD_TOO_LARGE',
-          '文件超过桥上限 ${opened.maxBytes} 字节',
+          L10n.tr('ui-misc.s119', {'max': opened.maxBytes}),
         );
       }
       if (_cancelRequested) {
@@ -387,7 +393,8 @@ class FileUploadTask {
         throw const FileOpCancelled();
       }
       if (total == 0) {
-        final completed = await ff.FileFrames(gateway).finishUpload(opened.uploadId);
+        final completed = await ff.FileFrames(gateway)
+            .finishUpload(opened.uploadId);
         _completed = completed;
         return completed;
       }
@@ -400,7 +407,9 @@ class FileUploadTask {
           throw const FileOpCancelled();
         }
         final offset = _sent;
-        final length = total - offset < chunkBytes ? total - offset : chunkBytes;
+        final length = total - offset < chunkBytes
+            ? total - offset
+            : chunkBytes;
         _chunkIndex = offset ~/ chunkBytes + 1;
         final slice = Uint8List.sublistView(bytes, offset, offset + length);
         UploadChunkAccepted ack;
@@ -414,7 +423,8 @@ class FileUploadTask {
         } on RequestException catch (error) {
           if (_cancelRequested) throw const FileOpCancelled();
           if (error.code != 'file-upload-offset') rethrow;
-          final status = await ff.FileFrames(gateway).uploadStatus(opened.uploadId);
+          final status = await ff.FileFrames(gateway)
+              .uploadStatus(opened.uploadId);
           final resume = status.offset;
           if (!status.isUploading ||
               resume == null ||
@@ -439,7 +449,7 @@ class FileUploadTask {
           if (next < 0 || next > total) {
             throw RequestException(
               'PROTOCOL',
-              '上传确认偏移越界：nextOffset=$next total=$total',
+              L10n.tr('ui-misc.s120', {'next': next, 'total': total}),
             );
           }
           if (next <= _sent) {
@@ -447,7 +457,11 @@ class FileUploadTask {
             if (resyncs > _kMaxUploadResyncs) {
               throw RequestException(
                 'PROTOCOL',
-                '上传连续 $_kMaxUploadResyncs 次未前进（nextOffset=$next offset=$_sent）',
+                L10n.tr('ui-misc.s121', {
+                  'max': _kMaxUploadResyncs,
+                  'next': next,
+                  'sent': _sent,
+                }),
               );
             }
           }
@@ -463,7 +477,8 @@ class FileUploadTask {
           ),
         );
       }
-      final completed = await ff.FileFrames(gateway).finishUpload(opened.uploadId);
+      final completed = await ff.FileFrames(gateway)
+          .finishUpload(opened.uploadId);
       _completed = completed;
       return completed;
     } finally {
@@ -476,6 +491,7 @@ class FileUploadTask {
     final id = _opened?.uploadId;
     if (id != null) await _cancelQuietly(id);
   }
+
   Future<void> _cancelQuietly(String uploadId) async {
     try {
       await ff.FileFrames(gateway).cancelUpload(uploadId);
@@ -483,6 +499,7 @@ class FileUploadTask {
       // 幂等：连接已断时取消帧发不出去，本地状态仍然是已取消。
     }
   }
+
   int _pickChunkBytes(UploadOpenResult opened) {
     var size = opened.chunkBytes > 0 ? opened.chunkBytes : 256 * 1024;
     final cap = maxChunkBytes;
@@ -492,6 +509,7 @@ class FileUploadTask {
     return size < 1 ? 1 : size;
   }
 }
+
 String _baseName(String path) {
   final slash = path.lastIndexOf('/');
   return slash < 0 ? path : path.substring(slash + 1);

@@ -8,6 +8,8 @@
 /// - 身份一律用 `inboxId`（同文本可排两条）。
 library;
 
+import '../design/l10n.dart';
+
 /// 能力位：没有它时整块队列 UI 隐藏，也不发帧（老桥回 UNKNOWN_TYPE）。
 const String queueCapability = 'mobile-queue-v1';
 
@@ -78,4 +80,4 @@ class QueueEntry {
 
 /// 队列条目状态词（气泡/管理面板共用）。
 String queueSlotLabel(QueueEntry entry) =>
-    entry.isNextStep ? '下一步插话' : '本轮结束后发送';
+    entry.isNextStep ? L10n.tr('bridge-net.s63') : L10n.tr('bridge-net.s64');

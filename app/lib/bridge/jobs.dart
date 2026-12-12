@@ -17,6 +17,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../design/l10n.dart';
 import 'gateway.dart';
 
 /// 桥侧任务状态（`JobInfo.status` 的线值）。
@@ -24,20 +25,21 @@ import 'gateway.dart';
 /// [unknown] 是防御口：桥只发前五种，遇到未登记状态时按「已结束」归组，
 /// 而不是让它永远占着「运行中」的计数。
 enum JobStatus {
-  running('running', '运行中'),
-  stopping('stopping', '停止中'),
-  completed('completed', '已完成'),
-  killed('killed', '已终止'),
-  failed('failed', '失败'),
-  unknown('unknown', '未知');
+  running('running', 'bridge-feat.s118'),
+  stopping('stopping', 'bridge-feat.s119'),
+  completed('completed', 'bridge-feat.s120'),
+  killed('killed', 'bridge-feat.s121'),
+  failed('failed', 'bridge-feat.s29'),
+  unknown('unknown', 'bridge-feat.s25');
 
-  const JobStatus(this.wire, this.label);
+  const JobStatus(this.wire, this._labelKey);
 
   /// 协议线值。
   final String wire;
+  final String _labelKey;
 
-  /// 中文状态名（面板展示用）。
-  final String label;
+  /// 本地化状态名（面板展示用）。
+  String get label => L10n.tr(_labelKey);
 
   static JobStatus fromWire(Object? raw) {
     final value = raw is String ? raw : '';
@@ -204,14 +206,18 @@ class JobOutput {
 
 /// 任务列表 / 输出的协议错误 → 用户能照着做的一句话。
 String jobErrorMessage(RequestException e) => switch (e.code) {
-  'NOT_FOUND' || 'JOB_NOT_FOUND' => '任务不存在，可能已被清理',
-  'SESSION_NOT_FOUND' => '会话不存在或无权访问',
-  'UPSTREAM_UNAVAILABLE' => '桥端任务服务暂时不可用，请稍后重试',
-  'MISSING_PARAMS' || 'BAD_REQUEST' => '请求参数不正确（${e.message}）',
-  'NOT_CONNECTED' => '连接未建立，请检查网络后重试',
-  'TIMEOUT' => '请求超时，请重试',
-  'NO_SESSION' => '尚未选择会话',
-  _ => e.message.isEmpty ? '任务操作失败（${e.code}）' : e.message,
+  'NOT_FOUND' || 'JOB_NOT_FOUND' => L10n.tr('bridge-feat.s122'),
+  'SESSION_NOT_FOUND' => L10n.tr('bridge-feat.s123'),
+  'UPSTREAM_UNAVAILABLE' => L10n.tr('bridge-feat.s124'),
+  'MISSING_PARAMS' ||
+  'BAD_REQUEST' => L10n.tr('bridge-feat.s125', {'message': e.message}),
+  'NOT_CONNECTED' => L10n.tr('bridge-feat.s126'),
+  'TIMEOUT' => L10n.tr('bridge-feat.s127'),
+  'NO_SESSION' => L10n.tr('bridge-feat.s128'),
+  _ =>
+    e.message.isEmpty
+        ? L10n.tr('bridge-feat.s129', {'code': e.code})
+        : e.message,
 };
 
 /// 任务时间的人话展示：今天 14:05 / 昨天 09:12 / 11月27日 18:40。
@@ -226,10 +232,21 @@ String formatJobTime(int epochMs, {DateTime? now}) {
   final today = DateTime(n.year, n.month, n.day);
   final day = DateTime(t.year, t.month, t.day);
   final diff = today.difference(day).inDays;
-  if (diff == 0) return '今天 $hm';
-  if (diff == 1) return '昨天 $hm';
-  if (t.year == n.year) return '${t.month}月${t.day}日 $hm';
-  return '${t.year}年${t.month}月${t.day}日 $hm';
+  if (diff == 0) return L10n.tr('bridge-feat.s130', {'time': hm});
+  if (diff == 1) return L10n.tr('bridge-feat.s131', {'time': hm});
+  if (t.year == n.year) {
+    return L10n.tr('bridge-feat.s132', {
+      'month': t.month,
+      'day': t.day,
+      'time': hm,
+    });
+  }
+  return L10n.tr('bridge-feat.s133', {
+    'year': t.year,
+    'month': t.month,
+    'day': t.day,
+    'time': hm,
+  });
 }
 
 int? _intOf(Object? raw) {
@@ -360,7 +377,9 @@ class JobsController extends ChangeNotifier {
     } on RequestException catch (e) {
       if (!_disposed && sid == _sessionId) _error = jobErrorMessage(e);
     } catch (e) {
-      if (!_disposed && sid == _sessionId) _error = '任务列表加载失败：$e';
+      if (!_disposed && sid == _sessionId) {
+        _error = L10n.tr('bridge-feat.s134', {'error': e});
+      }
     } finally {
       _refreshing = false;
       _loading = false;
@@ -377,7 +396,9 @@ class JobsController extends ChangeNotifier {
   /// 大任务输出可能上百 KB，用 60s 超时而不是通用的 30s。
   Future<JobOutput> output(String jobId, {int? cursor}) async {
     final sid = _sessionId;
-    if (sid == null) throw RequestException('NO_SESSION', '尚未选择会话');
+    if (sid == null) {
+      throw RequestException('NO_SESSION', L10n.tr('bridge-feat.s128'));
+    }
     final data = await gateway.requestWithTimeout('job-output', {
       'sessionId': sid,
       'jobId': jobId,

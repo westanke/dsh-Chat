@@ -104,8 +104,7 @@ class _ComposerBarState extends State<_ComposerBar>
 
   /// 展开态：有文字或有待发图片。空输入一律单行收起。
   bool get _expanded =>
-      widget.controller.text.trim().isNotEmpty ||
-      widget.hasPendingImages;
+      widget.controller.text.trim().isNotEmpty || widget.hasPendingImages;
 
   @override
   void initState() {
@@ -199,12 +198,12 @@ class _ComposerBarState extends State<_ComposerBar>
           hintText:
               _speechStatus ??
               (!widget.enabled
-                  ? '未连接到 bridge'
+                  ? L10n.tr('composer.s48')
                   : widget.answering
-                  ? '直接回答上面的提问…'
+                  ? L10n.tr('composer.s49')
                   : widget.streaming
-                  ? '生成中 · 可直接插话'
-                  : '给 DSH 发消息…'),
+                  ? L10n.tr('composer.s50')
+                  : L10n.tr('composer.s51')),
           hintStyle: DsTypography.inputPlaceholder.copyWith(
             color: c.inputHintText,
           ),
@@ -246,7 +245,7 @@ class _ComposerBarState extends State<_ComposerBar>
           Padding(
             padding: const EdgeInsets.only(right: 2),
             child: Tooltip(
-              message: '展开编辑',
+              message: L10n.tr('composer.s52'),
               child: _RoundIconButton(
                 colors: c,
                 filled: false,
@@ -313,10 +312,7 @@ class _ComposerBarState extends State<_ComposerBar>
       mainAxisSize: MainAxisSize.min,
       children: [
         if (widget.showSchedule) ...[
-          _ComposerScheduleKey(
-            colors: c,
-            onTap: widget.onOpenSchedule,
-          ),
+          _ComposerScheduleKey(colors: c, onTap: widget.onOpenSchedule),
           const SizedBox(width: DsSpacing.composerButtonGap),
         ],
         ComposerUsageRing(
@@ -423,22 +419,21 @@ Future<bool?> confirmFullPermission(BuildContext context, DsColors c) {
     context: context,
     builder: (context) => AlertDialog(
       backgroundColor: c.settingsSurface,
-      title: const Text('切换到完全权限？'),
-      content: const Text('该档位不受沙箱限制，代理可以直接执行任何操作。'),
+      title: Text(L10n.tr('composer.s53')),
+      content: Text(L10n.tr('composer.s54')),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('取消'),
+          child: Text(L10n.tr('composer.s55')),
         ),
         TextButton(
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('确认切换'),
+          child: Text(L10n.tr('composer.s18')),
         ),
       ],
     ),
   );
 }
-
 
 /// 输入条右侧的定时任务入口：浅黄小时钟，和上下文环同排。
 class _ComposerScheduleKey extends StatelessWidget {
@@ -452,7 +447,7 @@ class _ComposerScheduleKey extends StatelessWidget {
     final c = colors;
     return Semantics(
       button: true,
-      label: '定时任务',
+      label: L10n.tr('composer.s56'),
       excludeSemantics: true,
       child: Material(
         color: c.chatStatusWarn.withValues(alpha: DsSpacing.statusTintAlpha),

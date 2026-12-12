@@ -8,10 +8,9 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
-Future<void> openImageViewer(
-  BuildContext context, {
-  required Uint8List bytes,
-}) {
+import '../design/l10n.dart';
+
+Future<void> openImageViewer(BuildContext context, {required Uint8List bytes}) {
   return Navigator.of(context).push(
     PageRouteBuilder<void>(
       // 淡入 + 黑底：比 MaterialPageRoute 更像图片查看器（无 AppBar 走廊感）。
@@ -96,7 +95,7 @@ class _ImageViewerPageState extends State<_ImageViewerPage> {
                 padding: const EdgeInsets.all(8),
                 child: IconButton(
                   icon: const Icon(Icons.close, color: Colors.white70),
-                  tooltip: '关闭',
+                  tooltip: L10n.tr('chatrender.s80'),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ),

@@ -10,6 +10,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 
 class SessionsDrawerFooter extends StatelessWidget {
   const SessionsDrawerFooter({
@@ -49,7 +50,7 @@ class SessionsDrawerFooter extends StatelessWidget {
     final host = uri?.host ?? '';
     if (host.isEmpty) return raw;
     if (host == '127.0.0.1' || host == 'localhost' || host == '::1') {
-      return 'iroh 隧道';
+      return L10n.tr('sessions.s71');
     }
     // IPv6 主机名里全是冒号，按 ':' 切会把地址切成 `[2409` 这种断片
     // （真机反馈 2026-12-12）。压成 `[首段:…:末段]` 才认得出是哪个地址。
@@ -152,7 +153,7 @@ class SessionsDrawerFooter extends StatelessWidget {
                     // 抽屉这种东西，不放占位假入口。两颗按钮是不同入口：
                     // 「切换主机」= 主机列表，「设置」= 设置页。
                     IconButton(
-                      tooltip: '切换主机',
+                      tooltip: L10n.tr('sessions.s72'),
                       padding: EdgeInsets.zero,
                       visualDensity: VisualDensity.compact,
                       constraints: const BoxConstraints.tightFor(
@@ -170,7 +171,7 @@ class SessionsDrawerFooter extends StatelessWidget {
                       },
                     ),
                     IconButton(
-                      tooltip: '设置',
+                      tooltip: L10n.tr('sessions.s73'),
                       padding: EdgeInsets.zero,
                       visualDensity: VisualDensity.compact,
                       constraints: const BoxConstraints.tightFor(

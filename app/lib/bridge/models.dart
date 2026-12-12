@@ -6,6 +6,8 @@
 /// 已拆到 history_page.dart（宪法 §7 单文件 ≤500 行），经下方 export 继续暴露。
 library;
 
+import '../design/l10n.dart';
+
 export 'content.dart';
 export 'media.dart';
 export 'history_page.dart';
@@ -85,7 +87,9 @@ class DshSession {
   String get displayTitle {
     final t = title;
     if (t != null && t.isNotEmpty) return t;
-    return blank ? '新对话' : '会话 $id';
+    return blank
+        ? L10n.tr('bridge-core.s15')
+        : L10n.tr('bridge-core.s102', {'id': id});
   }
 }
 
@@ -158,7 +162,9 @@ class MessageDelta {
     name: d['name'] is String && (d['name'] as String).isNotEmpty
         ? d['name'] as String
         : null,
-    argumentsDelta: d['argumentsDelta'] is String ? d['argumentsDelta'] as String : null,
+    argumentsDelta: d['argumentsDelta'] is String
+        ? d['argumentsDelta'] as String
+        : null,
     arguments: d['arguments'] is String ? d['arguments'] as String : null,
   );
 }
@@ -219,14 +225,18 @@ class ToolCallOutcome {
   final Map<String, dynamic>? meta;
 
   factory ToolCallOutcome.from(Map<String, dynamic> d) {
-    final message = d['message'] is Map ? d['message'] as Map<String, dynamic> : const {};
+    final message = d['message'] is Map
+        ? d['message'] as Map<String, dynamic>
+        : const {};
     final callId = () {
       final direct = d['callId'];
       if (direct is String && direct.isNotEmpty) return direct;
       final source = message['source'] is Map
           ? (message['source'] as Map)['callId']
           : null;
-      return source is String ? source : (message['toolCallId'] ?? '') as String;
+      return source is String
+          ? source
+          : (message['toolCallId'] ?? '') as String;
     }();
     final error = d['error'] is Map ? d['error'] as Map : const {};
     final code = error['code'];
@@ -295,11 +305,7 @@ class MessageCommitted {
 /// [cwd] 是授权根内相对路径（WirePath），'' = 会话目录就是根。
 /// [label] 仅 UI 显示（sheet 候选组装），协议层不解释。
 class SessionLocation {
-  const SessionLocation({
-    this.rootId,
-    required this.cwd,
-    required this.label,
-  });
+  const SessionLocation({this.rootId, required this.cwd, required this.label});
 
   final String? rootId;
   final String cwd;
@@ -340,19 +346,14 @@ class DshDirectoryPage {
   final List<DshFileEntry> entries;
   final String? nextCursor;
 
-  factory DshDirectoryPage.fromJson(Map<String, dynamic> j) =>
-      DshDirectoryPage(
-        rootId: (j['rootId'] ?? '') as String,
-        path: (j['path'] ?? '') as String,
-        nextCursor: j['nextCursor'] as String?,
-        entries: (j['entries'] as List? ?? const [])
-            .map(
-              (e) => DshFileEntry.fromJson(
-                Map<String, dynamic>.from(e as Map),
-              ),
-            )
-            .toList(),
-      );
+  factory DshDirectoryPage.fromJson(Map<String, dynamic> j) => DshDirectoryPage(
+    rootId: (j['rootId'] ?? '') as String,
+    path: (j['path'] ?? '') as String,
+    nextCursor: j['nextCursor'] as String?,
+    entries: (j['entries'] as List? ?? const [])
+        .map((e) => DshFileEntry.fromJson(Map<String, dynamic>.from(e as Map)))
+        .toList(),
+  );
 }
 
 /// session-waited 应答的 wait 体（DSH 0.2.2 session/wait，桥 API.md:791 /

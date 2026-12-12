@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../bridge/gateway.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'file_actions.dart';
 import 'md_view.dart';
 import 'window_class.dart';
@@ -78,7 +79,7 @@ class _MdViewerPageState extends State<MdViewerPage> {
     } on Exception catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = '读取失败：$e';
+        _error = L10n.tr('chatrender.s71', {'e': e});
         _loading = false;
       });
     }
@@ -140,7 +141,10 @@ class _MdViewerPageState extends State<MdViewerPage> {
                         style: DsTypography.small.copyWith(color: c.danger),
                       ),
                       const SizedBox(height: 12),
-                      TextButton(onPressed: _load, child: const Text('重试')),
+                      TextButton(
+                        onPressed: _load,
+                        child: Text(L10n.tr('chatrender.s2')),
+                      ),
                     ],
                   ),
                 ),

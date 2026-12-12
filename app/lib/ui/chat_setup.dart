@@ -10,6 +10,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../design/l10n.dart';
 import '../bridge/capabilities.dart';
 import '../bridge/capability_gate.dart';
 import '../bridge/gateway.dart';
@@ -63,9 +64,8 @@ Future<bool> pickSessionPreset(
   final presets = await state.loadAgentPresets();
   if (presets == null || !context.mounted) return false;
   if (presets.isEmpty) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('当前桥没有可用的模式')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(L10n.tr('chatui.s32'))));
     return false;
   }
   final picked = await showPresetSheet(
@@ -89,9 +89,7 @@ Future<bool> pickSessionPreset(
     if (!context.mounted) return false;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          e.code == 'HTTP_409' ? '已锁定，仅空白会话可切换' : e.message,
-        ),
+        content: Text(e.code == 'HTTP_409' ? L10n.tr('chatui.s33') : e.message),
       ),
     );
     return false;

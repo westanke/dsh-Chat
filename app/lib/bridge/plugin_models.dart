@@ -12,16 +12,21 @@
 /// `toJson()` 原样回写 `raw`，未识别字段不丢。
 library;
 
-enum PluginUpdateStep {
-  checking('checking', '检查新版本'),
-  removing('removing', '移除旧版本'),
-  installing('installing', '安装新版本'),
-  restoring('restoring', '恢复旧版本'),
-  unknown('unknown', '未知步骤');
+import '../design/l10n.dart';
 
-  const PluginUpdateStep(this.wire, this.label);
+enum PluginUpdateStep {
+  checking('checking', 'bridge-feat.s17'),
+  removing('removing', 'bridge-feat.s18'),
+  installing('installing', 'bridge-feat.s19'),
+  restoring('restoring', 'bridge-feat.s20'),
+  unknown('unknown', 'bridge-feat.s21');
+
+  const PluginUpdateStep(this.wire, this._labelKey);
   final String wire;
-  final String label;
+  final String _labelKey;
+
+  /// 本地化名称（列表行直接用）。
+  String get label => L10n.tr(_labelKey);
 
   static PluginUpdateStep fromWire(Object? raw) =>
       _enumFromWire(values, (v) => v.wire, raw, unknown);
@@ -32,14 +37,17 @@ enum PluginUpdateStep {
 /// 注意与 [PluginUpdateStep] 不是一套词：外层是名词式 check/remove/install，
 /// 推送是进行式 checking/removing/installing。
 enum PluginUpdatePhase {
-  check('check', '检查'),
-  remove('remove', '移除'),
-  install('install', '安装'),
-  unknown('unknown', '未知');
+  check('check', 'bridge-feat.s22'),
+  remove('remove', 'bridge-feat.s23'),
+  install('install', 'bridge-feat.s24'),
+  unknown('unknown', 'bridge-feat.s25');
 
-  const PluginUpdatePhase(this.wire, this.label);
+  const PluginUpdatePhase(this.wire, this._labelKey);
   final String wire;
-  final String label;
+  final String _labelKey;
+
+  /// 本地化名称（列表行直接用）。
+  String get label => L10n.tr(_labelKey);
 
   static PluginUpdatePhase fromWire(Object? raw) =>
       _enumFromWire(values, (v) => v.wire, raw, unknown);
@@ -50,16 +58,19 @@ enum PluginUpdatePhase {
 /// `restart-required` 要提示重启 DSH 再重查目录（API.md:1230）；出现在 `restore`
 /// 里的 `failed` 表示「旧版本也没了」（API.md:1232-1233）。
 enum PluginApplication {
-  applied('applied', '已生效'),
-  restartRequired('restart-required', '需重启生效'),
-  overridden('overridden', '被覆盖'),
-  failed('failed', '失败'),
-  cancelled('cancelled', '已取消'),
-  unknown('unknown', '未知状态');
+  applied('applied', 'bridge-feat.s26'),
+  restartRequired('restart-required', 'bridge-feat.s27'),
+  overridden('overridden', 'bridge-feat.s28'),
+  failed('failed', 'bridge-feat.s29'),
+  cancelled('cancelled', 'bridge-feat.s30'),
+  unknown('unknown', 'bridge-feat.s31');
 
-  const PluginApplication(this.wire, this.label);
+  const PluginApplication(this.wire, this._labelKey);
   final String wire;
-  final String label;
+  final String _labelKey;
+
+  /// 本地化名称（列表行直接用）。
+  String get label => L10n.tr(_labelKey);
 
   static PluginApplication fromWire(Object? raw) =>
       _enumFromWire(values, (v) => v.wire, raw, unknown);
@@ -67,14 +78,17 @@ enum PluginApplication {
 
 /// 变更发生在哪个阶段（`ChangeResult.stage`）。
 enum ChangeStage {
-  install('install', '安装'),
-  enable('enable', '启用'),
-  remove('remove', '移除'),
-  unknown('unknown', '未知阶段');
+  install('install', 'bridge-feat.s24'),
+  enable('enable', 'bridge-feat.s32'),
+  remove('remove', 'bridge-feat.s23'),
+  unknown('unknown', 'bridge-feat.s33');
 
-  const ChangeStage(this.wire, this.label);
+  const ChangeStage(this.wire, this._labelKey);
   final String wire;
-  final String label;
+  final String _labelKey;
+
+  /// 本地化名称（列表行直接用）。
+  String get label => L10n.tr(_labelKey);
 
   static ChangeStage fromWire(Object? raw) =>
       _enumFromWire(values, (v) => v.wire, raw, unknown);
@@ -233,12 +247,14 @@ class ChangeResult {
     if (needsRestart) {
       final reason = restartReason;
       return reason == null || reason.isEmpty
-          ? '需重启 DSH 后生效'
-          : '需重启 DSH 后生效（$reason）';
+          ? L10n.tr('bridge-feat.s34')
+          : L10n.tr('bridge-feat.s35', {'reason': reason});
     }
     if (failed) {
       final detail = error?.displayText ?? '';
-      return detail.isEmpty ? '失败' : '失败：$detail';
+      return detail.isEmpty
+          ? L10n.tr('bridge-feat.s29')
+          : L10n.tr('bridge-feat.s36', {'detail': detail});
     }
     return application.label;
   }
@@ -375,13 +391,13 @@ class PluginInspection {
   List<Map<String, dynamic>> get registries => _mapList(raw['registries']);
 
   String get problemLabel => switch (problem) {
-    'invalid-spec' => '插件描述不合法',
-    'already-installed' => '已经装过了',
-    'not-found' => '源里找不到这个包',
-    'not-a-package' => '不是 npm 包',
-    'not-a-bundle' => '不是插件包（bundle）',
-    'network' => '访问插件源失败',
-    _ => reason.isNotEmpty ? reason : '无法解析这个插件',
+    'invalid-spec' => L10n.tr('bridge-feat.s37'),
+    'already-installed' => L10n.tr('bridge-feat.s38'),
+    'not-found' => L10n.tr('bridge-feat.s39'),
+    'not-a-package' => L10n.tr('bridge-feat.s40'),
+    'not-a-bundle' => L10n.tr('bridge-feat.s41'),
+    'network' => L10n.tr('bridge-feat.s42'),
+    _ => reason.isNotEmpty ? reason : L10n.tr('bridge-feat.s43'),
   };
 
   Map<String, dynamic> toJson() => Map<String, dynamic>.from(raw);

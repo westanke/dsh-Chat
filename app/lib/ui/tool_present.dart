@@ -18,6 +18,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 
 import '../bridge/models.dart';
+import '../design/l10n.dart';
 
 /// 官方 activityKind：内核工具名归一后的活动类别。
 enum ToolActivityKind {
@@ -89,56 +90,56 @@ IconData toolIcon(ToolActivityKind kind) => switch (kind) {
 
 /// 「正在…」词表（运行中过程组标题，按最新 running 调用的 kind）。
 const Map<ToolActivityKind, String> _runningLabel = {
-  ToolActivityKind.thinking: '正在分析请求',
-  ToolActivityKind.read: '正在读取文件',
-  ToolActivityKind.readImage: '正在读取图片',
-  ToolActivityKind.write: '正在写入文件',
-  ToolActivityKind.search: '正在搜索代码',
-  ToolActivityKind.edit: '正在编辑文件',
-  ToolActivityKind.commands: '正在运行命令',
-  ToolActivityKind.code: '正在运行代码',
-  ToolActivityKind.webSearch: '正在搜索网页',
-  ToolActivityKind.webFetch: '正在访问网页',
-  ToolActivityKind.subagents: '正在协调子智能体',
-  ToolActivityKind.plan: '正在更新计划',
-  ToolActivityKind.questions: '等待你的操作',
-  ToolActivityKind.tools: '正在调用工具',
+  ToolActivityKind.thinking: 'chatrender.s24',
+  ToolActivityKind.read: 'chatrender.s25',
+  ToolActivityKind.readImage: 'chatrender.s26',
+  ToolActivityKind.write: 'chatrender.s27',
+  ToolActivityKind.search: 'chatrender.s28',
+  ToolActivityKind.edit: 'chatrender.s29',
+  ToolActivityKind.commands: 'chatrender.s30',
+  ToolActivityKind.code: 'chatrender.s31',
+  ToolActivityKind.webSearch: 'chatrender.s32',
+  ToolActivityKind.webFetch: 'chatrender.s33',
+  ToolActivityKind.subagents: 'chatrender.s34',
+  ToolActivityKind.plan: 'chatrender.s35',
+  ToolActivityKind.questions: 'chatrender.s36',
+  ToolActivityKind.tools: 'chatrender.s37',
 };
 
 /// preparing 词表（running 调用还没拿到 arguments 时的近似态；
 /// 官方无 thinking 变体，缺项回退 prepare.tools「准备调用工具」）。
 const Map<ToolActivityKind, String> _preparingLabel = {
-  ToolActivityKind.read: '准备读取文件',
-  ToolActivityKind.readImage: '准备读取图片',
-  ToolActivityKind.write: '准备写入文件',
-  ToolActivityKind.search: '准备搜索代码',
-  ToolActivityKind.edit: '准备编辑文件',
-  ToolActivityKind.commands: '准备运行命令',
-  ToolActivityKind.code: '准备运行代码',
-  ToolActivityKind.webSearch: '准备搜索网页',
-  ToolActivityKind.webFetch: '准备访问网页',
-  ToolActivityKind.subagents: '准备协调子智能体',
-  ToolActivityKind.plan: '准备更新计划',
-  ToolActivityKind.questions: '准备提问',
-  ToolActivityKind.tools: '准备调用工具',
+  ToolActivityKind.read: 'chatrender.s38',
+  ToolActivityKind.readImage: 'chatrender.s39',
+  ToolActivityKind.write: 'chatrender.s40',
+  ToolActivityKind.search: 'chatrender.s41',
+  ToolActivityKind.edit: 'chatrender.s42',
+  ToolActivityKind.commands: 'chatrender.s43',
+  ToolActivityKind.code: 'chatrender.s44',
+  ToolActivityKind.webSearch: 'chatrender.s45',
+  ToolActivityKind.webFetch: 'chatrender.s46',
+  ToolActivityKind.subagents: 'chatrender.s47',
+  ToolActivityKind.plan: 'chatrender.s48',
+  ToolActivityKind.questions: 'chatrender.s49',
+  ToolActivityKind.tools: 'chatrender.s50',
 };
 
 /// done 词表（完成组标题，按 kind 聚合）。
 const Map<ToolActivityKind, String> _doneLabel = {
-  ToolActivityKind.thinking: '已完成分析',
-  ToolActivityKind.read: '已读取文件',
-  ToolActivityKind.readImage: '已读取图片',
-  ToolActivityKind.write: '已写入文件',
-  ToolActivityKind.search: '已搜索代码',
-  ToolActivityKind.edit: '修改了文件',
-  ToolActivityKind.commands: '执行了命令',
-  ToolActivityKind.code: '运行了代码',
-  ToolActivityKind.webSearch: '已搜索网页',
-  ToolActivityKind.webFetch: '已访问网页',
-  ToolActivityKind.subagents: '已协调子智能体',
-  ToolActivityKind.plan: '更新了计划',
-  ToolActivityKind.questions: '向用户提出了问题',
-  ToolActivityKind.tools: '已调用工具',
+  ToolActivityKind.thinking: 'chatrender.s51',
+  ToolActivityKind.read: 'chatrender.s52',
+  ToolActivityKind.readImage: 'chatrender.s53',
+  ToolActivityKind.write: 'chatrender.s54',
+  ToolActivityKind.search: 'chatrender.s55',
+  ToolActivityKind.edit: 'chatrender.s56',
+  ToolActivityKind.commands: 'chatrender.s57',
+  ToolActivityKind.code: 'chatrender.s58',
+  ToolActivityKind.webSearch: 'chatrender.s59',
+  ToolActivityKind.webFetch: 'chatrender.s60',
+  ToolActivityKind.subagents: 'chatrender.s61',
+  ToolActivityKind.plan: 'chatrender.s62',
+  ToolActivityKind.questions: 'chatrender.s63',
+  ToolActivityKind.tools: 'chatrender.s64',
 };
 
 /// 折叠行摘要的取参键序（官方 SUMMARY_KEYS，按 kind 挑参数）。
@@ -253,10 +254,14 @@ ExitStatus? parseExitStatus(String? text) {
 /// **exit 0 / 无标记不出徽标**（官方 terminalFailed 判据）。
 String? exitBadgeLabel(ExitStatus? status) {
   if (status == null) return null;
-  if (status.signal != null) return '信号 ${status.signal}';
-  if (status.noExit) return '未正常退出';
+  if (status.signal != null) {
+    return L10n.tr('chatrender.s65', {'signal': status.signal});
+  }
+  if (status.noExit) return L10n.tr('chatrender.s66');
   final code = status.exitCode;
-  if (code != null && code != 0) return '退出码 $code';
+  if (code != null && code != 0) {
+    return L10n.tr('chatrender.s67', {'code': code});
+  }
   return null;
 }
 
@@ -361,7 +366,9 @@ String processGroupTitle(
   String? reasoningHint,
 }) {
   final calls = group.toolCalls;
-  if (calls.isEmpty) return _doneLabel[ToolActivityKind.thinking]!;
+  if (calls.isEmpty) {
+    return L10n.tr(_doneLabel[ToolActivityKind.thinking]!);
+  }
   ToolCallInfo? running;
   for (final call in calls) {
     if (isToolRowLive(call)) running = call;
@@ -370,9 +377,11 @@ String processGroupTitle(
     final kind = activityKind(running.name);
     // preparing 判定真数据驱动：流式行带 preparing 标记（桥 fdb85da）；
     // 历史路径 running 行 rawArguments==null 时保留近似回退。
-    final label = running.preparing || running.rawArguments == null
-        ? (_preparingLabel[kind] ?? _preparingLabel[ToolActivityKind.tools]!)
-        : _runningLabel[kind]!;
+    final label = L10n.tr(
+      running.preparing || running.rawArguments == null
+          ? (_preparingLabel[kind] ?? _preparingLabel[ToolActivityKind.tools]!)
+          : _runningLabel[kind]!,
+    );
     if (!liveDetail) return label;
     final detail = liveDetailText(group) ?? reasoningDetailOf(reasoningHint);
     return detail == null ? label : '$label · $detail';
@@ -392,14 +401,16 @@ String _completedTitle(List<ToolCallInfo> calls) {
     firstIndex.putIfAbsent(kind, () => i);
     counts[kind] = (counts[kind] ?? 0) + 1;
   }
-  if (counts.isEmpty) return _doneLabel[ToolActivityKind.thinking]!;
+  if (counts.isEmpty) {
+    return L10n.tr(_doneLabel[ToolActivityKind.thinking]!);
+  }
   final kinds = counts.keys.toList()
     ..sort((a, b) {
       final byCount = (counts[b] ?? 0).compareTo(counts[a] ?? 0);
       if (byCount != 0) return byCount;
       return (firstIndex[a] ?? 0).compareTo(firstIndex[b] ?? 0);
     });
-  final top = kinds.take(3).map((k) => _doneLabel[k]!).toList();
+  final top = kinds.take(3).map((k) => L10n.tr(_doneLabel[k]!)).toList();
   String title;
   if (top.length == 1) {
     title = top.first;
@@ -408,9 +419,9 @@ String _completedTitle(List<ToolCallInfo> calls) {
     if (second.startsWith('已') && top.first.startsWith('已')) {
       second = second.substring(1);
     }
-    title = '${top.first}并$second';
+    title = L10n.tr('chatrender.s69', {'first': top.first, 'second': second});
   } else {
     title = top.join('，');
   }
-  return kinds.length > 3 ? '$title等' : title;
+  return kinds.length > 3 ? L10n.tr('chatrender.s70', {'title': title}) : title;
 }

@@ -159,7 +159,7 @@ class _PendingImageTile extends StatelessWidget {
                   onTap: onRemove,
                   child: Semantics(
                     button: true,
-                    label: '移除 ${image.name}',
+                    label: L10n.tr('composer.s57', {'name': image.name}),
                     child: Container(
                       width: DsSpacing.composerImageRemoveSize,
                       height: DsSpacing.composerImageRemoveSize,
@@ -168,11 +168,7 @@ class _PendingImageTile extends StatelessWidget {
                         color: const Color(0x99000000),
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(
-                        Icons.close,
-                        size: 12,
-                        color: colors.onBrand,
-                      ),
+                      child: Icon(Icons.close, size: 12, color: colors.onBrand),
                     ),
                   ),
                 ),
@@ -246,7 +242,9 @@ class _PendingAttachmentStrip extends StatelessWidget {
                       '${attachmentSizeLabel(attachments[i].bytes.length)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: DsTypography.small.copyWith(color: c.labelSecondary),
+                      style: DsTypography.small.copyWith(
+                        color: c.labelSecondary,
+                      ),
                     ),
                   ),
                   const SizedBox(width: DsSpacing.chipIconGap),

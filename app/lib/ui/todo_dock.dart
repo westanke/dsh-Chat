@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../bridge/projections.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 
 /// 任务条摘要（纯逻辑，单测直接构造 TodoItem 断言）。
 ///
@@ -61,10 +62,10 @@ class TodoDockSummary {
     }
     final complete = done == todos.length;
     final label = complete
-        ? '全部完成'
+        ? L10n.tr('ui-misc.s28')
         : running && current != null && current.isInProgress
-        ? '正在：${current.content}'
-        : '下一步：${current?.content ?? '继续'}';
+        ? L10n.tr('ui-misc.s29', {'content': current.content})
+        : L10n.tr('ui-misc.s30', {'content': current?.content ?? "继续"});
     return TodoDockSummary(
       total: todos.length,
       done: done,

@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../bridge/models.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'chat_state.dart';
 import 'drawer_filter_bar.dart';
 import 'drawer_org_widgets.dart';
@@ -185,7 +186,7 @@ class DrawerOrgBody extends StatelessWidget {
         ...leading,
         if (pinned.isNotEmpty) ...[
           DrawerOrgHeader(
-            label: '置顶',
+            label: L10n.tr('sessions.s2'),
             count: pinned.length,
             colors: colors,
             icon: Icons.push_pin_outlined,
@@ -250,7 +251,11 @@ class DrawerOrgBody extends StatelessWidget {
 
   List<Widget> _archivedWidgets(List<DshSession> visible) {
     return [
-      DrawerOrgHeader(label: '已归档', count: visible.length, colors: colors),
+      DrawerOrgHeader(
+        label: L10n.tr('sessions.s78'),
+        count: visible.length,
+        colors: colors,
+      ),
       if (state.loadingArchived)
         Padding(
           padding: const EdgeInsets.symmetric(
@@ -276,7 +281,7 @@ class DrawerOrgBody extends StatelessWidget {
             DsSpacing.drawerItemPadV,
           ),
           child: Text(
-            '暂无已归档会话',
+            L10n.tr('sessions.s102'),
             style: DsTypography.small.copyWith(color: colors.drawerGroupLabel),
           ),
         )
@@ -290,8 +295,10 @@ class DrawerOrgBody extends StatelessWidget {
     // 「待回答/待审批」角标（与电脑端会话列表 status.compact.* 同口径）：
     // 数据来自全连接挂起表（WS replay + REST 合流），按会话 id 派生。
     final badge = hitl.pendingQuestionSessionIds.contains(s.id)
-        ? '待回答'
-        : (hitl.pendingApprovalSessionIds.contains(s.id) ? '待审批' : null);
+        ? L10n.tr('sessions.s103')
+        : (hitl.pendingApprovalSessionIds.contains(s.id)
+              ? L10n.tr('sessions.s104')
+              : null);
     final selectingHere = selecting && selectable;
     return SessionOrgRow(
       session: s,

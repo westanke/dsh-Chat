@@ -14,10 +14,11 @@ import '../bridge/gateway.dart';
 import '../bridge/media.dart';
 import '../bridge/platform.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
+import 'md_viewer.dart';
 import 'media_audio.dart';
 import 'media_fullscreen.dart';
 import 'media_player.dart';
-import 'md_viewer.dart';
 
 bool _isMarkdown(String path) {
   final lower = path.toLowerCase();
@@ -65,11 +66,7 @@ Future<void> openWorkspaceFile(
       context,
       MaterialPageRoute<void>(
         builder: (_) => FullscreenAudioPage(
-          block: ContentMediaRef(
-            mediaType: mediaType,
-            path: path,
-            name: name,
-          ),
+          block: ContentMediaRef(mediaType: mediaType, path: path, name: name),
           resolver: gatewayMediaSource(gateway),
           colors: colors,
         ),
@@ -82,11 +79,7 @@ Future<void> openWorkspaceFile(
       context,
       MaterialPageRoute<void>(
         builder: (_) => FullscreenVideoPage(
-          block: ContentMediaRef(
-            mediaType: mediaType,
-            path: path,
-            name: name,
-          ),
+          block: ContentMediaRef(mediaType: mediaType, path: path, name: name),
           resolver: gatewayMediaSource(gateway),
           colors: colors,
         ),
@@ -102,11 +95,14 @@ Future<void> openWorkspaceFile(
     // 桥和手机内存一起吃掉 —— 提示比闪退好。
     final size = resolved.size;
     if (maxBytes != null && size != null && size > maxBytes) {
-      _warn(messenger, '文件较大（${_mb(size)} MB），不下载到本机打开');
+      _warn(messenger, L10n.tr('ui-misc.s41', {'mb': _mb(size)}));
       return;
     }
-    final bytes =
-        await gatewayReadFileBytes(gateway, resolved.rootId, resolved.path);
+    final bytes = await gatewayReadFileBytes(
+      gateway,
+      resolved.rootId,
+      resolved.path,
+    );
     final opened = await DshPlatform.openFile(
       name: name,
       bytes: bytes,
@@ -114,19 +110,12 @@ Future<void> openWorkspaceFile(
     );
     if (opened) return;
     if (!context.mounted) return;
-    messenger.showSnackBar(
-      const SnackBar(content: Text('没有可打开此文件的应用，改为分享')),
-    );
-    await shareWorkspaceFile(
-      context,
-      gateway: gateway,
-      path: path,
-      name: name,
-    );
+    messenger.showSnackBar(SnackBar(content: Text(L10n.tr('ui-misc.s42'))));
+    await shareWorkspaceFile(context, gateway: gateway, path: path, name: name);
   } on RequestException {
-    _warn(messenger, '文件读取失败');
+    _warn(messenger, L10n.tr('ui-misc.s43'));
   } on Exception {
-    _warn(messenger, '打开失败');
+    _warn(messenger, L10n.tr('ui-misc.s44'));
   }
 }
 
@@ -143,8 +132,11 @@ Future<void> shareWorkspaceFile(
   final messenger = ScaffoldMessenger.of(context);
   try {
     final resolved = await gatewayResolvePath(gateway, path);
-    final bytes =
-        await gatewayReadFileBytes(gateway, resolved.rootId, resolved.path);
+    final bytes = await gatewayReadFileBytes(
+      gateway,
+      resolved.rootId,
+      resolved.path,
+    );
     final shared = await DshPlatform.shareFile(
       name: name,
       bytes: bytes,
@@ -152,9 +144,9 @@ Future<void> shareWorkspaceFile(
     );
     if (!messenger.mounted) return;
     if (shared) return;
-    await _fallbackSharePath(messenger, path, '当前平台不支持文件分享，已改为分享路径');
+    await _fallbackSharePath(messenger, path, L10n.tr('ui-misc.s45'));
   } on Exception {
-    await _fallbackSharePath(messenger, path, '文件读取失败，已改为分享路径');
+    await _fallbackSharePath(messenger, path, L10n.tr('ui-misc.s46'));
   }
 }
 
@@ -165,7 +157,9 @@ Future<void> _fallbackSharePath(
 ) async {
   final ok = await DshPlatform.share(path);
   if (!messenger.mounted) return;
-  messenger.showSnackBar(SnackBar(content: Text(ok ? tip : '分享暂不可用')));
+  messenger.showSnackBar(
+    SnackBar(content: Text(ok ? tip : L10n.tr('ui-misc.s35'))),
+  );
 }
 
 String _mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(0);

@@ -9,6 +9,7 @@
 /// 无法提前隐藏的动作（深链、本地命令、推送回调）用 [CapabilityGate.require] 兜底。
 library;
 
+import '../design/l10n.dart';
 import 'capabilities.dart';
 import 'gateway.dart';
 
@@ -47,30 +48,30 @@ class CapabilityFeatures {
   ///
   /// 不门控的后果：老桥没有 sessions 帧时抽屉一直空白，只报「加载会话失败」。
   /// 这是核心路径、没有替代数据源，所以列表入口不隐藏，只用于诊断行。
-  static const CapabilityFeature sessionList = CapabilityFeature(
+  static final CapabilityFeature sessionList = CapabilityFeature(
     bit: DsCapabilities.sessionList,
-    feature: '会话列表',
-    entry: '会话抽屉列表 / 会话切换',
+    feature: L10n.tr('bridge-core.s134'),
+    entry: L10n.tr('bridge-core.s135'),
     frame: 'sessions',
   );
 
   /// 会话重命名（session-rename-v1 → `session-rename`）。
   ///
   /// 不门控的后果：长按菜单「重命名」还在，改完标题提交 404，列表不变。
-  static const CapabilityFeature sessionRename = CapabilityFeature(
+  static final CapabilityFeature sessionRename = CapabilityFeature(
     bit: DsCapabilities.sessionRename,
-    feature: '会话重命名',
-    entry: '会话长按菜单「重命名」',
+    feature: L10n.tr('bridge-core.s136'),
+    entry: L10n.tr('bridge-core.s137'),
     frame: 'session-rename',
   );
 
   /// 会话分叉（session-fork-v1 → `fork`）。
   ///
   /// 不门控的后果：菜单「分叉到新会话」点了 404，或分叉返回空会话号后跳进空页。
-  static const CapabilityFeature sessionFork = CapabilityFeature(
+  static final CapabilityFeature sessionFork = CapabilityFeature(
     bit: DsCapabilities.sessionFork,
-    feature: '会话分叉',
-    entry: '会话长按菜单「分叉到新会话」',
+    feature: L10n.tr('bridge-core.s138'),
+    entry: L10n.tr('bridge-core.s139'),
     frame: 'fork',
   );
 
@@ -78,20 +79,20 @@ class CapabilityFeatures {
   ///
   /// 不门控的后果：单条归档与「多选」批量归档都还在，点完会话仍留在列表、
   /// 只弹「归档失败」。
-  static const CapabilityFeature sessionArchive = CapabilityFeature(
+  static final CapabilityFeature sessionArchive = CapabilityFeature(
     bit: DsCapabilities.sessionArchive,
-    feature: '会话归档',
-    entry: '长按菜单「归档会话」+ 抽屉「多选」批量归档',
+    feature: L10n.tr('bridge-core.s140'),
+    entry: L10n.tr('bridge-core.s141'),
     frame: 'session-archive',
   );
 
   /// 归档列表（session-archive-list-v1 → `sessions` archived 分支）。
   ///
   /// 不门控的后果：抽屉「显示已归档」开关可拨，拨开拉不到归档，只留一行错误。
-  static const CapabilityFeature sessionArchiveList = CapabilityFeature(
+  static final CapabilityFeature sessionArchiveList = CapabilityFeature(
     bit: DsCapabilities.sessionArchiveList,
-    feature: '归档列表',
-    entry: '抽屉「显示已归档」开关',
+    feature: L10n.tr('bridge-core.s142'),
+    entry: L10n.tr('bridge-core.s143'),
     frame: 'sessions',
   );
 
@@ -99,20 +100,20 @@ class CapabilityFeatures {
   ///
   /// 不门控的后果：运行中发送键变「停止」但点了没应答，界面卡在生成中
   /// （老桥根本不会自己收尾）。
-  static const CapabilityFeature turnCancel = CapabilityFeature(
+  static final CapabilityFeature turnCancel = CapabilityFeature(
     bit: DsCapabilities.turnCancel,
-    feature: '停止生成',
-    entry: '输入条运行中的「停止」键',
+    feature: L10n.tr('bridge-core.s144'),
+    entry: L10n.tr('bridge-core.s145'),
     frame: 'session-cancel',
   );
 
   /// 斜杠命令（commands-v1 → `commands` / `command-execute`）。
   ///
   /// 不门控的后果：斜杠菜单仍列宿主命令，选中后执行帧 404，或干脆整行当消息发出去。
-  static const CapabilityFeature commands = CapabilityFeature(
+  static final CapabilityFeature commands = CapabilityFeature(
     bit: DsCapabilities.commands,
-    feature: '斜杠命令',
-    entry: '斜杠菜单里的宿主命令',
+    feature: L10n.tr('bridge-core.s146'),
+    entry: L10n.tr('bridge-core.s147'),
     frame: 'commands',
   );
 
@@ -120,20 +121,20 @@ class CapabilityFeatures {
   ///
   /// 不门控的后果：每次开抽屉后台都打一条拉取失败，置顶集合只能靠本地缓存。
   /// 没有单独的 UI 入口，只有抽屉初始化时的内部刷新（已静默降级）。
-  static const CapabilityFeature workspaceList = CapabilityFeature(
+  static final CapabilityFeature workspaceList = CapabilityFeature(
     bit: DsCapabilities.workspaceList,
-    feature: '工作区清单',
-    entry: '抽屉置顶集合刷新（内部）',
+    feature: L10n.tr('bridge-core.s148'),
+    entry: L10n.tr('bridge-core.s149'),
     frame: 'workspaces',
   );
 
   /// 模型目录（model-catalog-v1 → `models` / `default-model` / `select-model`）。
   ///
   /// 不门控的后果：「调整模型」与模型 chip 还在，打开面板弹「模型清单获取失败」。
-  static const CapabilityFeature modelCatalog = CapabilityFeature(
+  static final CapabilityFeature modelCatalog = CapabilityFeature(
     bit: DsCapabilities.modelCatalog,
-    feature: '模型目录',
-    entry: '顶栏「调整模型」+ 输入条模型 chip',
+    feature: L10n.tr('bridge-core.s150'),
+    entry: L10n.tr('bridge-core.s151'),
     frame: 'models',
   );
 
@@ -141,50 +142,50 @@ class CapabilityFeatures {
   ///
   /// 不门控的后果：审批卡还会渲染，允许/拒绝发送 404；老桥连审批事件都不推，
   /// 正常路径本来就不会出现卡片。
-  static const CapabilityFeature approvals = CapabilityFeature(
+  static final CapabilityFeature approvals = CapabilityFeature(
     bit: DsCapabilities.approvals,
-    feature: '工具审批',
-    entry: '消息列表上方的审批卡',
+    feature: L10n.tr('bridge-core.s152'),
+    entry: L10n.tr('bridge-core.s153'),
     frame: 'approval-response',
   );
 
   /// 用户提问（questions-v1 → `question-answer` / `question-cancel`）。
   ///
   /// 不门控的后果：提问卡挂在上方，选项点了提交 404，用户被卡住无法继续。
-  static const CapabilityFeature questions = CapabilityFeature(
+  static final CapabilityFeature questions = CapabilityFeature(
     bit: DsCapabilities.questions,
-    feature: '提问卡',
-    entry: '消息列表上方的提问卡',
+    feature: L10n.tr('bridge-core.s154'),
+    entry: L10n.tr('bridge-core.s155'),
     frame: 'question-answer',
   );
 
   /// 后台任务列表（job-list-v1 → `job-list`）。
   ///
   /// 不门控的后果：活动条的任务胶囊可点，任务面板一直停在「加载失败」。
-  static const CapabilityFeature jobList = CapabilityFeature(
+  static final CapabilityFeature jobList = CapabilityFeature(
     bit: DsCapabilities.jobList,
-    feature: '后台任务列表',
-    entry: '活动条任务胶囊 → 任务面板',
+    feature: L10n.tr('bridge-core.s156'),
+    entry: L10n.tr('bridge-core.s157'),
     frame: 'job-list',
   );
 
   /// 任务输出（job-output-v1 → `job-output`）。
   ///
   /// 不门控的后果：任务条目可点进详情，输出区只显示一条 404 错误。
-  static const CapabilityFeature jobOutput = CapabilityFeature(
+  static final CapabilityFeature jobOutput = CapabilityFeature(
     bit: DsCapabilities.jobOutput,
-    feature: '任务输出',
-    entry: '任务面板条目详情（输出）',
+    feature: L10n.tr('bridge-core.s158'),
+    entry: L10n.tr('bridge-core.s159'),
     frame: 'job-output',
   );
 
   /// 停止后台任务（job-kill-v1 → `job-kill`）。
   ///
   /// 不门控的后果：「停止」确认后 404，任务继续跑，用户以为已经停了。
-  static const CapabilityFeature jobKill = CapabilityFeature(
+  static final CapabilityFeature jobKill = CapabilityFeature(
     bit: DsCapabilities.jobKill,
-    feature: '停止后台任务',
-    entry: '任务面板「停止」按钮',
+    feature: L10n.tr('bridge-core.s160'),
+    entry: L10n.tr('bridge-core.s161'),
     frame: 'job-kill',
   );
 
@@ -192,20 +193,20 @@ class CapabilityFeatures {
   ///
   /// 不门控的后果：目前客户端没有调用点（图片走内联 base64 + REST 大消息兜底），
   /// 一旦启用分片通道，老桥上会在 open 帧 404。
-  static const CapabilityFeature attachmentChunkedUpload = CapabilityFeature(
+  static final CapabilityFeature attachmentChunkedUpload = CapabilityFeature(
     bit: DsCapabilities.attachmentChunkedUpload,
-    feature: '分片上传附件',
-    entry: '（预留）附件分片上传通道',
+    feature: L10n.tr('bridge-core.s162'),
+    entry: L10n.tr('bridge-core.s163'),
     frame: 'file-upload-open',
   );
 
   /// 语音转写（speech-transcription-v1 → `speech-transcribe`）。
   ///
   /// 不门控的后果：输入条麦克风仍会探测/显示，录完转写 404，用户白录一段。
-  static const CapabilityFeature speechTranscription = CapabilityFeature(
+  static final CapabilityFeature speechTranscription = CapabilityFeature(
     bit: DsCapabilities.speechTranscription,
-    feature: '语音转写',
-    entry: '输入条左侧麦克风',
+    feature: L10n.tr('bridge-core.s164'),
+    entry: L10n.tr('bridge-core.s165'),
     frame: 'speech-transcribe',
   );
 
@@ -213,10 +214,10 @@ class CapabilityFeatures {
   ///
   /// 不门控的后果：技能命令与会话内容搜索拿不到端点，只能退回本地过滤/无技能。
   /// 这两处已有「探测不到就整段不出现」的降级，没有单独入口。
-  static const CapabilityFeature kernelEndpointCatalog = CapabilityFeature(
+  static final CapabilityFeature kernelEndpointCatalog = CapabilityFeature(
     bit: DsCapabilities.kernelEndpointCatalog,
-    feature: '内核端点目录',
-    entry: '技能命令 / 会话内容搜索（按目录探测）',
+    feature: L10n.tr('bridge-core.s166'),
+    entry: L10n.tr('bridge-core.s167'),
     frame: 'kernel-call',
   );
 
@@ -224,10 +225,10 @@ class CapabilityFeatures {
   ///
   /// 不门控的后果：goal 帧 404，输入条上方的目标条拉不到数据却占着位置
   /// （或停在旧目标上）。
-  static const CapabilityFeature mobileGoalRead = CapabilityFeature(
+  static final CapabilityFeature mobileGoalRead = CapabilityFeature(
     bit: DsCapabilities.mobileGoalRead,
-    feature: '目标读取',
-    entry: '输入条上方目标停靠条',
+    feature: L10n.tr('bridge-core.s168'),
+    entry: L10n.tr('bridge-core.s169'),
     frame: 'goal',
   );
 
@@ -235,10 +236,10 @@ class CapabilityFeatures {
   ///
   /// 不门控的后果：「加载更早消息」按钮可点，翻页 404；首屏历史同样依赖
   /// history 帧，老桥上聊天内容根本加载不出来（核心路径，无替代）。
-  static const CapabilityFeature history = CapabilityFeature(
+  static final CapabilityFeature history = CapabilityFeature(
     bit: DsCapabilities.history,
-    feature: '历史消息',
-    entry: '「加载更早消息」翻页入口',
+    feature: L10n.tr('bridge-core.s170'),
+    entry: L10n.tr('bridge-core.s171'),
     frame: 'history',
   );
 
@@ -246,30 +247,30 @@ class CapabilityFeatures {
   ///
   /// 不门控的后果：老桥配对接口 404。配对发生在 hello 之前、拿不到能力位，
   /// 且桥侧恒声明这一位，所以只登记不门控（见报告）。
-  static const CapabilityFeature devicePairing = CapabilityFeature(
+  static final CapabilityFeature devicePairing = CapabilityFeature(
     bit: DsCapabilities.devicePairing,
-    feature: '设备配对',
-    entry: '连接页配对码流程（REST，握手前）',
+    feature: L10n.tr('bridge-core.s172'),
+    entry: L10n.tr('bridge-core.s173'),
   );
 
   /// 交互补推（interaction-replay-v1，事件侧 replay 标记，无客户端帧）。
   ///
   /// 不门控的后果：老桥不补推挂起提问/审批，重连后卡片会丢；客户端按
   /// callId 去重是透明的，没有独立入口可隐藏。
-  static const CapabilityFeature interactionReplay = CapabilityFeature(
+  static final CapabilityFeature interactionReplay = CapabilityFeature(
     bit: DsCapabilities.interactionReplay,
-    feature: '交互补推',
-    entry: 'HITL 卡片的重连补推（内部）',
+    feature: L10n.tr('bridge-core.s174'),
+    entry: L10n.tr('bridge-core.s175'),
   );
 
   /// 回合失败提示（turn-failure-v1，`chat.turn.failed` 事件，无客户端帧）。
   ///
   /// 不门控的后果：老桥没有该事件，失败轮只能靠 turn.end 收尾，界面可能
   /// 把失败当正常结束；事件不来时没有入口可隐藏，只能不做提示。
-  static const CapabilityFeature turnFailure = CapabilityFeature(
+  static final CapabilityFeature turnFailure = CapabilityFeature(
     bit: DsCapabilities.turnFailure,
-    feature: '回合失败提示',
-    entry: '轮失败错误行（chat.turn.failed 事件）',
+    feature: L10n.tr('bridge-core.s176'),
+    entry: L10n.tr('bridge-core.s177'),
   );
 }
 
@@ -277,7 +278,7 @@ class CapabilityFeatures {
 ///
 /// 表里每一位恰好出现一次；新增位先改 bridge `capabilities.ts` 与
 /// `capabilities.dart`，再往这里加一条。
-const List<CapabilityFeature> kCapabilityFeatures = <CapabilityFeature>[
+final List<CapabilityFeature> kCapabilityFeatures = <CapabilityFeature>[
   CapabilityFeatures.sessionList,
   CapabilityFeatures.sessionRename,
   CapabilityFeatures.sessionFork,
@@ -344,7 +345,7 @@ class CapabilityGate {
     if (!enabled(gw, bit)) {
       throw RequestException(
         'NOT_SUPPORTED',
-        '当前主机不支持$feature（需要更新主机）',
+        L10n.tr('bridge-core.s67', {'feature': feature}),
       );
     }
     return run();

@@ -13,6 +13,7 @@ import '../bridge/plugin_catalog.dart' show PluginVersionList;
 import '../bridge/plugin_center.dart';
 import '../bridge/plugin_models.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'plugin_install_stage.dart';
 import 'window_class.dart';
 
@@ -37,7 +38,8 @@ Future<bool> showPluginUpdateSheet(
         top: Radius.circular(DsSpacing.settingsCardRadius),
       ),
     ),
-    builder: (_) => _UpdateSheet(center: center, bundle: bundle, colors: colors),
+    builder: (_) =>
+        _UpdateSheet(center: center, bundle: bundle, colors: colors),
   );
   return result ?? false;
 }
@@ -105,7 +107,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
       if (!mounted) return;
       setState(() {
         _stage = InstallStage.failed;
-        _error = '读取版本列表失败，请重试';
+        _error = L10n.tr('ui-plugins.s182');
       });
     }
   }
@@ -160,8 +162,9 @@ class _UpdateSheetState extends State<_UpdateSheet> {
           _stage = InstallStage.failed;
           // 更新失败可能已经回滚；把这件事说清楚，别让用户以为还是旧版可用。
           _error = result.restoreFailed
-              ? '更新失败，回滚也没成功，请重新安装「${widget.bundle.displayTitle}」'
-              : (result.result.error?.displayText ?? '更新失败');
+              ? L10n.tr('ui-plugins.s183', {'name': widget.bundle.displayTitle})
+              : (result.result.error?.displayText ??
+                    L10n.tr('ui-plugins.s184'));
         });
         return;
       }
@@ -177,7 +180,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
       if (!mounted) return;
       setState(() {
         _stage = InstallStage.failed;
-        _error = '更新请求失败，请重试';
+        _error = L10n.tr('ui-plugins.s185');
       });
     }
   }
@@ -200,7 +203,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
           timer.cancel();
           setState(() {
             _stage = InstallStage.failed;
-            _error = change.error?.displayText ?? '更新失败';
+            _error = change.error?.displayText ?? L10n.tr('ui-plugins.s184');
           });
           return;
         }
@@ -208,7 +211,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
           timer.cancel();
           setState(() {
             _stage = InstallStage.failed;
-            _error = '更新已取消';
+            _error = L10n.tr('ui-plugins.s186');
           });
           return;
         }
@@ -222,7 +225,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
         if (!mounted) return;
         setState(() {
           _stage = InstallStage.failed;
-          _error = '更新超过 2 分钟仍未完成，请稍后核对插件版本';
+          _error = L10n.tr('ui-plugins.s187');
         });
       }
     });
@@ -237,32 +240,37 @@ class _UpdateSheetState extends State<_UpdateSheet> {
           left: DsSpacing.nestedListGap,
           right: DsSpacing.nestedListGap,
           top: DsSpacing.nestedListGap,
-          bottom: DsSpacing.nestedListGap + MediaQuery.viewInsetsOf(context).bottom,
+          bottom:
+              DsSpacing.nestedListGap + MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Text(
-              '更新「${widget.bundle.displayTitle}」',
+              L10n.tr('ui-plugins.s188', {'name': widget.bundle.displayTitle}),
               style: DsTypography.baseStrong.copyWith(color: c.labelPrimary),
             ),
             const SizedBox(height: DsSpacing.settingsChipGap),
             Text(
-              '当前版本 ${widget.bundle.version.isEmpty ? '未知' : widget.bundle.version}',
+              L10n.tr('ui-plugins.s189', {
+                'version': widget.bundle.version.isEmpty
+                    ? L10n.tr('ui-plugins.s50')
+                    : widget.bundle.version,
+              }),
               style: DsTypography.small.copyWith(color: c.labelTertiary),
             ),
             const SizedBox(height: DsSpacing.liGap),
             if (_stage == InstallStage.inspecting)
-              _progressRow(c, '正在读取版本列表…')
+              _progressRow(c, L10n.tr('ui-plugins.s190'))
             else if (_stage == InstallStage.editing)
               _versionPicker(c)
             else if (_stage == InstallStage.running ||
                 _stage == InstallStage.submitting)
-              _progressRow(c, '正在更新…')
+              _progressRow(c, L10n.tr('ui-plugins.s191'))
             else if (_stage == InstallStage.done)
               Text(
-                '已更新到 $_picked',
+                L10n.tr('ui-plugins.s192', {'version': _picked}),
                 style: DsTypography.small.copyWith(color: c.labelSecondary),
               ),
             if (_error != null) ...<Widget>[
@@ -284,7 +292,9 @@ class _UpdateSheetState extends State<_UpdateSheet> {
     final list = _versions;
     if (list == null || list.versions.isEmpty) {
       return Text(
-        list?.reason.isNotEmpty == true ? list!.reason : '没有可选版本',
+        list?.reason.isNotEmpty == true
+            ? list!.reason
+            : L10n.tr('ui-plugins.s193'),
         style: DsTypography.small.copyWith(color: c.labelTertiary),
       );
     }
@@ -314,8 +324,10 @@ class _UpdateSheetState extends State<_UpdateSheet> {
                 subtitle: (info.prerelease || info.deprecated != null)
                     ? Text(
                         info.deprecated != null
-                            ? '已弃用：${info.deprecated}'
-                            : '预发布版本',
+                            ? L10n.tr('ui-plugins.s194', {
+                                'note': info.deprecated!,
+                              })
+                            : L10n.tr('ui-plugins.s195'),
                         style: DsTypography.caption.copyWith(
                           color: c.settingsWarnFg,
                         ),
@@ -335,7 +347,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
         children: <Widget>[
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('完成'),
+            child: Text(L10n.tr('ui-plugins.s2')),
           ),
         ],
       );
@@ -346,14 +358,16 @@ class _UpdateSheetState extends State<_UpdateSheet> {
       children: <Widget>[
         TextButton(
           onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-          child: Text(_busy ? '更新中…' : '取消'),
+          child: Text(
+            _busy ? L10n.tr('ui-plugins.s196') : L10n.tr('ui-plugins.s108'),
+          ),
         ),
         const SizedBox(width: DsSpacing.liGap),
         FilledButton(
           onPressed: _stage == InstallStage.editing && _picked != null
               ? () => unawaited(_update())
               : null,
-          child: const Text('更新'),
+          child: Text(L10n.tr('ui-plugins.s197')),
         ),
       ],
     );
@@ -365,10 +379,15 @@ class _UpdateSheetState extends State<_UpdateSheet> {
         const SizedBox(
           width: DsSpacing.fabIconSize,
           height: DsSpacing.fabIconSize,
-          child: CircularProgressIndicator(strokeWidth: DsSpacing.quoteBarWidth),
+          child: CircularProgressIndicator(
+            strokeWidth: DsSpacing.quoteBarWidth,
+          ),
         ),
         const SizedBox(width: DsSpacing.liGap),
-        Text(label, style: DsTypography.small.copyWith(color: c.labelSecondary)),
+        Text(
+          label,
+          style: DsTypography.small.copyWith(color: c.labelSecondary),
+        ),
       ],
     );
   }

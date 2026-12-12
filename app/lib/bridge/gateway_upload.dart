@@ -15,6 +15,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 
 import 'gateway.dart';
+import '../design/l10n.dart';
 
 /// 默认分片 256 KiB（桥的 chunkBytes 更小时按桥的来）。
 const int kAttachmentChunkBytes = 256 * 1024;
@@ -25,13 +26,19 @@ String attachmentSha256(List<int> bytes) => sha256.convert(bytes).toString();
 /// 实际分片大小：桥下发的 `chunkBytes` 为正且更小时取它，否则 256 KiB。
 int attachmentChunkSize(int? advertised) {
   if (advertised == null || advertised <= 0) return kAttachmentChunkBytes;
-  return advertised < kAttachmentChunkBytes ? advertised : kAttachmentChunkBytes;
+  return advertised < kAttachmentChunkBytes
+      ? advertised
+      : kAttachmentChunkBytes;
 }
 
 /// 按 [chunkBytes] 切分字节（返回视图副本，避免调用方后续改原数组）。
 List<Uint8List> splitAttachmentChunks(List<int> bytes, int chunkBytes) {
   if (chunkBytes <= 0) {
-    throw ArgumentError.value(chunkBytes, 'chunkBytes', '必须为正数');
+    throw ArgumentError.value(
+      chunkBytes,
+      'chunkBytes',
+      L10n.tr('bridge-net.s53'),
+    );
   }
   final out = <Uint8List>[];
   for (var offset = 0; offset < bytes.length; offset += chunkBytes) {
@@ -55,10 +62,7 @@ Future<String> uploadAttachmentWs(
   required List<int> bytes,
 }) async {
   if (!gateway.hasFrame('file-upload-open')) {
-    throw RequestException(
-      'NOT_SUPPORTED',
-      '当前主机不支持 file-upload-open 帧（hello.frames 里没有它）',
-    );
+    throw RequestException('NOT_SUPPORTED', L10n.tr('bridge-net.s54'));
   }
   final opened = await gateway.request('file-upload-open', {
     'sessionId': sessionId,
@@ -68,7 +72,7 @@ Future<String> uploadAttachmentWs(
   });
   final uploadId = opened['uploadId'];
   if (uploadId is! String || uploadId.isEmpty) {
-    throw RequestException('PROTOCOL', 'file-upload-open 应答缺 uploadId');
+    throw RequestException('PROTOCOL', L10n.tr('bridge-net.s55'));
   }
   final chunkBytes = attachmentChunkSize(_asInt(opened['chunkBytes']));
   var offset = 0;
@@ -86,7 +90,7 @@ Future<String> uploadAttachmentWs(
     if (next != end) {
       throw RequestException(
         'PROTOCOL',
-        'file-upload-chunk 应答 nextOffset=$next，期望 $end',
+        L10n.tr('bridge-net.s56', {'next': next, 'end': end}),
       );
     }
     offset = next!;
@@ -96,9 +100,10 @@ Future<String> uploadAttachmentWs(
   });
   final receiptId = done['receiptId'];
   if (receiptId is! String || receiptId.isEmpty) {
-    throw RequestException('PROTOCOL', 'file-upload-finish 应答缺 receiptId');
+    throw RequestException('PROTOCOL', L10n.tr('bridge-net.s57'));
   }
   return receiptId;
 }
 
-int? _asInt(Object? raw) => raw is int ? raw : (raw is num ? raw.toInt() : null);
+int? _asInt(Object? raw) =>
+    raw is int ? raw : (raw is num ? raw.toInt() : null);

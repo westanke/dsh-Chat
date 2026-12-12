@@ -3,6 +3,7 @@
 /// 同名薄转发。
 library;
 
+import '../design/l10n.dart';
 import '../bridge/gateway.dart'; // RequestException
 import '../bridge/models.dart'; // ChatMessage
 import 'chat_state.dart';
@@ -24,8 +25,8 @@ Future<void> runChatCommand(ChatState state, String line) async {
   // 新对话没有 sessionId：先 session-create 再派发，别把 `/xxx` 当正文发。
   final id = await state.ensureSessionOpen();
   if (id == null) {
-    final text = state.lastError ?? '建立会话失败';
-    card.text = '$line\n✗ $text，命令未执行';
+    final text = state.lastError ?? L10n.tr('chatui.s57');
+    card.text = L10n.tr('chatui.s111', {'line': line, 'text': text});
     state.lastError = text;
     state.notifyUi();
     return;
@@ -40,7 +41,7 @@ Future<void> runChatCommand(ChatState state, String line) async {
     if (kind == 'error') {
       final text = result is Map && result['text'] is String
           ? result['text'] as String
-          : '命令执行失败';
+          : L10n.tr('chatui.s62');
       card.text = '$line\n✗ $text';
       state.lastError = text;
       state.notifyUi();
@@ -49,14 +50,16 @@ Future<void> runChatCommand(ChatState state, String line) async {
     final detail = result is Map && result['text'] is String
         ? (result['text'] as String).trim()
         : '';
-    card.text = detail.isEmpty ? '$line\n✓ 已执行' : '$line\n✓ $detail';
+    card.text = detail.isEmpty
+        ? L10n.tr('chatui.s112', {'line': line})
+        : '$line\n✓ $detail';
     // 成功的命令大多自带落盘事件（如 /model 走 session 事件）；保险起见
     // 重拉一次历史，把命令效果落到 UI。
     await state.reloadHistory();
     state.notifyUi();
   } on RequestException catch (e) {
     card.text = '$line\n✗ ${e.message}';
-    state.lastError = '命令执行失败：${e.message}';
+    state.lastError = L10n.tr('chatui.s113', {'error': e.message});
     state.notifyUi();
   }
 }

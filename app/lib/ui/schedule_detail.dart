@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../design/l10n.dart';
 import '../bridge/gateway.dart';
 import '../bridge/gateway_schedule.dart';
 import '../design/tokens.dart';
@@ -94,20 +95,32 @@ class ScheduleRow extends StatelessWidget {
           _MetaLine(
             colors: c,
             icon: Icons.event_available,
-            text: task.enabled ? '下次运行 ${_fmtWhen(task.nextRunAt)}' : '已停用',
+            text: task.enabled
+                ? L10n.tr('ui-schedule.s128', {
+                    'time': _fmtWhen(task.nextRunAt),
+                  })
+                : L10n.tr('ui-schedule.s129'),
           ),
           const SizedBox(height: 2),
           _MetaLine(colors: c, icon: Icons.history, text: last),
           const SizedBox(height: 2),
           Row(
             children: [
-              _TextAction(colors: c, label: '立即运行', onTap: busy ? null : onRun),
+              _TextAction(
+                colors: c,
+                label: L10n.tr('ui-schedule.s130'),
+                onTap: busy ? null : onRun,
+              ),
               const SizedBox(width: 4),
-              _TextAction(colors: c, label: '详情', onTap: onDetail),
+              _TextAction(
+                colors: c,
+                label: L10n.tr('ui-schedule.s131'),
+                onTap: onDetail,
+              ),
               const Spacer(),
               _TextAction(
                 colors: c,
-                label: '删除',
+                label: L10n.tr('ui-schedule.s56'),
                 danger: true,
                 onTap: busy ? null : onDelete,
               ),
@@ -255,16 +268,25 @@ class _ScheduleDetailViewState extends State<ScheduleDetailView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _kv('状态', _task.enabled ? '已启用' : '已停用'),
-        _kv('规则', _task.ruleLabel),
-        _kv('下次运行', _task.enabled ? _fmtWhen(_task.nextRunAt) : '—'),
-        _kv('最近运行', _fmtWhen(_task.lastRunAt)),
-        _kv('创建时间', _fmtWhen(_task.createdAt)),
-        if (_task.updatedAt != null) _kv('更新时间', _fmtIso(_task.updatedAt)),
+        _kv(
+          L10n.tr('ui-schedule.s132'),
+          _task.enabled
+              ? L10n.tr('ui-schedule.s133')
+              : L10n.tr('ui-schedule.s129'),
+        ),
+        _kv(L10n.tr('ui-schedule.s134'), _task.ruleLabel),
+        _kv(
+          L10n.tr('ui-schedule.s135'),
+          _task.enabled ? _fmtWhen(_task.nextRunAt) : '—',
+        ),
+        _kv(L10n.tr('ui-schedule.s136'), _fmtWhen(_task.lastRunAt)),
+        _kv(L10n.tr('ui-schedule.s137'), _fmtWhen(_task.createdAt)),
+        if (_task.updatedAt != null)
+          _kv(L10n.tr('ui-schedule.s138'), _fmtIso(_task.updatedAt)),
         if (_task.prompt.isNotEmpty) ...[
           const SizedBox(height: DsSpacing.blockGap),
           Text(
-            '任务内容',
+            L10n.tr('ui-schedule.s139'),
             style: DsTypography.smallStrong.copyWith(color: c.labelSecondary),
           ),
           const SizedBox(height: DsSpacing.liGap),
@@ -285,7 +307,7 @@ class _ScheduleDetailViewState extends State<ScheduleDetailView> {
         Row(
           children: [
             Text(
-              '运行历史',
+              L10n.tr('ui-schedule.s140'),
               style: DsTypography.baseStrong.copyWith(color: c.labelPrimary),
             ),
             const Spacer(),
@@ -308,12 +330,12 @@ class _ScheduleDetailViewState extends State<ScheduleDetailView> {
           )
         else if (_loading)
           Text(
-            '正在读取运行历史…',
+            L10n.tr('ui-schedule.s141'),
             style: DsTypography.small.copyWith(color: c.labelTertiary),
           )
         else if (history == null || history.records.isEmpty)
           Text(
-            '暂无运行历史',
+            L10n.tr('ui-schedule.s142'),
             style: DsTypography.small.copyWith(color: c.labelTertiary),
           )
         else
@@ -371,7 +393,7 @@ class _HistoryRow extends StatelessWidget {
                 ),
                 if (record.targetSessionId != null)
                   Text(
-                    '投递到 ${record.targetSessionId}',
+                    L10n.tr('ui-schedule.s143', {'id': record.targetSessionId}),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: DsTypography.caption.copyWith(
@@ -396,9 +418,9 @@ String _fmtWhen(int? epochMs) {
   final day = DateTime(t.year, t.month, t.day);
   final diff = day.difference(today).inDays;
   final hm = '${_two(t.hour)}:${_two(t.minute)}';
-  if (diff == 0) return '今天 $hm';
-  if (diff == 1) return '明天 $hm';
-  if (diff == -1) return '昨天 $hm';
+  if (diff == 0) return L10n.tr('ui-schedule.s144', {'time': hm});
+  if (diff == 1) return L10n.tr('ui-schedule.s145', {'time': hm});
+  if (diff == -1) return L10n.tr('ui-schedule.s146', {'time': hm});
   return '${_two(t.month)}-${_two(t.day)} $hm';
 }
 

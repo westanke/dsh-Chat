@@ -10,6 +10,7 @@ library;
 
 import 'package:flutter/foundation.dart';
 
+import '../design/l10n.dart';
 import 'gateway.dart';
 import 'plugin_models.dart';
 
@@ -43,8 +44,8 @@ class PluginResultPending {
 
   String get message {
     final suffix = detail.isEmpty ? '' : '（$detail）';
-    return '插件「$name」更新到 $version 的结果待核实：'
-        '请重新拉取插件目录确认实际版本，不要自动重发更新$suffix';
+    return L10n.tr('bridge-feat.s115', {'name': name, 'version': version}) +
+        L10n.tr('bridge-feat.s116', {'suffix': suffix});
   }
 
   /// 状态的真实性不靠异常文案承载，见 [errorCode]。
@@ -83,7 +84,7 @@ class PluginUpdateProgress extends ChangeNotifier {
   bool get isRestoring => _step == PluginUpdateStep.restoring;
 
   /// 当前步骤的中文文案。
-  String get label => _step?.label ?? '等待进度';
+  String get label => _step?.label ?? L10n.tr('bridge-feat.s117');
 
   /// 收口一次更新的 requestId（可选；不给时由第一帧决定）。
   void begin([String? requestId]) {

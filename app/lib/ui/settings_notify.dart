@@ -31,12 +31,12 @@ class _NotifySectionState extends State<_NotifySection> {
     final c = widget.colors;
     return _Section(
       colors: c,
-      title: '通知',
+      title: L10n.tr('settings.s106'),
       children: [
         _ActionRow(
           colors: c,
           icon: Icons.notifications_outlined,
-          title: '通知',
+          title: L10n.tr('settings.s106'),
           subtitle: _subtitle(),
           onTap: () async {
             await Navigator.of(context).push(
@@ -54,11 +54,13 @@ class _NotifySectionState extends State<_NotifySection> {
 
   String _subtitle() {
     final s = _status;
-    if (s == null) return '读取系统通知状态…';
-    if (!s.native) return '当前平台不支持系统通知';
-    if (!s.permission) return '通知权限未授予，去设置里开启';
-    if (!s.enabled) return '系统已关闭本应用通知';
-    return NotifyPrefs.instance.enabled ? '已开启：回答完成、等待审批时提醒' : '已关闭';
+    if (s == null) return L10n.tr('settings.s107');
+    if (!s.native) return L10n.tr('settings.s108');
+    if (!s.permission) return L10n.tr('settings.s109');
+    if (!s.enabled) return L10n.tr('settings.s110');
+    return NotifyPrefs.instance.enabled
+        ? L10n.tr('settings.s111')
+        : L10n.tr('settings.s112');
   }
 }
 
@@ -91,16 +93,18 @@ class _NotifySettingsPageState extends State<NotifySettingsPage> {
   /// 发一条测试通知：让用户当场确认「权限 + 通道」这条链路是通的。
   Future<void> _sendTest() async {
     final ok = await DshNotify.show(
-      const NotifyPayload(
-        title: '测试通知',
-        text: '看到这条说明通知链路已打通；点它会回到设置页所在的会话。',
+      NotifyPayload(
+        title: L10n.tr('settings.s113'),
+        text: L10n.tr('settings.s114'),
         key: 'selftest',
         attention: false,
       ),
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(ok ? '已发送测试通知' : '发送失败，请检查系统通知权限')),
+      SnackBar(
+        content: Text(ok ? L10n.tr('settings.s115') : L10n.tr('settings.s116')),
+      ),
     );
   }
 
@@ -109,9 +113,8 @@ class _NotifySettingsPageState extends State<NotifySettingsPage> {
     await _refresh();
     if (!mounted) return;
     if (!ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('未获得通知权限，可到系统设置里手动开启')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(L10n.tr('settings.s117'))));
     }
   }
 
@@ -126,7 +129,7 @@ class _NotifySettingsPageState extends State<NotifySettingsPage> {
         backgroundColor: c.bgBase,
         elevation: 0,
         title: Text(
-          '通知',
+          L10n.tr('settings.s106'),
           style: DsTypography.pageTitle.copyWith(color: c.labelPrimary),
         ),
       ),
@@ -141,47 +144,49 @@ class _NotifySettingsPageState extends State<NotifySettingsPage> {
             child: Center(
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxWidth: readableColumnWidth(MediaQuery.sizeOf(context).width),
+                  maxWidth: readableColumnWidth(
+                    MediaQuery.sizeOf(context).width,
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _Section(
                       colors: c,
-                      title: '提醒内容',
+                      title: L10n.tr('settings.s118'),
                       children: [
                         _SwitchRow(
                           colors: c,
-                          title: '允许通知',
-                          description: '总开关：关掉后所有系统通知都不发（界面内卡片不受影响）。',
+                          title: L10n.tr('settings.s119'),
+                          description: L10n.tr('settings.s120'),
                           value: prefs.enabled,
                           onChanged: prefs.setEnabled,
                         ),
                         _SwitchRow(
                           colors: c,
-                          title: '回答完成',
-                          description: '一轮回答结束、任务做完时提醒。',
+                          title: L10n.tr('settings.s121'),
+                          description: L10n.tr('settings.s122'),
                           value: prefs.done,
                           onChanged: prefs.setDone,
                         ),
                         _SwitchRow(
                           colors: c,
-                          title: '执行失败',
-                          description: '本轮执行出错或被中断时提醒。',
+                          title: L10n.tr('settings.s123'),
+                          description: L10n.tr('settings.s124'),
                           value: prefs.failed,
                           onChanged: prefs.setFailed,
                         ),
                         _SwitchRow(
                           colors: c,
-                          title: '等待审批',
-                          description: '工具调用等你批准时提醒。',
+                          title: L10n.tr('settings.s125'),
+                          description: L10n.tr('settings.s126'),
                           value: prefs.approval,
                           onChanged: prefs.setApproval,
                         ),
                         _SwitchRow(
                           colors: c,
-                          title: '提问待回答',
-                          description: '模型向你提问、等你选择时提醒。',
+                          title: L10n.tr('settings.s127'),
+                          description: L10n.tr('settings.s128'),
                           value: prefs.question,
                           onChanged: prefs.setQuestion,
                         ),
@@ -190,7 +195,7 @@ class _NotifySettingsPageState extends State<NotifySettingsPage> {
                     const SizedBox(height: DsSpacing.settingsSectionGap),
                     _Section(
                       colors: c,
-                      title: '系统权限',
+                      title: L10n.tr('settings.s129'),
                       children: [
                         Padding(
                           padding: const EdgeInsets.symmetric(
@@ -202,38 +207,42 @@ class _NotifySettingsPageState extends State<NotifySettingsPage> {
                             children: [
                               Text(
                                 status == null
-                                    ? '读取中…'
+                                    ? L10n.tr('settings.s130')
                                     : !status.native
-                                    ? '当前平台不支持系统通知'
+                                    ? L10n.tr('settings.s108')
                                     : status.canPost
-                                    ? '已允许，通知可以正常弹出'
+                                    ? L10n.tr('settings.s131')
                                     : status.permission
-                                    ? '系统已关闭本应用通知'
-                                    : '未授予通知权限',
+                                    ? L10n.tr('settings.s110')
+                                    : L10n.tr('settings.s132'),
                                 style: DsTypography.base.copyWith(
                                   color: c.labelPrimary,
                                 ),
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                '正在看的会话不会打扰；点通知会直接跳到对应会话。',
+                                L10n.tr('settings.s133'),
                                 style: DsTypography.caption.copyWith(
                                   color: c.labelTertiary,
                                 ),
                               ),
-                              if (status != null && status.native && status.canPost) ...[
+                              if (status != null &&
+                                  status.native &&
+                                  status.canPost) ...[
                                 const SizedBox(height: 10),
                                 TextButton(
                                   onPressed: _sendTest,
                                   child: Text(
-                                    '发送测试通知',
+                                    L10n.tr('settings.s134'),
                                     style: DsTypography.smallStrong.copyWith(
                                       color: c.brand,
                                     ),
                                   ),
                                 ),
                               ],
-                              if (status != null && status.native && !status.canPost) ...[
+                              if (status != null &&
+                                  status.native &&
+                                  !status.canPost) ...[
                                 const SizedBox(height: 10),
                                 Row(
                                   children: [
@@ -241,10 +250,9 @@ class _NotifySettingsPageState extends State<NotifySettingsPage> {
                                       TextButton(
                                         onPressed: _askPermission,
                                         child: Text(
-                                          '申请权限',
-                                          style: DsTypography.smallStrong.copyWith(
-                                            color: c.brand,
-                                          ),
+                                          L10n.tr('settings.s135'),
+                                          style: DsTypography.smallStrong
+                                              .copyWith(color: c.brand),
                                         ),
                                       ),
                                     TextButton(
@@ -253,10 +261,9 @@ class _NotifySettingsPageState extends State<NotifySettingsPage> {
                                         await _refresh();
                                       },
                                       child: Text(
-                                        '去系统设置',
-                                        style: DsTypography.smallStrong.copyWith(
-                                          color: c.brand,
-                                        ),
+                                        L10n.tr('settings.s136'),
+                                        style: DsTypography.smallStrong
+                                            .copyWith(color: c.brand),
                                       ),
                                     ),
                                   ],

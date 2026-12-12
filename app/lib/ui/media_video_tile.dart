@@ -13,6 +13,7 @@ import '../bridge/dlog.dart';
 import '../bridge/gateway.dart';
 import '../bridge/media.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'media_fullscreen.dart';
 import 'media_player.dart';
 
@@ -94,7 +95,7 @@ class _DsVideoTileState extends State<DsVideoTile> {
         // 纹理与 platformView 都解不开（多见于 HarmonyOS 兼容层的 HiSilicon
         // 解码器）：内嵌放弃，改提示全屏播放。
         _decodeBlocked = Platform.isAndroid;
-        _error = '视频打不开';
+        _error = L10n.tr('chatrender.s5');
       });
     }
   }
@@ -242,7 +243,9 @@ class _DsVideoTileState extends State<DsVideoTile> {
                           ? Icons.error_outline
                           : Icons.play_circle_outline),
                 size: 20,
-                color: failed ? widget.colors.link : widget.colors.labelTertiary,
+                color: failed
+                    ? widget.colors.link
+                    : widget.colors.labelTertiary,
               ),
             const SizedBox(width: DsSpacing.mediaGap),
             Expanded(
@@ -260,10 +263,12 @@ class _DsVideoTileState extends State<DsVideoTile> {
                   ),
                   Text(
                     blocked
-                        ? '当前设备不支持内嵌解码 · 点按全屏播放'
+                        ? L10n.tr('chatrender.s6')
                         : (_error == null
-                              ? (_loading ? '正在打开视频…' : '视频 · 点按播放')
-                              : '$_error，点按重试'),
+                              ? (_loading
+                                    ? L10n.tr('chatrender.s7')
+                                    : L10n.tr('chatrender.s8'))
+                              : L10n.tr('chatrender.s9', {'error': _error})),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: DsTypography.caption.copyWith(

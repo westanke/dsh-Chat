@@ -16,6 +16,7 @@
 /// - delete：只注销工作区，**不动磁盘目录**（与 REST 完全一致）。
 library;
 
+import '../design/l10n.dart';
 import 'gateway.dart';
 import 'models.dart';
 
@@ -34,7 +35,7 @@ class WorkspaceCreateResult {
   factory WorkspaceCreateResult.fromJson(Map<String, dynamic> j) {
     final workspace = j['workspace'];
     if (workspace is! Map) {
-      throw RequestException('BAD_REPLY', 'workspace-create 应答缺 workspace');
+      throw RequestException('BAD_REPLY', L10n.tr('bridge-core.s61'));
     }
     return WorkspaceCreateResult(
       workspace: DshWorkspace.fromJson(Map<String, dynamic>.from(workspace)),
@@ -49,7 +50,7 @@ extension WorkspaceManageFrames on GatewayClient {
   /// [path] 必须是**宿主绝对路径**且在授权根内（桥先做双侧 realpath 归一，
   /// 根外直接 403 `PATH_OUTSIDE_ROOTS`）；这一步客户端不做预判，让桥说原因。
   Future<WorkspaceCreateResult> createWorkspace(String path) async {
-    _requireWorkspaceManage('新建工作区');
+    _requireWorkspaceManage(L10n.tr('bridge-core.s62'));
     final r = await request('workspace-create', {'path': path});
     return WorkspaceCreateResult.fromJson(r);
   }
@@ -66,25 +67,25 @@ extension WorkspaceManageFrames on GatewayClient {
     String workspaceId,
     String name,
   ) async {
-    _requireWorkspaceManage('工作区改名');
+    _requireWorkspaceManage(L10n.tr('bridge-core.s63'));
     final r = await request('workspace-update', {
       'workspaceId': workspaceId,
       'name': name,
     });
     final workspace = r['workspace'];
     if (workspace is! Map) {
-      throw RequestException('BAD_REPLY', 'workspace-updated 应答缺 workspace');
+      throw RequestException('BAD_REPLY', L10n.tr('bridge-core.s64'));
     }
     return DshWorkspace.fromJson(Map<String, dynamic>.from(workspace));
   }
 
   /// 注销工作区（**不动磁盘目录**）。返回被注销的 id。
   Future<String> deleteWorkspace(String workspaceId) async {
-    _requireWorkspaceManage('删除工作区');
+    _requireWorkspaceManage(L10n.tr('bridge-core.s65'));
     final r = await request('workspace-delete', {'workspaceId': workspaceId});
     final id = r['workspaceId'];
     if (id is! String || id.isEmpty) {
-      throw RequestException('BAD_REPLY', 'workspace-deleted 应答缺 workspaceId');
+      throw RequestException('BAD_REPLY', L10n.tr('bridge-core.s66'));
     }
     return id;
   }
@@ -98,7 +99,7 @@ extension WorkspaceManageFrames on GatewayClient {
     if (!hasCapability(workspaceManageCapability)) {
       throw RequestException(
         'NOT_SUPPORTED',
-        '当前主机不支持$feature（需要更新主机）',
+        L10n.tr('bridge-core.s67', {'feature': feature}),
       );
     }
   }

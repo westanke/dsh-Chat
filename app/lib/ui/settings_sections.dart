@@ -19,14 +19,14 @@ class _ConnectionSection extends StatelessWidget {
     final scopes = _scopes(device);
     return _Section(
       colors: c,
-      title: '连接',
+      title: L10n.tr('settings.s1'),
       children: [
         if (gw == null)
           _InfoRow(
             colors: c,
             icon: Icons.cloud_off_outlined,
-            title: '未连接',
-            subtitle: '配对后此处显示设备与授权信息',
+            title: L10n.tr('settings.s2'),
+            subtitle: L10n.tr('settings.s3'),
           )
         else ...[
           StreamBuilder<GatewayState>(
@@ -36,19 +36,16 @@ class _ConnectionSection extends StatelessWidget {
               colors: c,
               icon: Icons.cloud_done_outlined,
               title: _stateLabel(snap.data ?? gw.currentState),
-              subtitle: base.isEmpty ? 'bridge 地址未知' : base,
+              subtitle: base.isEmpty ? L10n.tr('settings.s4') : base,
             ),
           ),
           if (base.startsWith('http://'))
-            _WarningBanner(
-              colors: c,
-              text: '当前为 HTTP 明文连接，仅在可信局域网内使用。',
-            ),
+            _WarningBanner(colors: c, text: L10n.tr('settings.s5')),
           _InfoRow(
             colors: c,
             icon: Icons.phone_android_outlined,
             title: deviceName.isEmpty ? 'DSH Bridge' : deviceName,
-            subtitle: deviceId.isEmpty ? '设备 ID 未提供' : deviceId,
+            subtitle: deviceId.isEmpty ? L10n.tr('settings.s6') : deviceId,
           ),
           _BridgeVersionRow(colors: c, baseUrl: base),
           if (scopes.isNotEmpty)
@@ -71,9 +68,9 @@ class _ConnectionSection extends StatelessWidget {
               vertical: DsSpacing.settingsCardPadV,
             ),
             child: Text(
-              '服务端的命名空间、模型、插件与 provider 设置走 REST '
-              '/api/v1/settings/*，写入需要 settings.write 授权（设备默认不含）。'
-              '本版本只提供上方本地偏好，不摆无法生效的开关。',
+              L10n.tr('settings.s7') +
+                  L10n.tr('settings.s8') +
+                  L10n.tr('settings.s9'),
               style: DsTypography.caption.copyWith(color: c.labelTertiary),
             ),
           ),
@@ -85,8 +82,7 @@ class _ConnectionSection extends StatelessWidget {
   static String _deviceName(Map<String, dynamic>? device) =>
       _asString(device?['name']);
 
-  static String _asString(Object? value) =>
-      value is String ? value.trim() : '';
+  static String _asString(Object? value) => value is String ? value.trim() : '';
 
   static List<String> _scopes(Map<String, dynamic>? device) {
     final raw = device?['scopes'];
@@ -97,12 +93,29 @@ class _ConnectionSection extends StatelessWidget {
   }
 
   static String _stateLabel(GatewayState s) => switch (s) {
-        GatewayState.idle => '未连接',
-        GatewayState.connecting => '连接中',
-        GatewayState.ready => '已连接',
-        GatewayState.closed => '已断开',
-        GatewayState.authFailed => '鉴权失败',
-      };
+    GatewayState.idle => L10n.tr('settings.s2'),
+    GatewayState.connecting => L10n.tr('settings.s10'),
+    GatewayState.ready => L10n.tr('settings.s11'),
+    GatewayState.closed => L10n.tr('settings.s12'),
+    GatewayState.authFailed => L10n.tr('settings.s13'),
+  };
+}
+
+// ---------- 语言 ----------
+
+class _LanguageSection extends StatelessWidget {
+  const _LanguageSection({required this.colors});
+
+  final DsColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Section(
+      colors: colors,
+      title: L10n.tr('lang.section'),
+      children: [DsLanguageSegmented(colors: colors)],
+    );
+  }
 }
 
 // ---------- 外观 ----------
@@ -118,24 +131,24 @@ class _AppearanceSection extends StatelessWidget {
     final follows = appSettings.fontFollowsSystem;
     return _Section(
       colors: c,
-      title: '外观',
+      title: L10n.tr('settings.s14'),
       children: [
         _SegmentedRow<AppThemeMode>(
           colors: c,
-          label: '界面风格',
+          label: L10n.tr('settings.s15'),
           values: AppThemeMode.values,
           selected: appSettings.themeMode,
-          labels: const {
-            AppThemeMode.system: '跟随系统',
-            AppThemeMode.light: '浅色',
-            AppThemeMode.dark: '深色',
+          labels: {
+            AppThemeMode.system: L10n.tr('settings.s16'),
+            AppThemeMode.light: L10n.tr('settings.s17'),
+            AppThemeMode.dark: L10n.tr('settings.s18'),
           },
           onChanged: appSettings.setThemeMode,
         ),
         _SwitchRow(
           colors: c,
-          title: '字号跟随系统',
-          description: '开启后使用系统无障碍字号，忽略下方应用内缩放。',
+          title: L10n.tr('settings.s19'),
+          description: L10n.tr('settings.s20'),
           value: follows,
           onChanged: appSettings.setFontFollowsSystem,
         ),
@@ -151,17 +164,13 @@ class _AppearanceSection extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      '应用内字号缩放',
-                      style: DsTypography.base.copyWith(
-                        color: c.labelPrimary,
-                      ),
+                      L10n.tr('settings.s21'),
+                      style: DsTypography.base.copyWith(color: c.labelPrimary),
                     ),
                   ),
                   Text(
                     '${appSettings.fontScale.toStringAsFixed(1)}×',
-                    style: DsTypography.smallStrong.copyWith(
-                      color: c.brand,
-                    ),
+                    style: DsTypography.smallStrong.copyWith(color: c.brand),
                   ),
                 ],
               ),
@@ -176,10 +185,8 @@ class _AppearanceSection extends StatelessWidget {
                 onChanged: follows ? null : appSettings.setFontScale,
               ),
               Text(
-                '在系统字号基础上相乘（不覆盖无障碍设置），范围 0.8×–1.5×。',
-                style: DsTypography.caption.copyWith(
-                  color: c.labelTertiary,
-                ),
+                L10n.tr('settings.s22'),
+                style: DsTypography.caption.copyWith(color: c.labelTertiary),
               ),
             ],
           ),
@@ -202,31 +209,31 @@ class _GeneralSection extends StatelessWidget {
     final detail = appSettings.workStepsDetail;
     return _Section(
       colors: c,
-      title: '通用',
+      title: L10n.tr('settings.s23'),
       children: [
         _SegmentedRow<WorkStepsDetail>(
           colors: c,
-          label: '工作步骤展示',
-          description: '选择希望看到多少工具调用细节',
+          label: L10n.tr('settings.s24'),
+          description: L10n.tr('settings.s25'),
           values: WorkStepsDetail.values,
           selected: detail,
-          labels: const {
-            WorkStepsDetail.concise: '简洁',
-            WorkStepsDetail.standard: '标准',
-            WorkStepsDetail.detailed: '详细',
-            WorkStepsDetail.verbose: '完全展开',
+          labels: {
+            WorkStepsDetail.concise: L10n.tr('settings.s26'),
+            WorkStepsDetail.standard: L10n.tr('settings.s27'),
+            WorkStepsDetail.detailed: L10n.tr('settings.s28'),
+            WorkStepsDetail.verbose: L10n.tr('settings.s29'),
           },
           onChanged: appSettings.setWorkStepsDetail,
         ),
         _SegmentedRow<CollapseTiming>(
           colors: c,
-          label: '工作步骤收起时机',
-          description: '选择何时自动收起工作步骤',
+          label: L10n.tr('settings.s30'),
+          description: L10n.tr('settings.s31'),
           values: CollapseTiming.values,
           selected: appSettings.collapseTiming,
-          labels: const {
-            CollapseTiming.completion: '回答结束后',
-            CollapseTiming.nextInput: '下次有新消息时',
+          labels: {
+            CollapseTiming.completion: L10n.tr('settings.s32'),
+            CollapseTiming.nextInput: L10n.tr('settings.s33'),
           },
           onChanged: appSettings.setCollapseTiming,
         ),
@@ -234,27 +241,27 @@ class _GeneralSection extends StatelessWidget {
         if (detail != WorkStepsDetail.verbose)
           _SegmentedRow<FoldedReplies>(
             colors: c,
-            label: '收起后显示的回复',
-            description: '工作步骤收起后，保留哪些助手回复',
+            label: L10n.tr('settings.s34'),
+            description: L10n.tr('settings.s35'),
             values: FoldedReplies.values,
             selected: appSettings.foldedReplies,
-            labels: const {
-              FoldedReplies.all: '全部回复',
-              FoldedReplies.finalOnly: '仅最终回答',
+            labels: {
+              FoldedReplies.all: L10n.tr('settings.s36'),
+              FoldedReplies.finalOnly: L10n.tr('settings.s37'),
             },
             onChanged: appSettings.setFoldedReplies,
           ),
         _SwitchRow(
           colors: c,
-          title: '显示代码工作视图',
-          description: '开启后，显示轨迹、本轮代码差异，可选择完整的 Agent 预设切换',
+          title: L10n.tr('settings.s38'),
+          description: L10n.tr('settings.s39'),
           value: appSettings.codeWorkView,
           onChanged: appSettings.setCodeWorkView,
         ),
         _SwitchRow(
           colors: c,
-          title: '新回复自动贴底',
-          description: '关闭后，新回复不再把视图拽到底部；自己发消息仍会滚到底',
+          title: L10n.tr('settings.s40'),
+          description: L10n.tr('settings.s41'),
           value: appSettings.autoFollow,
           onChanged: appSettings.setAutoFollow,
         ),
@@ -275,16 +282,16 @@ class _SendSection extends StatelessWidget {
     final c = colors;
     return _Section(
       colors: c,
-      title: '发送',
+      title: L10n.tr('settings.s42'),
       children: [
         _SegmentedRow<BusySendMode>(
           colors: c,
-          label: '繁忙时发送模式',
+          label: L10n.tr('settings.s43'),
           values: BusySendMode.values,
           selected: appSettings.busySendMode,
-          labels: const {
-            BusySendMode.queue: '排队',
-            BusySendMode.steer: '插话',
+          labels: {
+            BusySendMode.queue: L10n.tr('settings.s44'),
+            BusySendMode.steer: L10n.tr('settings.s45'),
           },
           onChanged: appSettings.setBusySendMode,
         ),
@@ -294,8 +301,7 @@ class _SendSection extends StatelessWidget {
             vertical: DsSpacing.settingsCardPadV,
           ),
           child: Text(
-            '运行中再发消息时：排队 = 当前回合结束后处理（message.mode=queue）；'
-            '插话 = 立即打断当前回合（message.mode=steer）。',
+            L10n.tr('settings.s46') + L10n.tr('settings.s47'),
             style: DsTypography.caption.copyWith(color: c.labelTertiary),
           ),
         ),
@@ -334,7 +340,7 @@ class _AboutSectionState extends State<_AboutSection> {
     final c = widget.colors;
     return _Section(
       colors: c,
-      title: '关于',
+      title: L10n.tr('settings.s48'),
       children: [
         _InfoRow(
           colors: c,
@@ -345,15 +351,15 @@ class _AboutSectionState extends State<_AboutSection> {
         _InfoRow(
           colors: c,
           icon: Icons.tag_outlined,
-          title: '版本 ${_version ?? '…'}',
-          subtitle: '自动读取构建注入的 app/pubspec.yaml version',
+          title: L10n.tr('settings.s49', {'version': _version ?? '…'}),
+          subtitle: L10n.tr('settings.s50'),
         ),
         _UpdateCheckRow(colors: c),
         _InfoRow(
           colors: c,
           icon: Icons.cable_outlined,
           title: '$_subprotocol · protocol $_helloProtocol',
-          subtitle: '握手常量锚点在 bridge/gateway.dart',
+          subtitle: L10n.tr('settings.s51'),
         ),
       ],
     );

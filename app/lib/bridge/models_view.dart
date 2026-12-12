@@ -1,3 +1,5 @@
+import '../design/l10n.dart';
+
 /// 会话模型视图（models 应答收敛；真机反馈 2026-11-04 第 3 项）。
 ///
 /// 应答形状（ws-models.ts:58，chat-adapter.ts:160-184）：
@@ -5,7 +7,9 @@
 ///   groups:[{id,name,models:[{id,name,description?,contextWindow?,maxTokens?,
 ///   reasoning?:{efforts:[{id,name,description?}], defaultEffort?}}]}],
 ///   failures:[{provider,message}]}`
+
 /// **没有 providers/modelCatalog 字段——groups 就是按 provider 分的组**。
+
 class ModelReasoningEffort {
   const ModelReasoningEffort({required this.id, required this.name});
 
@@ -25,7 +29,9 @@ class ModelReasoning {
   factory ModelReasoning.fromJson(Map<String, dynamic> j) => ModelReasoning(
     efforts: (j['efforts'] as List? ?? const [])
         .map(
-          (e) => ModelReasoningEffort.fromJson(Map<String, dynamic>.from(e as Map)),
+          (e) => ModelReasoningEffort.fromJson(
+            Map<String, dynamic>.from(e as Map),
+          ),
         )
         .toList(),
     defaultEffort: j['defaultEffort'] as String?,
@@ -49,7 +55,9 @@ class ModelView {
     name: (j['name'] ?? j['id'] ?? '') as String,
     description: j['description'] as String?,
     reasoning: j['reasoning'] is Map
-        ? ModelReasoning.fromJson(Map<String, dynamic>.from(j['reasoning'] as Map))
+        ? ModelReasoning.fromJson(
+            Map<String, dynamic>.from(j['reasoning'] as Map),
+          )
         : null,
   );
 
@@ -122,7 +130,8 @@ class SessionModels {
     routable: j['routable'] == true,
     groups: (j['groups'] as List? ?? const [])
         .map(
-          (e) => ModelProviderGroup.fromJson(Map<String, dynamic>.from(e as Map)),
+          (e) =>
+              ModelProviderGroup.fromJson(Map<String, dynamic>.from(e as Map)),
         )
         .toList(),
     failures: (j['failures'] as List? ?? const [])
@@ -151,7 +160,8 @@ class ModelCatalog {
   factory ModelCatalog.fromJson(Map<String, dynamic> j) => ModelCatalog(
     groups: (j['groups'] as List? ?? const [])
         .map(
-          (e) => ModelProviderGroup.fromJson(Map<String, dynamic>.from(e as Map)),
+          (e) =>
+              ModelProviderGroup.fromJson(Map<String, dynamic>.from(e as Map)),
         )
         .toList(),
     failures: (j['failures'] as List? ?? const [])
@@ -204,9 +214,9 @@ ModelSelection? parseSelectModelReply(Map<String, dynamic> data) {
 
 /// reasoningEffort 的本地中文标签（off/low/high/max；未知回退原值）。
 String reasoningEffortLabel(String id) => switch (id) {
-  'off' => '关闭',
-  'low' => '低',
-  'high' => '高',
-  'max' => '最高',
+  'off' => L10n.tr('bridge-core.s74'),
+  'low' => L10n.tr('bridge-core.s75'),
+  'high' => L10n.tr('bridge-core.s76'),
+  'max' => L10n.tr('bridge-core.s77'),
   _ => id,
 };

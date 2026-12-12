@@ -5,6 +5,7 @@ library;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../design/l10n.dart';
 import '../bridge/capabilities.dart';
 import '../bridge/capability_gate.dart';
 import '../bridge/gateway.dart';
@@ -118,7 +119,7 @@ class MessageItem extends StatelessWidget {
     await Clipboard.setData(ClipboardData(text: text));
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('已复制整条消息')));
+        .showSnackBar(SnackBar(content: Text(L10n.tr('chatui.s28'))));
   }
 
   @override
@@ -227,14 +228,15 @@ class MessageItem extends StatelessWidget {
             // 复制整张命令卡（首行命令 + 结果全文）：命令输出常在别处要复用，
             // 长按选词对卡里的小字不好使（IKX5MV 验收要求「带复制」）。
             Tooltip(
-              message: '复制命令与结果',
+              message: L10n.tr('chatui.s29'),
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () async {
                   await Clipboard.setData(ClipboardData(text: message.text));
                   if (!context.mounted) return;
-                  ScaffoldMessenger.of(context)
-                      .showSnackBar(const SnackBar(content: Text('已复制命令与结果')));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(L10n.tr('chatui.s30'))),
+                  );
                 },
                 child: Padding(
                   padding: const EdgeInsets.only(left: 8),
@@ -310,7 +312,7 @@ class MessageItem extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.only(bottom: 4),
                           child: Text(
-                            '排队中 · 本轮结束后发送',
+                            L10n.tr('chatui.s31'),
                             style: DsTypography.caption.copyWith(
                               color: colors.userBubbleText.withValues(
                                 alpha: 0.6,

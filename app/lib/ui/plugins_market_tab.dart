@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../bridge/gateway.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'chat_state.dart';
 import 'md_view.dart';
 import 'window_class.dart';
@@ -112,7 +113,8 @@ class _PluginsMarketTabState extends State<PluginsMarketTab> {
         _indexes = indexes;
         _loading = false;
         // 优先选可用的那条；全都不可用时也选中第一条，好让用户看到它的错误。
-        _index = indexes.where((i) => i.usable).firstOrNull ??
+        _index =
+            indexes.where((i) => i.usable).firstOrNull ??
             (indexes.isEmpty ? null : indexes.first);
       });
       if (_index != null && _index!.usable) {
@@ -128,7 +130,7 @@ class _PluginsMarketTabState extends State<PluginsMarketTab> {
       if (!mounted || seq != _request) return;
       setState(() {
         _loading = false;
-        _error = '插件市场加载失败，请重试';
+        _error = L10n.tr('ui-plugins.s56');
       });
     }
   }
@@ -147,10 +149,16 @@ class _PluginsMarketTabState extends State<PluginsMarketTab> {
       }
     });
     try {
-      final page = await _center.search(index.url, text: _search.text, offset: offset);
+      final page = await _center.search(
+        index.url,
+        text: _search.text,
+        offset: offset,
+      );
       if (!mounted || seq != _request) return;
       setState(() {
-        _entries = reset ? page.entries : <MarketEntry>[..._entries, ...page.entries];
+        _entries = reset
+            ? page.entries
+            : <MarketEntry>[..._entries, ...page.entries];
         _total = page.total;
         _offset = offset;
         _nextOffset = page.nextOffset;
@@ -169,7 +177,7 @@ class _PluginsMarketTabState extends State<PluginsMarketTab> {
       setState(() {
         _loading = false;
         _moreLoading = false;
-        _error = '插件市场搜索失败，请重试';
+        _error = L10n.tr('ui-plugins.s57');
       });
     }
   }
@@ -202,11 +210,8 @@ class _PluginsMarketTabState extends State<PluginsMarketTab> {
       builder: (_) => _MarketDetailSheet(
         entry: entry,
         colors: colors,
-        load: () => _center.readDetail(
-          index.url,
-          entry.name,
-          entry.defaultVersion!,
-        ),
+        load: () =>
+            _center.readDetail(index.url, entry.name, entry.defaultVersion!),
       ),
     );
   }
@@ -218,9 +223,9 @@ class _PluginsMarketTabState extends State<PluginsMarketTab> {
       return _messageBox(
         c,
         icon: Icons.storefront_outlined,
-        title: '当前连接不支持插件市场',
-        body: '需要主机启用 kernel-call-v1，并开放 pluginMarket 端点。',
-        retryLabel: '重试',
+        title: L10n.tr('ui-plugins.s58'),
+        body: L10n.tr('ui-plugins.s59'),
+        retryLabel: L10n.tr('ui-plugins.s55'),
         onRetry: () => unawaited(_loadIndexes()),
       );
     }
@@ -228,9 +233,9 @@ class _PluginsMarketTabState extends State<PluginsMarketTab> {
       return _messageBox(
         c,
         icon: Icons.error_outline,
-        title: '插件市场加载失败',
+        title: L10n.tr('ui-plugins.s60'),
         body: _error!,
-        retryLabel: '重试',
+        retryLabel: L10n.tr('ui-plugins.s55'),
         onRetry: () => unawaited(_loadIndexes()),
       );
     }
@@ -253,9 +258,9 @@ class _PluginsMarketTabState extends State<PluginsMarketTab> {
       return _messageBox(
         c,
         icon: Icons.travel_explore_outlined,
-        title: '主机没有配置插件市场索引',
-        body: '在电脑端的插件市场设置里添加一个索引源后，这里就能看到可装的插件。',
-        retryLabel: '刷新',
+        title: L10n.tr('ui-plugins.s61'),
+        body: L10n.tr('ui-plugins.s62'),
+        retryLabel: L10n.tr('ui-plugins.s63'),
         onRetry: () => unawaited(_loadIndexes()),
       );
     }
@@ -271,7 +276,9 @@ class _PluginsMarketTabState extends State<PluginsMarketTab> {
         if (_index != null && !_index!.usable) ...<Widget>[
           const SizedBox(height: DsSpacing.liGap),
           Text(
-            '索引源不可用：${_index!.error ?? '未知原因'}',
+            L10n.tr('ui-plugins.s64', {
+              'reason': _index!.error ?? L10n.tr('ui-plugins.s50'),
+            }),
             style: DsTypography.small.copyWith(color: c.labelTertiary),
           ),
         ],
@@ -280,14 +287,18 @@ class _PluginsMarketTabState extends State<PluginsMarketTab> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: DsSpacing.blockGap),
             child: Text(
-              _search.text.trim().isEmpty ? '这个索引里没有插件' : '没有匹配的插件',
+              _search.text.trim().isEmpty
+                  ? L10n.tr('ui-plugins.s65')
+                  : L10n.tr('ui-plugins.s66'),
               textAlign: TextAlign.center,
               style: DsTypography.small.copyWith(color: c.labelTertiary),
             ),
           )
         else ...<Widget>[
           Text(
-            _search.text.trim().isEmpty ? '共 $_total 个' : '匹配 $_total 个',
+            _search.text.trim().isEmpty
+                ? L10n.tr('ui-plugins.s67', {'total': _total})
+                : L10n.tr('ui-plugins.s68', {'total': _total}),
             style: DsTypography.small.copyWith(color: c.labelTertiary),
           ),
           for (var i = 0; i < _entries.length; i++) ...<Widget>[
@@ -313,7 +324,7 @@ class _PluginsMarketTabState extends State<PluginsMarketTab> {
                       )
                     : TextButton(
                         onPressed: () => unawaited(_searchPage()),
-                        child: const Text('加载更多'),
+                        child: Text(L10n.tr('ui-plugins.s69')),
                       ),
               ),
             ),
@@ -330,14 +341,24 @@ class _PluginsMarketTabState extends State<PluginsMarketTab> {
       style: DsTypography.base.copyWith(color: c.labelPrimary),
       decoration: InputDecoration(
         isDense: true,
-        hintText: '搜索插件',
+        hintText: L10n.tr('ui-plugins.s70'),
         hintStyle: DsTypography.base.copyWith(color: c.labelTertiary),
-        prefixIcon: Icon(Icons.search, size: DsSpacing.fabIconSize, color: c.labelTertiary),
-        prefixIconConstraints: const BoxConstraints(minWidth: DsSpacing.fabSize),
+        prefixIcon: Icon(
+          Icons.search,
+          size: DsSpacing.fabIconSize,
+          color: c.labelTertiary,
+        ),
+        prefixIconConstraints: const BoxConstraints(
+          minWidth: DsSpacing.fabSize,
+        ),
         suffixIcon: _search.text.isEmpty
             ? null
             : IconButton(
-                icon: Icon(Icons.close, size: DsSpacing.fabIconSize, color: c.labelTertiary),
+                icon: Icon(
+                  Icons.close,
+                  size: DsSpacing.fabIconSize,
+                  color: c.labelTertiary,
+                ),
                 onPressed: _search.clear,
               ),
         filled: true,
@@ -362,7 +383,9 @@ class _PluginsMarketTabState extends State<PluginsMarketTab> {
         for (final index in _indexes)
           ChoiceChip(
             label: Text(
-              index.usable ? index.label : '${index.label}（不可用）',
+              index.usable
+                  ? index.label
+                  : L10n.tr('ui-plugins.s71', {'label': index.label}),
               style: DsTypography.small.copyWith(
                 color: index.url == _index?.url ? c.onBrand : c.labelSecondary,
               ),
@@ -457,7 +480,9 @@ class _MarketRow extends StatelessWidget {
                     entry.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: DsTypography.baseStrong.copyWith(color: c.labelPrimary),
+                    style: DsTypography.baseStrong.copyWith(
+                      color: c.labelPrimary,
+                    ),
                   ),
                   if (subtitle != null) ...<Widget>[
                     const SizedBox(height: DsSpacing.nestedListGap),
@@ -465,7 +490,9 @@ class _MarketRow extends StatelessWidget {
                       subtitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: DsTypography.small.copyWith(color: c.labelTertiary),
+                      style: DsTypography.small.copyWith(
+                        color: c.labelTertiary,
+                      ),
                     ),
                   ],
                 ],
@@ -480,10 +507,13 @@ class _MarketRow extends StatelessWidget {
                     'v${entry.defaultVersion}',
                     style: DsTypography.small.copyWith(color: c.labelTertiary),
                   ),
-                if (entry.installState != MarketInstallState.unknown) ...<Widget>[
+                if (entry.installState !=
+                    MarketInstallState.unknown) ...<Widget>[
                   const SizedBox(height: DsSpacing.nestedListGap),
                   Text(
-                    installed ? '已安装' : entry.installState.label,
+                    installed
+                        ? L10n.tr('ui-plugins.s72')
+                        : entry.installState.label,
                     style: DsTypography.small.copyWith(
                       color: installed ? c.labelTertiary : c.brand,
                     ),
@@ -542,7 +572,7 @@ class _MarketDetailSheetState extends State<_MarketDetailSheet> {
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _error = '详情加载失败，请重试';
+        _error = L10n.tr('ui-plugins.s73');
         _loading = false;
       });
     }
@@ -576,9 +606,11 @@ class _MarketDetailSheetState extends State<_MarketDetailSheet> {
                 child: _body == null
                     ? Text(
                         _loading
-                            ? '正在读取详情…'
-                            : (_error ?? '这个插件没有提供说明文档。'),
-                        style: DsTypography.small.copyWith(color: c.labelTertiary),
+                            ? L10n.tr('ui-plugins.s74')
+                            : (_error ?? L10n.tr('ui-plugins.s75')),
+                        style: DsTypography.small.copyWith(
+                          color: c.labelTertiary,
+                        ),
                       )
                     : DsMarkdownView(
                         text: _body!,

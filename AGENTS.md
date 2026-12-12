@@ -283,6 +283,17 @@ CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工�
 
 ## 11. 坑位索引（名字 = 触发词；新坑加这里）
 
+- `界面语言三档（中/英）` —— 2026-12-12 用户口径：跟随系统 / 简体中文 / English 三档，连接页一行下拉 + 设置页分段。
+  文案单一出口是 `L10n.tr('key')` + `assets/l10n/{zh,en}.json`（**中文原文即 zh 表**，所以「断言中文」的测试仍成立）；
+  插值写 `{name}`，调用 `L10n.tr(key, {'name': v})`。新增文案必须**同时**补 zh/en 两个键，key 形如 `<bucket>.sNNN`。
+  切语言由根 `ListenableBuilder(Listenable.merge([appSettings, LocaleController.instance]))` 整树重建，
+  所以**不要**把 `L10n.tr` 塞进 `const`/顶层 `final`（会冻结首次取值），要放 build 里或改 getter。
+  桥侧 `Accept-Language` 由 `L10n.acceptLanguage` 注入（gateway/gateway_http/gateway_rest）。
+  **测试引导坑**：`test/flutter_test_config.dart` 只 `L10n.debugLoadFromDisk()`，**绝不**调
+  `TestWidgetsFlutterBinding.ensureInitialized()` —— 那会把 HttpClient 换成「一律回 400」的假实现，
+  探活/直连/413 这类真起本地 HttpServer 的用例会全挂（widget 用例自己会初始化 binding）。
+
+
 - `自动配对不走 iroh` —— 连接页的会合路径先拿桥上报的直连地址逐条 `auto-pair`；桥只开了 iroh
   （局域网/公网入口都不可达）时全部失败，界面停在「地址拿到了，但自动配对失败（已试 N 条）」。
   根因：这一步发生在**还没有设备令牌**之前，`connectHost` 的 iroh 分支要求已有 token，用不上。

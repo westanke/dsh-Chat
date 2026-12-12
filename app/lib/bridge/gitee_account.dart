@@ -16,6 +16,7 @@ import 'dart:math';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../design/l10n.dart';
 import 'hosts.dart';
 import 'platform.dart';
 
@@ -52,11 +53,11 @@ class GiteeTokens {
   final String login;
 
   Map<String, Object> toJson() => {
-        'access': accessToken,
-        'refresh': refreshToken,
-        'expiresAt': expiresAt,
-        'login': login,
-      };
+    'access': accessToken,
+    'refresh': refreshToken,
+    'expiresAt': expiresAt,
+    'login': login,
+  };
 
   static GiteeTokens? tryParse(String raw) {
     try {
@@ -147,7 +148,7 @@ Future<GiteeTokens> giteeLogin() async {
   final opened = await DshPlatform.openUrl(authorizeUrl.toString());
   if (!opened) {
     await server.close(force: true);
-    throw GiteeAccountException('无法打开浏览器完成 Gitee 授权');
+    throw GiteeAccountException(L10n.tr('bridge-feat.s135'));
   }
 
   String? code;
@@ -158,26 +159,28 @@ Future<GiteeTokens> giteeLogin() async {
     code = params['code'];
     error = params['error_description'] ?? params['error'];
     if (params['state'] != state) {
-      error = '授权状态校验失败，请重试';
+      error = L10n.tr('bridge-feat.s136');
       code = null;
     }
     request.response.headers.contentType = ContentType.html;
+    final html = L10n.tr('bridge-feat.s137');
     request.response.write(
       '<!doctype html><meta charset="utf-8"><title>DSH Chat</title>'
-      '<body style="font-family:system-ui;padding:40px">'
-      '<h2>已授权</h2><p>可以返回 DSH Chat 了。</p></body>',
+      '<body style="font-family:system-ui;padding:40px">$html',
     );
     await request.response.close();
   } on TimeoutException {
-    throw GiteeAccountException('授权超时，请重新登录');
+    throw GiteeAccountException(L10n.tr('bridge-feat.s138'));
   } finally {
     await server.close(force: true);
   }
 
   if (code == null || code.isEmpty) {
-    throw GiteeAccountException(error?.isNotEmpty == true
-        ? 'Gitee 授权失败：$error'
-        : 'Gitee 授权失败：没有拿到授权码');
+    throw GiteeAccountException(
+      error?.isNotEmpty == true
+          ? L10n.tr('bridge-feat.s139', {'error': error})
+          : L10n.tr('bridge-feat.s140'),
+    );
   }
   return _exchangeCode(code);
 }
@@ -202,13 +205,14 @@ Future<List<String>?> refreshAddressesIfLoggedIn() async {
 /// refresh_token、把过期时间放远，避免 `_ensureFresh` 误触发续期失败。
 Future<GiteeDiscovery> loginWithGiteeToken(String token) async {
   final access = token.trim();
-  if (access.isEmpty) throw GiteeAccountException('请填写 Gitee 令牌');
+  if (access.isEmpty) throw GiteeAccountException(L10n.tr('bridge-feat.s141'));
   final login = await _fetchLogin(access);
   final tokens = GiteeTokens(
     accessToken: access,
     refreshToken: '',
-    expiresAt:
-        DateTime.now().add(const Duration(days: 3650)).millisecondsSinceEpoch,
+    expiresAt: DateTime.now()
+        .add(const Duration(days: 3650))
+        .millisecondsSinceEpoch,
     login: login,
   );
   final hosts = await _fetchHostList(tokens);
@@ -219,13 +223,14 @@ Future<GiteeDiscovery> loginWithGiteeToken(String token) async {
 /// 令牌模式：一次拿回该账号下全部桥（多服务端），按更新时间从新到旧。
 Future<List<GiteeDiscovery>> loginWithGiteeTokenHosts(String token) async {
   final access = token.trim();
-  if (access.isEmpty) throw GiteeAccountException('请填写 Gitee 令牌');
+  if (access.isEmpty) throw GiteeAccountException(L10n.tr('bridge-feat.s141'));
   final login = await _fetchLogin(access);
   final tokens = GiteeTokens(
     accessToken: access,
     refreshToken: '',
-    expiresAt:
-        DateTime.now().add(const Duration(days: 3650)).millisecondsSinceEpoch,
+    expiresAt: DateTime.now()
+        .add(const Duration(days: 3650))
+        .millisecondsSinceEpoch,
     login: login,
   );
   final hosts = await _fetchHostList(tokens);
@@ -242,7 +247,7 @@ Future<GiteeDiscovery> discoverRendezvous() async {
 /// 已登录则拉回该账号下全部桥（多服务端）：先列 `hosts/`，老桥回落 `state.json`。
 Future<List<GiteeDiscovery>> discoverRendezvousHosts() async {
   var tokens = await GiteeAccountStore.load();
-  if (tokens == null) throw GiteeAccountException('还没有登录 Gitee');
+  if (tokens == null) throw GiteeAccountException(L10n.tr('bridge-feat.s142'));
   tokens = await _ensureFresh(tokens);
   final hosts = await _fetchHostList(tokens);
   await GiteeAccountStore.save(tokens);
@@ -256,11 +261,11 @@ Future<String> autoPairWithBridge(
   String deviceName,
 ) async {
   final base = baseUrl.trim().replaceFirst(RegExp(r'/+$'), '');
-  final client = HttpClient()
-    ..connectionTimeout = const Duration(seconds: 10);
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
   try {
-    final request =
-        await client.postUrl(Uri.parse('$base/api/v1/devices/auto-pair'));
+    final request = await client.postUrl(
+      Uri.parse('$base/api/v1/devices/auto-pair'),
+    );
     request.headers.contentType = ContentType.json;
     request.write(jsonEncode({'key': key, 'deviceName': deviceName}));
     final response = await request.close().timeout(const Duration(seconds: 12));
@@ -268,17 +273,21 @@ Future<String> autoPairWithBridge(
     if (response.statusCode == 201) {
       final json = jsonDecode(body) as Map<String, dynamic>;
       final token = json['token'] as String? ?? '';
-      if (token.isEmpty) throw GiteeAccountException('桥没有返回设备令牌');
+      if (token.isEmpty) {
+        throw GiteeAccountException(L10n.tr('bridge-feat.s143'));
+      }
       return token;
     }
     if (response.statusCode == 401) {
-      throw GiteeAccountException('自动配对密钥无效：在桥面板重新登录一次 Gitee');
+      throw GiteeAccountException(L10n.tr('bridge-feat.s144'));
     }
-    throw GiteeAccountException('自动配对失败：桥返回 ${response.statusCode}');
+    throw GiteeAccountException(
+      L10n.tr('bridge-feat.s145', {'status': response.statusCode}),
+    );
   } on GiteeAccountException {
     rethrow;
   } on Exception {
-    throw GiteeAccountException('自动配对失败：连不上 $base');
+    throw GiteeAccountException(L10n.tr('bridge-feat.s146', {'base': base}));
   } finally {
     client.close(force: true);
   }
@@ -288,7 +297,7 @@ Future<HttpServer> _bindCallbackServer() async {
   try {
     return await HttpServer.bind(InternetAddress.loopbackIPv4, 3090);
   } on SocketException {
-    throw GiteeAccountException('本机 3090 端口被占用，无法接收 Gitee 回调');
+    throw GiteeAccountException(L10n.tr('bridge-feat.s147'));
   }
 }
 
@@ -299,8 +308,7 @@ String _randomState() {
 }
 
 Future<GiteeTokens> _exchangeCode(String code) async {
-  final client = HttpClient()
-    ..connectionTimeout = const Duration(seconds: 15);
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
   try {
     final request = await client.postUrl(
       Uri.parse('https://gitee.com/oauth/token'),
@@ -310,13 +318,17 @@ Future<GiteeTokens> _exchangeCode(String code) async {
       'x-www-form-urlencoded',
       charset: 'utf-8',
     );
-    request.write(Uri(queryParameters: {
-      'grant_type': 'authorization_code',
-      'code': code,
-      'client_id': giteeClientId,
-      'client_secret': giteeClientSecret,
-      'redirect_uri': giteeRedirectUri,
-    }).query);
+    request.write(
+      Uri(
+        queryParameters: {
+          'grant_type': 'authorization_code',
+          'code': code,
+          'client_id': giteeClientId,
+          'client_secret': giteeClientSecret,
+          'redirect_uri': giteeRedirectUri,
+        },
+      ).query,
+    );
     final response = await request.close();
     final body = await response.transform(utf8.decoder).join();
     if (response.statusCode != 200) {
@@ -326,7 +338,9 @@ Future<GiteeTokens> _exchangeCode(String code) async {
     final access = json['access_token'] as String? ?? '';
     final refresh = json['refresh_token'] as String? ?? '';
     final expiresIn = (json['expires_in'] as num?)?.toInt() ?? 86400;
-    if (access.isEmpty) throw GiteeAccountException('Gitee 没有返回访问令牌');
+    if (access.isEmpty) {
+      throw GiteeAccountException(L10n.tr('bridge-feat.s148'));
+    }
     final login = await _fetchLogin(access);
     final tokens = GiteeTokens(
       accessToken: access,
@@ -339,7 +353,7 @@ Future<GiteeTokens> _exchangeCode(String code) async {
   } on GiteeAccountException {
     rethrow;
   } on Exception {
-    throw GiteeAccountException('连接 Gitee 失败，请检查网络');
+    throw GiteeAccountException(L10n.tr('bridge-feat.s149'));
   } finally {
     client.close(force: true);
   }
@@ -350,50 +364,57 @@ String _oauthError(String body) {
     final json = jsonDecode(body);
     if (json is Map) {
       final desc = json['error_description'] ?? json['error'];
-      if (desc is String && desc.isNotEmpty) return 'Gitee 授权失败：$desc';
+      if (desc is String && desc.isNotEmpty) {
+        return L10n.tr('bridge-feat.s150', {'desc': desc});
+      }
     }
   } on FormatException {
     // 非 JSON：按通用文案处理。
   }
-  return 'Gitee 授权失败';
+  return L10n.tr('bridge-feat.s151');
 }
 
 Future<GiteeTokens> _ensureFresh(GiteeTokens tokens) async {
   final now = DateTime.now().millisecondsSinceEpoch;
   if (tokens.expiresAt > 0 && tokens.expiresAt - now > 120000) return tokens;
   if (tokens.refreshToken.isEmpty) {
-    throw GiteeAccountException('Gitee 登录已过期，请重新登录');
+    throw GiteeAccountException(L10n.tr('bridge-feat.s152'));
   }
-  final client = HttpClient()
-    ..connectionTimeout = const Duration(seconds: 15);
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
   try {
-    final request =
-        await client.postUrl(Uri.parse('https://gitee.com/oauth/token'));
+    final request = await client.postUrl(
+      Uri.parse('https://gitee.com/oauth/token'),
+    );
     request.headers.contentType = ContentType(
       'application',
       'x-www-form-urlencoded',
       charset: 'utf-8',
     );
-    request.write(Uri(queryParameters: {
-      'grant_type': 'refresh_token',
-      'refresh_token': tokens.refreshToken,
-      'client_id': giteeClientId,
-      'client_secret': giteeClientSecret,
-    }).query);
+    request.write(
+      Uri(
+        queryParameters: {
+          'grant_type': 'refresh_token',
+          'refresh_token': tokens.refreshToken,
+          'client_id': giteeClientId,
+          'client_secret': giteeClientSecret,
+        },
+      ).query,
+    );
     final response = await request.close();
     final body = await response.transform(utf8.decoder).join();
     if (response.statusCode != 200) {
-      throw GiteeAccountException('Gitee 登录已过期，请重新登录');
+      throw GiteeAccountException(L10n.tr('bridge-feat.s152'));
     }
     final json = jsonDecode(body) as Map<String, dynamic>;
     final access = json['access_token'] as String? ?? '';
     if (access.isEmpty) {
-      throw GiteeAccountException('Gitee 登录已过期，请重新登录');
+      throw GiteeAccountException(L10n.tr('bridge-feat.s152'));
     }
     return GiteeTokens(
       accessToken: access,
       refreshToken: json['refresh_token'] as String? ?? tokens.refreshToken,
-      expiresAt: DateTime.now().millisecondsSinceEpoch +
+      expiresAt:
+          DateTime.now().millisecondsSinceEpoch +
           ((json['expires_in'] as num?)?.toInt() ?? 86400) * 1000,
       login: tokens.login,
     );
@@ -405,7 +426,7 @@ Future<GiteeTokens> _ensureFresh(GiteeTokens tokens) async {
 Future<String> _fetchLogin(String access) async {
   final json = await _giteeGet('/api/v5/user', access);
   final login = json['login'] as String? ?? '';
-  if (login.isEmpty) throw GiteeAccountException('读取 Gitee 账号失败');
+  if (login.isEmpty) throw GiteeAccountException(L10n.tr('bridge-feat.s153'));
   return login;
 }
 
@@ -496,10 +517,13 @@ Future<List<GiteeDiscovery>> _fetchHostList(GiteeTokens tokens) async {
   if (out.isEmpty) {
     if (legacyError != null && legacyError.message.contains('404')) {
       throw GiteeAccountException(
-        '找不到会合仓库 ${tokens.login}/$giteeRendezvousRepo，先在桥面板登录同一账号',
+        L10n.tr('bridge-feat.s154', {
+          'login': tokens.login,
+          'repo': giteeRendezvousRepo,
+        }),
       );
     }
-    throw GiteeAccountException('会合仓库里还没有服务端清单：先在桥面板开启上报');
+    throw GiteeAccountException(L10n.tr('bridge-feat.s155'));
   }
   out.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   return out;
@@ -513,20 +537,22 @@ _RendezvousState _stateFromContent(
   final content = json['content'] as String? ?? '';
   final decoded = utf8.decode(base64.decode(content.replaceAll('\n', '')));
   final state = jsonDecode(decoded);
-  if (state is! Map) throw GiteeAccountException('会合文件格式不对');
+  if (state is! Map) throw GiteeAccountException(L10n.tr('bridge-feat.s156'));
   final raw = state['addresses'];
   final addresses = raw is List
       ? raw.whereType<String>().where((a) => a.startsWith('http')).toList()
       : <String>[];
   if (addresses.isEmpty) {
-    throw GiteeAccountException('会合文件里没有可用地址，桥可能还没发布');
+    throw GiteeAccountException(L10n.tr('bridge-feat.s157'));
   }
   final autoPairKey = state['autoPairKey'] as String? ?? '';
   if (autoPairKey.isEmpty) {
-    throw GiteeAccountException('会合文件里没有自动配对密钥：在桥面板重新登录一次 Gitee');
+    throw GiteeAccountException(L10n.tr('bridge-feat.s158'));
   }
   final rawIroh = state['iroh'];
-  final irohTicket = rawIroh is Map ? DshHost.cleanTicket(rawIroh['ticket']) : null;
+  final irohTicket = rawIroh is Map
+      ? DshHost.cleanTicket(rawIroh['ticket'])
+      : null;
   return _RendezvousState(
     addresses,
     state['deviceName'] as String? ?? '',
@@ -540,8 +566,7 @@ _RendezvousState _stateFromContent(
 }
 
 dynamic _giteeGetRaw(String path, String access) async {
-  final client = HttpClient()
-    ..connectionTimeout = const Duration(seconds: 15);
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
   try {
     final request = await client.getUrl(Uri.parse('https://gitee.com$path'));
     request.headers.set('Authorization', 'token $access');
@@ -549,10 +574,10 @@ dynamic _giteeGetRaw(String path, String access) async {
     final body = await response.transform(utf8.decoder).join();
     if (response.statusCode != 200) {
       final message = response.statusCode == 401
-          ? 'Gitee 令牌无效或没有私有仓库读权限（令牌需勾选 projects）'
+          ? L10n.tr('bridge-feat.s159')
           : response.statusCode == 404
-              ? 'Gitee 返回 404'
-              : 'Gitee 接口返回 ${response.statusCode}';
+          ? L10n.tr('bridge-feat.s160')
+          : L10n.tr('bridge-feat.s161', {'status': response.statusCode});
       throw GiteeAccountException(message);
     }
     return jsonDecode(body);
@@ -562,8 +587,7 @@ dynamic _giteeGetRaw(String path, String access) async {
 }
 
 Future<Map<String, dynamic>> _giteeGet(String path, String access) async {
-  final client = HttpClient()
-    ..connectionTimeout = const Duration(seconds: 15);
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
   try {
     final request = await client.getUrl(Uri.parse('https://gitee.com$path'));
     request.headers.set('Authorization', 'token $access');
@@ -571,19 +595,19 @@ Future<Map<String, dynamic>> _giteeGet(String path, String access) async {
     final body = await response.transform(utf8.decoder).join();
     if (response.statusCode != 200) {
       final message = response.statusCode == 401
-          ? 'Gitee 令牌无效或没有私有仓库读权限（令牌需勾选 projects）'
+          ? L10n.tr('bridge-feat.s159')
           : response.statusCode == 404
-              ? 'Gitee 返回 404'
-              : 'Gitee 接口返回 ${response.statusCode}';
+          ? L10n.tr('bridge-feat.s160')
+          : L10n.tr('bridge-feat.s161', {'status': response.statusCode});
       throw GiteeAccountException(message);
     }
     final json = jsonDecode(body);
     if (json is List) {
       // Gitee contents API 对「路径不存在」有时回 200 + []，不是对象。
-      throw GiteeAccountException('会合仓库里还没有 state.json：先在桥面板登录并开启上报');
+      throw GiteeAccountException(L10n.tr('bridge-feat.s162'));
     }
     if (json is! Map<String, dynamic>) {
-      throw GiteeAccountException('Gitee 返回格式不对');
+      throw GiteeAccountException(L10n.tr('bridge-feat.s163'));
     }
     return json;
   } finally {

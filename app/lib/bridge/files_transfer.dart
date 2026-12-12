@@ -22,6 +22,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import '../design/l10n.dart';
 import 'binary_frames.dart';
 import 'dlog.dart';
 import 'files_frames.dart';
@@ -76,8 +77,8 @@ class FileFrameRouter {
     timeout: timeout,
     onTimeout: () => RequestException(
       'TIMEOUT',
-      '等待下载块超时 transfer=$transferId：桥可能已推进 offset，'
-          '请 cancelDownload 后重新 openDownload，不要用旧 offset 重试',
+      L10n.tr('bridge-core.s240', {'id': transferId}) +
+          L10n.tr('bridge-core.s241'),
       retryable: true,
     ),
   );
@@ -92,8 +93,8 @@ class FileFrameRouter {
     timeout: timeout,
     onTimeout: () => RequestException(
       'TIMEOUT',
-      '等待上传块确认超时 upload=$uploadId：重连后 uploadStatus 只能查'
-          '已完成/已取消的结果，进行中的上传不会跨连接续传',
+      L10n.tr('bridge-core.s242', {'id': uploadId}) +
+          L10n.tr('bridge-core.s243'),
       retryable: true,
     ),
   );
@@ -107,7 +108,12 @@ class FileFrameRouter {
   }) {
     map
         .remove(key)
-        ?.fail(RequestException('CANCELLED', '分块等待被新的请求替换 key=$key'));
+        ?.fail(
+          RequestException(
+            'CANCELLED',
+            L10n.tr('bridge-core.s244', {'key': key}),
+          ),
+        );
     final wait = _Wait<T>(Completer<T>(), offset: offset);
     map[key] = wait;
     wait.timer = Timer(timeout, () {
@@ -133,7 +139,12 @@ class FileFrameRouter {
         if (id is String && id.isNotEmpty) {
           _downloads
               .remove(id)
-              ?.fail(RequestException('CANCELLED', '下载已被桥取消 transfer=$id'));
+              ?.fail(
+                RequestException(
+                  'CANCELLED',
+                  L10n.tr('bridge-core.s245', {'id': id}),
+                ),
+              );
         }
         return true;
       case 'file-upload-cancelled':
@@ -141,7 +152,12 @@ class FileFrameRouter {
         if (id is String && id.isNotEmpty) {
           _uploads
               .remove(id)
-              ?.fail(RequestException('CANCELLED', '上传已被桥取消 upload=$id'));
+              ?.fail(
+                RequestException(
+                  'CANCELLED',
+                  L10n.tr('bridge-core.s246', {'id': id}),
+                ),
+              );
         }
         return true;
       default:
@@ -159,8 +175,14 @@ class FileFrameRouter {
 
   /// 本连接关闭：结算所有等待，避免 UI 干等。
   void dispose() {
-    _failAll(_downloads, RequestException('NOT_CONNECTED', '连接已关闭，下载块等待作废'));
-    _failAll(_uploads, RequestException('NOT_CONNECTED', '连接已关闭，上传块等待作废'));
+    _failAll(
+      _downloads,
+      RequestException('NOT_CONNECTED', L10n.tr('bridge-core.s247')),
+    );
+    _failAll(
+      _uploads,
+      RequestException('NOT_CONNECTED', L10n.tr('bridge-core.s248')),
+    );
     _binarySub.cancel();
     _eventSub.cancel();
     _stateSub.cancel();
@@ -186,8 +208,14 @@ class FileFrameRouter {
       return;
     }
     // gateway.dispose()/断线都会走到这里；重连后 router 继续可用。
-    _failAll(_downloads, RequestException('NOT_CONNECTED', '连接已断开，下载块等待作废'));
-    _failAll(_uploads, RequestException('NOT_CONNECTED', '连接已断开，上传块等待作废'));
+    _failAll(
+      _downloads,
+      RequestException('NOT_CONNECTED', L10n.tr('bridge-core.s249')),
+    );
+    _failAll(
+      _uploads,
+      RequestException('NOT_CONNECTED', L10n.tr('bridge-core.s250')),
+    );
   }
 
   void _completeDownload(DownloadChunk chunk) {
@@ -297,7 +325,7 @@ class WsUploadSession {
     void Function(int sent, int total)? onProgress,
   }) async {
     if (_running) {
-      throw StateError('WsUploadSession 已在运行');
+      throw StateError(L10n.tr('bridge-core.s251'));
     }
     final done = _completed;
     if (done != null) return done;
@@ -352,7 +380,7 @@ class WsUploadSession {
           if (next < 0 || next > total) {
             throw RequestException(
               'PROTOCOL',
-              '上传确认偏移越界：nextOffset=$next total=$total',
+              L10n.tr('bridge-core.s252', {'next': next, 'total': total}),
             );
           }
           if (next <= _offset) {
@@ -361,7 +389,11 @@ class WsUploadSession {
             if (resyncs > _kMaxResyncs) {
               throw RequestException(
                 'PROTOCOL',
-                '上传连续 $_kMaxResyncs 次未前进（nextOffset=$next offset=$_offset）',
+                L10n.tr('bridge-core.s253', {
+                  'max': _kMaxResyncs,
+                  'next': next,
+                  'offset': _offset,
+                }),
               );
             }
           }

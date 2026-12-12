@@ -9,6 +9,7 @@
 /// `PluginDetail`）命名区分：这里带 `Summary` / `PluginBundleDetail` 后缀。
 library;
 
+import '../design/l10n.dart';
 import 'plugin_models.dart';
 
 /// 插件目录里的一行（内核 `BundleRowInfo`，types.d.ts:62-71）。
@@ -351,10 +352,10 @@ class PluginInstallCancellation {
   bool get notRunning => status == 'not-running';
 
   String get label => switch (status) {
-    'cancelled' => '已取消',
-    'too-late' => '太晚了，安装已经完成',
-    'not-running' => '没有正在运行的安装',
-    _ => status.isEmpty ? '未知结果' : status,
+    'cancelled' => L10n.tr('bridge-feat.s30'),
+    'too-late' => L10n.tr('bridge-feat.s112'),
+    'not-running' => L10n.tr('bridge-feat.s113'),
+    _ => status.isEmpty ? L10n.tr('bridge-feat.s114') : status,
   };
 
   Map<String, dynamic> toJson() => Map<String, dynamic>.from(raw);

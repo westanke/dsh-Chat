@@ -40,6 +40,7 @@ import 'ui/host_picker.dart';
 import 'ui/notify_prefs.dart';
 import 'ui/notify_watcher.dart';
 import 'ui/update_prompt.dart';
+import 'design/l10n.dart';
 import 'ui/settings_page.dart';
 
 Future<void> main() async {
@@ -52,7 +53,8 @@ Future<void> main() async {
   // 正文图片磁盘缓存落在同一个私有目录下（asset_cache/）；拿不到 filesDir
   // 时为 null，取图退化为分层直取。Android 原生通道不实现 filesDir，
   // 用与 DshLog 相同的私有目录兜底（否则缓存永远显示「未启用」）。
-  final assetFilesDir = DshDevice.filesDir ??
+  final assetFilesDir =
+      DshDevice.filesDir ??
       (defaultTargetPlatform == TargetPlatform.android
           ? DshLog.androidFilesDir
           : null);
@@ -63,6 +65,9 @@ Future<void> main() async {
   appSettings.addListener(_syncImageCache);
   AssetCache.enabled = appSettings.imageCache;
   appSettings.load();
+  // 界面语言：先恢复三档偏好，再加载中英字典（asset 失败退化成键名，不阻塞启动）。
+  await LocaleController.instance.load();
+  await L10n.init();
   runApp(const DshChatApp());
 }
 
@@ -76,7 +81,7 @@ class DshChatApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: appSettings,
+      listenable: Listenable.merge([appSettings, LocaleController.instance]),
       builder: (context, _) => MaterialApp(
         title: 'DSH Chat',
         debugShowCheckedModeBanner: false,
@@ -88,7 +93,7 @@ class DshChatApp extends StatelessWidget {
           GlobalCupertinoLocalizations.delegate,
         ],
         supportedLocales: const [Locale('zh'), Locale('en')],
-        locale: const Locale('zh'),
+        locale: LocaleController.instance.locale,
         theme: _theme(DsColors(false)),
         darkTheme: _theme(DsColors(true)),
         themeMode: _toThemeMode(appSettings.themeMode),
@@ -333,9 +338,7 @@ class _AppRootState extends State<_AppRoot> {
       // 面板不能无限挂着（真机反馈 2026-12-12：会话已拉完，面板还卡在第三步）。
       final result = await run(progress.go).timeout(
         const Duration(seconds: 90),
-        onTimeout: () => throw HostConnectException(
-          '连接超时：90s 内没有完成握手，请检查网络后重试',
-        ),
+        onTimeout: () => throw HostConnectException(L10n.tr('shell.s1')),
       );
       if (!mounted) {
         result.gateway.dispose();
@@ -367,31 +370,35 @@ class _AppRootState extends State<_AppRoot> {
   }
 
   /// 版本行是锦上添花：读不到就留空，不阻塞连接。
-  Future<void> _fillBridgeVersion(ConnectProgress progress, String baseUrl) async {
+  Future<void> _fillBridgeVersion(
+    ConnectProgress progress,
+    String baseUrl,
+  ) async {
     final v = await fetchRunningBridgeVersion(baseUrl);
-    if (v != null && v.isNotEmpty) progress.setVersionLine('桥 $v');
+    if (v != null && v.isNotEmpty) {
+      progress.setVersionLine(L10n.tr('shell.s2', {'v': v}));
+    }
   }
 
   /// 账号下发现、本机还没配对的桥：自动配对 → 连上 → 替换当前连接。
   Future<void> _pairAndSwitch(GiteeDiscovery found) async {
-    final name = found.deviceName.isEmpty ? '这台桥' : found.deviceName;
+    final name = found.deviceName.isEmpty
+        ? L10n.tr('shell.s3')
+        : found.deviceName;
     try {
-      await _connectWithProgress(
-        name,
-        (onPhase) async {
-          final r = await pairDiscoveredBridge(found, onPhase: onPhase);
-          await DshCredentials.save(
-            baseUrl: r.host.baseUrl,
-            token: r.host.token ?? '',
-          );
-          await DshHosts.upsert(r.host);
-          return r;
-        },
-      );
+      await _connectWithProgress(name, (onPhase) async {
+        final r = await pairDiscoveredBridge(found, onPhase: onPhase);
+        await DshCredentials.save(
+          baseUrl: r.host.baseUrl,
+          token: r.host.token ?? '',
+        );
+        await DshHosts.upsert(r.host);
+        return r;
+      });
     } on Object catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('连不上 $name：$e')),
+        SnackBar(content: Text(L10n.tr('shell.s4', {'name': name, 'e': e}))),
       );
     }
   }
@@ -400,30 +407,28 @@ class _AppRootState extends State<_AppRoot> {
   Future<void> _switchToHost(DshHost host) async {
     final token = (host.token ?? '').trim();
     if (token.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('这台主机没有配对令牌，重新配对一次')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(L10n.tr('shell.s5'))));
       _openConnectPage();
       return;
     }
-    final name = host.displayName.isEmpty ? '主机' : host.displayName;
+    final name = host.displayName.isEmpty
+        ? L10n.tr('shell.s6')
+        : host.displayName;
     try {
-      await _connectWithProgress(
-        name,
-        (onPhase) async {
-          final r = await connectHost(
-            host.copyWith(token: token),
-            onPhase: onPhase,
-          );
-          await DshCredentials.save(baseUrl: r.host.baseUrl, token: token);
-          await DshHosts.upsert(r.host);
-          return r;
-        },
-      );
+      await _connectWithProgress(name, (onPhase) async {
+        final r = await connectHost(
+          host.copyWith(token: token),
+          onPhase: onPhase,
+        );
+        await DshCredentials.save(baseUrl: r.host.baseUrl, token: token);
+        await DshHosts.upsert(r.host);
+        return r;
+      });
     } on Object catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('连不上 $name：$e')),
+        SnackBar(content: Text(L10n.tr('shell.s4', {'name': name, 'e': e}))),
       );
     }
   }

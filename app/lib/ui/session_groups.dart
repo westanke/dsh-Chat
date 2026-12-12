@@ -6,6 +6,7 @@
 library;
 
 import '../bridge/models.dart';
+import '../design/l10n.dart';
 
 /// 抽屉里一行会话：session + 该行上方的工作区小节标题。
 class SessionRow {
@@ -46,7 +47,7 @@ class SessionGroup {
 /// 工作区名（空 → 「未分组」）。
 String workspaceLabelOf(DshSession s) {
   final t = s.workspaceTitle;
-  return (t == null || t.isEmpty) ? '未分组' : t;
+  return (t == null || t.isEmpty) ? L10n.tr('sessions.s146') : t;
 }
 
 /// 一天毫秒数。
@@ -59,8 +60,10 @@ int dayBucketOf(int updatedAt, DateTime now) {
   final then = DateTime.fromMillisecondsSinceEpoch(updatedAt).toLocal();
   final nowDay = DateTime(now.year, now.month, now.day);
   final thenDay = DateTime(then.year, then.month, then.day);
-  final diffDays = ((nowDay.millisecondsSinceEpoch - thenDay.millisecondsSinceEpoch) / _dayMs)
-      .round();
+  final diffDays =
+      ((nowDay.millisecondsSinceEpoch - thenDay.millisecondsSinceEpoch) /
+              _dayMs)
+          .round();
   if (diffDays <= 0) return 0;
   return diffDays == 1 ? 1 : 2;
 }
@@ -89,7 +92,10 @@ List<SessionRow> _clusterRows(List<DshSession> bucket) {
 
 /// 抽屉分组总入口：先按时间分桶（今天/昨天/更早，空桶不产出，顺序固定），
 /// 桶内按工作区聚合。传 [now] 便于单测固定基准时间。
-List<SessionGroup> groupSessionsByTime(List<DshSession> sessions, {DateTime? now}) {
+List<SessionGroup> groupSessionsByTime(
+  List<DshSession> sessions, {
+  DateTime? now,
+}) {
   final base = now ?? DateTime.now();
   final buckets = <List<DshSession>>[[], [], []];
   for (final s in sessions) {
@@ -102,14 +108,14 @@ List<SessionGroup> groupSessionsByTime(List<DshSession> sessions, {DateTime? now
     if (buckets[0].isNotEmpty)
       SessionGroup(
         key: 'today',
-        label: '今天',
+        label: L10n.tr('sessions.s147'),
         rows: _clusterRows(buckets[0]),
         collapsible: false,
       ),
     if (buckets[1].isNotEmpty)
       SessionGroup(
         key: 'yesterday',
-        label: '昨天',
+        label: L10n.tr('sessions.s148'),
         rows: _clusterRows(buckets[1]),
         collapsible: false,
       ),
@@ -117,7 +123,7 @@ List<SessionGroup> groupSessionsByTime(List<DshSession> sessions, {DateTime? now
     if (buckets[2].isNotEmpty)
       SessionGroup(
         key: 'earlier',
-        label: '更早',
+        label: L10n.tr('sessions.s149'),
         rows: _clusterRows(buckets[2]),
         collapsible: true,
       ),

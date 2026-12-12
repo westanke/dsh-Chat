@@ -15,6 +15,8 @@ library;
 
 import 'gateway.dart';
 
+import '../design/l10n.dart';
+
 /// 桥侧「定时任务」能力位。缺席时顶栏整块入口不渲染。
 const String scheduleCapability = 'chat-schedules-v1';
 
@@ -31,7 +33,10 @@ class ScheduleTask {
       raw: Map<String, dynamic>.from(json),
       id: _str(json['id']),
       sessionId: _sessionIdOf(json),
-      title: _strOrNull(json['title']) ?? _firstLine(rawPrompt) ?? '定时任务',
+      title:
+          _strOrNull(json['title']) ??
+          _firstLine(rawPrompt) ??
+          L10n.tr('bridge-net.s161'),
       prompt: rawPrompt ?? '',
       kind: _str(json['kind']),
       cron: _strOrNull(json['cron']),
@@ -111,28 +116,39 @@ class ScheduleTask {
         final e = cron ?? expression;
         return e == null || e.isEmpty ? 'cron$suffix' : 'cron $e$suffix';
       case 'daily':
-        return '每天 ${time ?? '--:--'}$suffix';
+        return L10n.tr('bridge-net.s162', {
+          'time': time ?? '--:--',
+          'suffix': suffix,
+        });
       case 'weekly':
         final days = _weekdayText(weekdays);
-        return '每周${days.isEmpty ? '' : ' $days'} ${time ?? '--:--'}$suffix';
+        return L10n.tr('bridge-net.s163', {
+          'days': days.isEmpty ? '' : ' $days',
+          'time': time ?? '--:--',
+          'suffix': suffix,
+        });
       case 'every':
         final s = everySeconds;
-        if (s == null || s <= 0) return '周期任务';
-        if (s % 3600 == 0) return '每 ${s ~/ 3600} 小时';
-        if (s % 60 == 0) return '每 ${s ~/ 60} 分钟';
-        return '每 $s 秒';
+        if (s == null || s <= 0) return L10n.tr('bridge-net.s164');
+        if (s % 3600 == 0) {
+          return L10n.tr('bridge-net.s165', {'hours': s ~/ 3600});
+        }
+        if (s % 60 == 0) {
+          return L10n.tr('bridge-net.s166', {'minutes': s ~/ 60});
+        }
+        return L10n.tr('bridge-net.s167', {'seconds': s});
       case 'rrule':
         final r = rrule;
-        if (r == null || r.isEmpty) return '重复任务';
+        if (r == null || r.isEmpty) return L10n.tr('bridge-net.s168');
         return r.startsWith('RRULE:') ? r.substring(6) : r;
       case 'at':
-        return '定时执行';
+        return L10n.tr('bridge-net.s169');
       case 'after':
-        return '延迟执行';
+        return L10n.tr('bridge-net.s170');
       default:
         final e = cron ?? expression;
         return e == null || e.isEmpty
-            ? (kind.isEmpty ? '定时任务' : kind)
+            ? (kind.isEmpty ? L10n.tr('bridge-net.s161') : kind)
             : 'cron $e$suffix';
     }
   }
@@ -142,11 +158,15 @@ class ScheduleTask {
     final delivery = lastDelivery;
     if (delivery != null) {
       final at = _epochOf(delivery['deliveredAt']);
-      return at == null ? '最近已投递' : '最近投递成功';
+      return at == null
+          ? L10n.tr('bridge-net.s171')
+          : L10n.tr('bridge-net.s172');
     }
-    if (lastRunAt != null) return '最近已运行';
-    if (status == 'ended' || (status.isEmpty && !enabled)) return '已结束';
-    return '暂无运行记录';
+    if (lastRunAt != null) return L10n.tr('bridge-net.s173');
+    if (status == 'ended' || (status.isEmpty && !enabled)) {
+      return L10n.tr('bridge-net.s174');
+    }
+    return L10n.tr('bridge-net.s175');
   }
 
   /// 与请求帧同名的宽松序列化：默认原样回写，避免桥侧新增字段被吃掉。
@@ -263,9 +283,7 @@ extension GatewaySchedule on GatewayClient {
   /// [payload] 是内核 `schedule/edit` 的 request；用
   /// `buildScheduleEditRequest(...)` 构造。
   Future<ScheduleTask> scheduleEdit(Map<String, dynamic> payload) async {
-    final value = _unwrap(
-      await request('schedule-edit', {'request': payload}),
-    );
+    final value = _unwrap(await request('schedule-edit', {'request': payload}));
     return ScheduleTask.fromJson(_entryOf(value));
   }
 
@@ -308,7 +326,7 @@ extension GatewaySchedule on GatewayClient {
       final code = _str(r['code']);
       throw RequestException(
         code.isEmpty ? 'SCHEDULE_DELETE_FAILED' : code,
-        '删除定时任务失败',
+        L10n.tr('bridge-net.s176'),
       );
     }
   }
@@ -350,7 +368,7 @@ Map<String, dynamic> _unwrap(Map<String, dynamic> data) {
       }
       return record;
     }
-    throw RequestException('BAD_REPLY', 'schedule 帧缺少 value');
+    throw RequestException('BAD_REPLY', L10n.tr('bridge-net.s177'));
   }
   if (ok == false) {
     final error = data['error'];
@@ -359,10 +377,10 @@ Map<String, dynamic> _unwrap(Map<String, dynamic> data) {
       final message = _str(error['message']);
       throw RequestException(
         code.isEmpty ? 'SCHEDULE_FAILED' : code,
-        message.isEmpty ? '定时任务操作失败' : message,
+        message.isEmpty ? L10n.tr('bridge-net.s178') : message,
       );
     }
-    throw RequestException('SCHEDULE_FAILED', '定时任务操作失败');
+    throw RequestException('SCHEDULE_FAILED', L10n.tr('bridge-net.s178'));
   }
   // 防御：老桥若直接回记录，也按成功处理。
   return data;
@@ -371,20 +389,20 @@ Map<String, dynamic> _unwrap(Map<String, dynamic> data) {
 /// 把桥/内核错误码翻成一句人话；未知码保留服务端 message。
 String scheduleErrorMessage(String code, [String? message]) {
   final text = switch (code) {
-    'schedule/unavailable' => '当前桥的内核没有定时任务能力',
-    'schedule_not_found' || 'SCHEDULE_NOT_FOUND' => '任务不存在或已被删除',
-    'schedule_conflict' || 'SCHEDULE_CONFLICT' => '任务已被其他端修改，请刷新后重试',
-    'schedule_execution_pending' => '上一次运行还没结束',
-    'schedule/input-invalid' => '任务参数不合法',
-    'schedule/target-archived' => '目标任务已归档',
-    'ENABLED_UNSUPPORTED' => '当前内核不支持暂停/恢复',
-    'SCHEDULE_ENDED' => '任务已结束，不能恢复',
-    'SCHEDULE_TARGET_ARCHIVED' => '目标任务已归档',
+    'schedule/unavailable' => L10n.tr('bridge-net.s179'),
+    'schedule_not_found' || 'SCHEDULE_NOT_FOUND' => L10n.tr('bridge-net.s180'),
+    'schedule_conflict' || 'SCHEDULE_CONFLICT' => L10n.tr('bridge-net.s181'),
+    'schedule_execution_pending' => L10n.tr('bridge-net.s182'),
+    'schedule/input-invalid' => L10n.tr('bridge-net.s183'),
+    'schedule/target-archived' => L10n.tr('bridge-net.s184'),
+    'ENABLED_UNSUPPORTED' => L10n.tr('bridge-net.s185'),
+    'SCHEDULE_ENDED' => L10n.tr('bridge-net.s186'),
+    'SCHEDULE_TARGET_ARCHIVED' => L10n.tr('bridge-net.s184'),
     _ => null,
   };
   if (text != null) return text;
   if (message != null && message.isNotEmpty) return message;
-  return '定时任务操作失败';
+  return L10n.tr('bridge-net.s178');
 }
 
 String _str(Object? value) => value is String ? value : '';
@@ -443,14 +461,22 @@ String? _firstLine(String? text) {
 }
 
 String _weekdayText(List<String> weekdays) {
-  const names = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+  final names = [
+    L10n.tr('bridge-net.s187'),
+    L10n.tr('bridge-net.s188'),
+    L10n.tr('bridge-net.s189'),
+    L10n.tr('bridge-net.s190'),
+    L10n.tr('bridge-net.s191'),
+    L10n.tr('bridge-net.s192'),
+    L10n.tr('bridge-net.s193'),
+  ];
   final out = <String>[];
   for (final raw in weekdays) {
     final n = int.tryParse(raw);
     if (n != null && n >= 1 && n <= 7) {
       out.add(names[n - 1]);
     } else if (n == 0) {
-      out.add('周日');
+      out.add(L10n.tr('bridge-net.s193'));
     } else {
       out.add(raw);
     }

@@ -18,6 +18,7 @@
 /// （[raw]），桥以后加字段不会解析失败。
 library;
 
+import '../design/l10n.dart';
 import 'gateway.dart';
 
 /// 团队投影帧名（`src/host/ws-team.ts:4-5`）。
@@ -60,20 +61,20 @@ List<String> _stringList(Object? raw) {
 /// `projectionState != ready` 时正文可以完全没有 payload：UI 必须据 [state]
 /// 显示「不可用 / 需要迁移」，不能把缺席当成「空团队」。
 enum TeamProjectionState {
-  ready('ready', '可用'),
-  unavailable('unavailable', '投影不可用'),
-  migrationRequired('migration-required', '投影需要迁移'),
+  ready('ready', 'bridge-feat.s164'),
+  unavailable('unavailable', 'bridge-feat.s165'),
+  migrationRequired('migration-required', 'bridge-feat.s166'),
 
   /// 防御口：桥以后新增状态时不抛异常，UI 按「状态未知」提示。
-  unknown('unknown', '状态未知');
+  unknown('unknown', 'bridge-feat.s167');
 
-  const TeamProjectionState(this.wire, this.label);
+  const TeamProjectionState(this.wire, this._labelKey);
 
   /// 协议线值。
   final String wire;
+  final String _labelKey;
 
-  /// 中文状态名（提示条直接用）。
-  final String label;
+  String get label => L10n.tr(_labelKey);
 
   static TeamProjectionState fromWire(Object? raw) {
     final value = raw is String ? raw : '';
@@ -255,10 +256,10 @@ String teamProjectionNote(
   TeamProjectionState state, {
   required bool hasPayload,
 }) => switch (state) {
-  TeamProjectionState.ready => hasPayload ? '' : '会话投影暂时不可用，请稍后重试',
-  TeamProjectionState.unavailable => '这个会话还没有可用的团队投影',
-  TeamProjectionState.migrationRequired => '会话投影需要迁移，升级内核后重试',
-  TeamProjectionState.unknown => '团队投影状态未知，请升级桥或内核',
+  TeamProjectionState.ready => hasPayload ? '' : L10n.tr('bridge-feat.s168'),
+  TeamProjectionState.unavailable => L10n.tr('bridge-feat.s169'),
+  TeamProjectionState.migrationRequired => L10n.tr('bridge-feat.s170'),
+  TeamProjectionState.unknown => L10n.tr('bridge-feat.s171'),
 };
 
 /// `agent-team` 应答的客户端模型（`ws-team.ts:70-79`）。
@@ -432,15 +433,18 @@ class SubagentCatalogView {
 /// `MISSING_PARAMS` 与 `BAD_PROJECTION` 的语义见 `ws-team.ts:41-47/61-68`。
 RequestException teamFrameError(RequestException error) {
   final text = switch (error.code) {
-    'MISSING_PARAMS' => '缺少会话 id，无法读取团队投影',
-    'BAD_PROJECTION' => '团队投影数据格式不正确，请升级内核或桥后重试',
-    'FORBIDDEN_SCOPE' => '当前设备没有读取团队投影的权限',
-    'SESSION_NOT_FOUND' => '会话不存在或无权访问',
-    'INTERNAL_ERROR' => '桥读取团队投影失败，请稍后重试',
-    'NOT_SUPPORTED' => '当前桥不支持团队投影帧',
-    'TIMEOUT' => '读取团队投影超时，请重试',
-    'NOT_CONNECTED' => '连接未建立，请检查网络后重试',
-    _ => error.message.isEmpty ? '读取团队投影失败（${error.code}）' : error.message,
+    'MISSING_PARAMS' => L10n.tr('bridge-feat.s172'),
+    'BAD_PROJECTION' => L10n.tr('bridge-feat.s173'),
+    'FORBIDDEN_SCOPE' => L10n.tr('bridge-feat.s174'),
+    'SESSION_NOT_FOUND' => L10n.tr('bridge-feat.s123'),
+    'INTERNAL_ERROR' => L10n.tr('bridge-feat.s175'),
+    'NOT_SUPPORTED' => L10n.tr('bridge-feat.s176'),
+    'TIMEOUT' => L10n.tr('bridge-feat.s177'),
+    'NOT_CONNECTED' => L10n.tr('bridge-feat.s126'),
+    _ =>
+      error.message.isEmpty
+          ? L10n.tr('bridge-feat.s178', {'code': error.code})
+          : error.message,
   };
   return RequestException(
     error.code,
@@ -465,10 +469,10 @@ extension GatewayTeamFrames on GatewayClient {
   /// 调用方不要拿空 [AgentTeamView.members] 当「团队没人」。
   Future<AgentTeamView> agentTeam(String sessionId) async {
     if (!hasFrame(agentTeamFrame)) {
-      throw RequestException('NOT_SUPPORTED', '当前桥不支持智能团队帧（请升级桥到 2.9.0+）');
+      throw RequestException('NOT_SUPPORTED', L10n.tr('bridge-feat.s179'));
     }
     if (sessionId.trim().isEmpty) {
-      throw RequestException('MISSING_PARAMS', '需要会话 id 才能读取智能团队');
+      throw RequestException('MISSING_PARAMS', L10n.tr('bridge-feat.s180'));
     }
     try {
       final data = await request(agentTeamFrame, {'sessionId': sessionId});
@@ -481,10 +485,10 @@ extension GatewayTeamFrames on GatewayClient {
   /// 读子会话目录（`subagents` 帧）。
   Future<SubagentCatalogView> subagentCatalog(String sessionId) async {
     if (!hasFrame(subagentsFrame)) {
-      throw RequestException('NOT_SUPPORTED', '当前桥不支持子会话目录帧（请升级桥到 2.9.0+）');
+      throw RequestException('NOT_SUPPORTED', L10n.tr('bridge-feat.s181'));
     }
     if (sessionId.trim().isEmpty) {
-      throw RequestException('MISSING_PARAMS', '需要会话 id 才能读取子会话目录');
+      throw RequestException('MISSING_PARAMS', L10n.tr('bridge-feat.s182'));
     }
     try {
       final data = await request(subagentsFrame, {'sessionId': sessionId});

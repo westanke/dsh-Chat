@@ -11,6 +11,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../design/l10n.dart';
 import '../bridge/asset_cache.dart';
 import '../bridge/content.dart';
 import '../bridge/gateway.dart';
@@ -26,10 +27,8 @@ typedef ImageFetcher = Future<Uint8List> Function(DsImageRef ref);
 
 /// 一张待显示图：attachment 引用或 image-handoff 裸文件名，二选一。
 class DsImageRef {
-  const DsImageRef.attachment(String this.attachmentId)
-    : handoffName = null;
-  const DsImageRef.handoff(String this.handoffName)
-    : attachmentId = null;
+  const DsImageRef.attachment(String this.attachmentId) : handoffName = null;
+  const DsImageRef.handoff(String this.handoffName) : attachmentId = null;
 
   final String? attachmentId; // 'sha256:<hex>'
   final String? handoffName; // '<64hex>.<ext>'
@@ -110,7 +109,7 @@ class _DsChatImageState extends State<DsChatImage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = '图片加载失败';
+        _error = L10n.tr('chatui.s20');
       });
     }
   }
@@ -167,7 +166,7 @@ class _DsChatImageState extends State<DsChatImage> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      _error ?? '图片',
+                      _error ?? L10n.tr('chatui.s21'),
                       style: DsTypography.caption.copyWith(
                         color: c.labelTertiary,
                       ),
@@ -177,10 +176,8 @@ class _DsChatImageState extends State<DsChatImage> {
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
                         child: Text(
-                          '点按重试',
-                          style: DsTypography.caption.copyWith(
-                            color: c.link,
-                          ),
+                          L10n.tr('chatui.s22'),
+                          style: DsTypography.caption.copyWith(color: c.link),
                         ),
                       ),
                   ],
@@ -199,16 +196,14 @@ ImageFetcher gatewayImageFetcher(GatewayClient gateway, String sessionId) {
     final Uint8List bytes;
     final att = ref.attachmentId;
     if (att != null) {
-      bytes = Uint8List.fromList(
-        await gateway.fetchAttachment(att, sessionId),
-      );
+      bytes = Uint8List.fromList(await gateway.fetchAttachment(att, sessionId));
     } else {
       bytes = Uint8List.fromList(
         await gateway.fetchImageHandoff(ref.handoffName!, sessionId),
       );
     }
     // 简单校验：非空、且像图片（PNG/JPEG/GIF/WebP 魔数）。
-    if (bytes.isEmpty) throw RequestException('EMPTY', '图片为空');
+    if (bytes.isEmpty) throw RequestException('EMPTY', L10n.tr('chatui.s23'));
     return bytes;
   };
 }

@@ -3,6 +3,7 @@
 /// 协议事实见 `bridge/queue.dart` 文件头（IKX2AE）。
 library;
 
+import '../design/l10n.dart';
 import '../bridge/dlog.dart';
 import '../bridge/gateway.dart';
 import '../bridge/queue.dart';
@@ -72,7 +73,7 @@ Future<void> _queueWrite(
   } on RequestException catch (e) {
     // QUEUE_TOO_LATE / TURN_ENDED 原样透传（桥 IKX2AE）。
     state.reportError(
-      '队列操作失败',
+      L10n.tr('chatui.s90'),
       e,
       retry: () => _queueWrite(state, inboxId, action, text: text),
     );

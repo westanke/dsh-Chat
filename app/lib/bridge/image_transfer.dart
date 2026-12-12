@@ -30,6 +30,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import '../design/l10n.dart';
 import 'binary_frames.dart';
 import 'capabilities.dart';
 import 'gateway.dart';
@@ -181,10 +182,7 @@ extension ImageTransferFrames on GatewayClient {
     void Function(int sent, int total)? onProgress,
   }) async {
     if (!imageBinaryEnabled) {
-      throw RequestException(
-        'NOT_SUPPORTED',
-        '当前主机不支持二进制图片上传（请更新主机）',
-      );
+      throw RequestException('NOT_SUPPORTED', L10n.tr('bridge-core.s103'));
     }
     final digest = sha256.convert(bytes).toString();
     final opened = ImageUploadOpened.fromJson(
@@ -197,7 +195,7 @@ extension ImageTransferFrames on GatewayClient {
       }),
     );
     if (opened.chunkBytes <= 0) {
-      throw RequestException('BAD_REPLY', 'image-upload-opened 缺 chunkBytes');
+      throw RequestException('BAD_REPLY', L10n.tr('bridge-core.s104'));
     }
     var offset = 0;
     while (offset < bytes.length) {
@@ -223,13 +221,13 @@ extension ImageTransferFrames on GatewayClient {
       );
       if (!sent) {
         await _cancelImageUpload(opened.imageId);
-        throw RequestException('FRAME_TOO_LARGE', '图片块超过单帧上限，未发送');
+        throw RequestException('FRAME_TOO_LARGE', L10n.tr('bridge-core.s105'));
       }
       final ackData = await ack.timeout(
         Duration(milliseconds: opened.idleTimeoutMs),
         onTimeout: () => throw RequestException(
           'UPLOAD_TIMEOUT',
-          '图片上传块确认超时（桥空闲 ${opened.idleTimeoutMs}ms 后丢弃）',
+          L10n.tr('bridge-core.s106', {'idle': opened.idleTimeoutMs}),
         ),
       );
       final next = ackData['nextOffset'];
@@ -237,7 +235,7 @@ extension ImageTransferFrames on GatewayClient {
         await _cancelImageUpload(opened.imageId);
         throw RequestException(
           'UPLOAD_OFFSET',
-          '图片块偏移不一致：期望 $end，桥收到 $next',
+          L10n.tr('bridge-core.s107', {'end': end, 'next': next}),
         );
       }
       offset = next;
@@ -257,10 +255,7 @@ extension ImageTransferFrames on GatewayClient {
     required String attachmentId,
   }) async {
     if (!imageBinaryEnabled) {
-      throw RequestException(
-        'NOT_SUPPORTED',
-        '当前主机不支持二进制图片下载（请更新主机）',
-      );
+      throw RequestException('NOT_SUPPORTED', L10n.tr('bridge-core.s108'));
     }
     final opened = ImageDownloadOpened.fromJson(
       await request('image-download-open', {
@@ -269,7 +264,7 @@ extension ImageTransferFrames on GatewayClient {
       }),
     );
     if (opened.size < 0) {
-      throw RequestException('BAD_REPLY', 'image-download-opened 缺 size');
+      throw RequestException('BAD_REPLY', L10n.tr('bridge-core.s109'));
     }
     final out = Uint8List(opened.size);
     var offset = 0;
@@ -284,25 +279,35 @@ extension ImageTransferFrames on GatewayClient {
       // 文本元信息帧是这次 read 的权威回执：缺 nextOffset 说明协议错位。
       final metaData = await meta.timeout(
         const Duration(seconds: 30),
-        onTimeout: () =>
-            throw RequestException('DOWNLOAD_TIMEOUT', '图片下载回执超时'),
+        onTimeout: () => throw RequestException(
+          'DOWNLOAD_TIMEOUT',
+          L10n.tr('bridge-core.s110'),
+        ),
       );
       if (readOk['nextOffset'] is int) {
         metaData['nextOffset'] = readOk['nextOffset'];
       }
       final next = metaData['nextOffset'];
       if (next is! int || next <= offset) {
-        throw RequestException('DOWNLOAD_OFFSET', '图片下载偏移无进展（$offset → $next）');
+        throw RequestException(
+          'DOWNLOAD_OFFSET',
+          L10n.tr('bridge-core.s111', {'offset': offset, 'next': next}),
+        );
       }
       final bytes = await chunk.timeout(
         const Duration(seconds: 30),
-        onTimeout: () =>
-            throw RequestException('DOWNLOAD_TIMEOUT', '图片下载字节块超时'),
+        onTimeout: () => throw RequestException(
+          'DOWNLOAD_TIMEOUT',
+          L10n.tr('bridge-core.s112'),
+        ),
       );
       if (bytes.length != next - offset) {
         throw RequestException(
           'DOWNLOAD_SIZE',
-          '图片块长度不符：期望 ${next - offset}，收到 ${bytes.length}',
+          L10n.tr('bridge-core.s113', {
+            'expected': next - offset,
+            'actual': bytes.length,
+          }),
         );
       }
       out.setRange(offset, next, bytes);
@@ -357,4 +362,5 @@ extension ImageTransferFrames on GatewayClient {
 const int kInlineImageFrameBudgetBytes = 1024 * 1024;
 
 /// base64 编码后的长度（含 JSON 引号/转义前的估算）。
-int inlineBase64Length(int rawBytes) => base64Encode(Uint8List(rawBytes)).length;
+int inlineBase64Length(int rawBytes) =>
+    base64Encode(Uint8List(rawBytes)).length;

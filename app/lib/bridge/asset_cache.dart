@@ -8,6 +8,7 @@ import 'package:crypto/crypto.dart';
 import 'dlog.dart';
 import 'gateway.dart';
 import 'image_load_limiter.dart';
+import '../design/l10n.dart';
 
 /// 正文图片的磁盘缓存（对照 asulada/dsh-chat 的 `bridge/asset_cache.dart`）。
 ///
@@ -92,7 +93,9 @@ class AssetCache {
     final resolved = await gatewayResolvePath(gateway, key);
     final etag = weakEtagOf(resolved);
     final stale = _readEntry(key);
-    if (stale != null && stale.etag == etag && stale.bytes.length == resolved.size) {
+    if (stale != null &&
+        stale.etag == etag &&
+        stale.bytes.length == resolved.size) {
       // 宿主文件没变：盘上就是最新的，刷新鲜期即可。
       _touch(key);
       await _rewriteHeader(key, etag, stale.bytes.length);
@@ -448,7 +451,7 @@ Future<Uint8List> loadWorkspaceImageBytesCached(
   final hit = _imageMemCache.get(key);
   if (hit != null) return hit;
   if (_imageCooldown.blocked(key)) {
-    throw RequestException('RATE_LIMITED', '图片请求太频繁，稍等几秒再看');
+    throw RequestException('RATE_LIMITED', L10n.tr('bridge-net.s74'));
   }
   try {
     final bytes = await _imageLimiter.run(() async {

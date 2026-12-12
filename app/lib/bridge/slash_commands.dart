@@ -6,6 +6,7 @@
 /// `definitionId` 换成中文。本文件把那份字典抄到 Dart 侧，文案一字不改。
 library;
 
+import '../design/l10n.dart';
 import 'content.dart';
 
 /// 内核端点名：会话可见技能目录（`skills/list`，入参 `request:{sessionId}`）。
@@ -39,36 +40,36 @@ typedef SlashFace = ({
   String? hint,
 });
 
-const Map<String, SlashFace> _facesByDefinition = {
+final Map<String, SlashFace> _facesByDefinition = {
   '@deepseek-ai/dsh-command-compact': (
     name: 'compact',
-    label: '压缩',
-    description: '压缩以上对话内容，腾出上下文',
+    label: L10n.tr('bridge-core.s1'),
+    description: L10n.tr('bridge-core.s2'),
     hint: null,
   ),
   '@deepseek-ai/dsh-permission-presets': (
     name: 'permission',
-    label: '权限',
-    description: '切换权限预设（沙箱模式与审批策略）',
-    hint: '<预设名>',
+    label: L10n.tr('bridge-core.s3'),
+    description: L10n.tr('bridge-core.s4'),
+    hint: L10n.tr('bridge-core.s5'),
   ),
   '@deepseek-ai/dsh-plan-mode': (
     name: 'plan',
-    label: '计划',
-    description: '进入或退出计划模式',
-    hint: '[off | 要求]',
+    label: L10n.tr('bridge-core.s6'),
+    description: L10n.tr('bridge-core.s7'),
+    hint: L10n.tr('bridge-core.s8'),
   ),
   '@deepseek-ai/dsh-command-goal': (
     name: 'goal',
-    label: '目标',
-    description: '设置或查看长期任务目标',
-    hint: '[目标 | clear | pause | resume]',
+    label: L10n.tr('bridge-core.s9'),
+    description: L10n.tr('bridge-core.s10'),
+    hint: L10n.tr('bridge-core.s11'),
   ),
   '@deepseek-ai/dsh-command-feedback': (
     name: 'feedback',
-    label: '反馈',
-    description: '发送关于当前对话的反馈',
-    hint: '<内容>',
+    label: L10n.tr('bridge-core.s12'),
+    description: L10n.tr('bridge-core.s13'),
+    hint: L10n.tr('bridge-core.s14'),
   ),
 };
 
@@ -78,29 +79,29 @@ final Map<String, SlashFace> _facesByName = {
 };
 
 /// 客户端自带功能：服务端不认识这些名字（发送出去会 404），必须本地执行。
-List<SlashCommand> appSlashCommands() => const [
+List<SlashCommand> appSlashCommands() => [
   SlashCommand(
     name: 'new',
-    label: '新对话',
-    description: '开始一个新对话',
+    label: L10n.tr('bridge-core.s15'),
+    description: L10n.tr('bridge-core.s16'),
     kind: SlashCommandKind.app,
   ),
   SlashCommand(
     name: 'model',
-    label: '模型',
-    description: '切换模型与思考深度',
+    label: L10n.tr('bridge-core.s17'),
+    description: L10n.tr('bridge-core.s18'),
     kind: SlashCommandKind.app,
   ),
   SlashCommand(
     name: 'export',
-    label: '导出日志',
-    description: '把这个对话的完整记录打包成 ZIP，分享或存到「下载」',
+    label: L10n.tr('bridge-core.s19'),
+    description: L10n.tr('bridge-core.s20'),
     kind: SlashCommandKind.app,
   ),
   SlashCommand(
     name: 'features',
-    label: '全部功能',
-    description: '官方网页版每项功能的入口',
+    label: L10n.tr('bridge-core.s21'),
+    description: L10n.tr('bridge-core.s22'),
     kind: SlashCommandKind.app,
   ),
 ];

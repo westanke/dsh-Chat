@@ -18,6 +18,7 @@ library;
 
 import '../bridge/gateway.dart';
 import '../bridge/workspace_changes.dart';
+import '../design/l10n.dart';
 import 'code_diff.dart';
 import 'turn_changes.dart';
 
@@ -25,13 +26,13 @@ import 'turn_changes.dart';
 enum WorkspaceChangeOrigin { bridge, local }
 
 /// `binary` 占位文案。
-const String workspaceBinaryNote = '二进制文件，不展示差异';
+final String workspaceBinaryNote = L10n.tr('ui-misc.s19');
 
 /// `oversized` 占位文案。
-const String workspaceOversizedNote = '文件过大，已省略差异';
+final String workspaceOversizedNote = L10n.tr('ui-misc.s20');
 
 /// 未知 kind 的占位文案（桥以后新增 kind 时兜底）。
-const String workspaceUnknownNote = '无法识别的差异类型，不展示差异';
+final String workspaceUnknownNote = L10n.tr('ui-misc.s21');
 
 /// 一轮改动的最终视图：UI 吃的 [TurnChanges] + 来源标记。
 class WorkspaceChangeData {
@@ -60,7 +61,8 @@ class WorkspaceChangeData {
   bool get fromBridge => origin == WorkspaceChangeOrigin.bridge;
 
   /// 卡片右上角的弱化来源文案。
-  String get sourceLabel => fromBridge ? '真实行号' : '本地推导';
+  String get sourceLabel =>
+      fromBridge ? L10n.tr('ui-misc.s22') : L10n.tr('ui-misc.s23');
 }
 
 /// 桥访问的最小接口：生产环境由 [GatewayWorkspaceChanges] 适配，
@@ -160,7 +162,7 @@ Future<WorkspaceChangeData?> resolveWorkspaceChanges({
       return WorkspaceChangeData(
         changes: local,
         origin: WorkspaceChangeOrigin.local,
-        error: '桥没有返回本轮改动明细',
+        error: L10n.tr('ui-misc.s24'),
       );
     }
     return WorkspaceChangeData(
@@ -185,8 +187,8 @@ WorkspaceChangeData? _localOrNull(TurnChanges? local) =>
 /// 桥错误 → 用户能看懂的一句中文（错误码翻译已在协议层做过一次）。
 String workspaceChangeErrorMessage(Object error) => switch (error) {
   RequestException(:final message) =>
-    message.isEmpty ? '工作区变更读取失败' : message,
-  _ => '工作区变更读取失败',
+    message.isEmpty ? L10n.tr('ui-misc.s25') : message,
+  _ => L10n.tr('ui-misc.s25'),
 };
 
 /// 摘要 → `TurnChanges`。
@@ -281,11 +283,7 @@ FileChange fileChangeFromDiff(
   if (diff.coarse && hunks.isNotEmpty) {
     hunks.first.lines.insert(
       0,
-      const CodeDiffLine(
-        CodeDiffLineType.ctx,
-        '差异过粗，按整文件替换展示',
-        note: true,
-      ),
+      CodeDiffLine(CodeDiffLineType.ctx, L10n.tr('ui-misc.s26'), note: true),
     );
   }
   if (hunks.isEmpty) {
@@ -293,8 +291,12 @@ FileChange fileChangeFromDiff(
     hunks.add(
       EditHunk(
         index: 1,
-        lines: const <CodeDiffLine>[
-          CodeDiffLine(CodeDiffLineType.ctx, '没有可展示的行级差异', note: true),
+        lines: <CodeDiffLine>[
+          CodeDiffLine(
+            CodeDiffLineType.ctx,
+            L10n.tr('ui-misc.s27'),
+            note: true,
+          ),
         ],
       ),
     );

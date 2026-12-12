@@ -24,6 +24,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../design/l10n.dart';
 import 'gateway.dart';
 import 'speech_types.dart';
 
@@ -97,9 +98,12 @@ class NativeSpeechRecorder implements SpeechRecorder {
         throw SpeechException('mic/failed', error);
       }
     } on MissingPluginException {
-      throw const SpeechException('mic/unsupported', '当前平台暂不支持语音输入');
+      throw SpeechException('mic/unsupported', L10n.tr('bridge-core.s184'));
     } on PlatformException catch (error) {
-      throw SpeechException('mic/failed', error.message ?? '录音启动失败');
+      throw SpeechException(
+        'mic/failed',
+        error.message ?? L10n.tr('bridge-core.s185'),
+      );
     }
   }
 
@@ -108,13 +112,16 @@ class NativeSpeechRecorder implements SpeechRecorder {
     try {
       final map = await _channel.invokeMapMethod<String, Object?>('stop');
       if (map == null) {
-        throw const SpeechException('mic/failed', '录音已结束，没有拿到音频');
+        throw SpeechException('mic/failed', L10n.tr('bridge-core.s186'));
       }
       return SpeechRecording.fromMap(Map<String, dynamic>.from(map));
     } on MissingPluginException {
-      throw const SpeechException('mic/unsupported', '当前平台暂不支持语音输入');
+      throw SpeechException('mic/unsupported', L10n.tr('bridge-core.s184'));
     } on PlatformException catch (error) {
-      throw SpeechException('mic/failed', error.message ?? '录音失败');
+      throw SpeechException(
+        'mic/failed',
+        error.message ?? L10n.tr('bridge-core.s187'),
+      );
     }
   }
 
@@ -223,9 +230,9 @@ class SpeechController extends ChangeNotifier {
 
   /// 录音/准备/转写时输入框的提示语。
   String? get statusText => switch (_phase) {
-    SpeechPhase.recording => '正在录音 · 点按话筒结束',
-    SpeechPhase.preparing => '正在准备语音模型…',
-    SpeechPhase.transcribing => '正在转写…',
+    SpeechPhase.recording => L10n.tr('bridge-core.s188'),
+    SpeechPhase.preparing => L10n.tr('bridge-core.s189'),
+    SpeechPhase.transcribing => L10n.tr('bridge-core.s190'),
     SpeechPhase.idle => null,
   };
 
@@ -302,7 +309,7 @@ class SpeechController extends ChangeNotifier {
       if (_disposed) return;
       _device = device;
       if (!device.supported) {
-        throw const SpeechException('mic/unsupported', '当前平台暂不支持语音输入');
+        throw SpeechException('mic/unsupported', L10n.tr('bridge-core.s184'));
       }
       if (!device.granted) {
         final granted = await recorder.requestPermission();
@@ -310,12 +317,15 @@ class SpeechController extends ChangeNotifier {
         if (_disposed) return;
         _device = device;
         if (!granted || !device.granted) {
-          throw const SpeechException('mic/permission', '需要麦克风权限才能语音输入');
+          throw SpeechException('mic/permission', L10n.tr('bridge-core.s191'));
         }
       }
       final limit = maxAudioBytes;
       if (limit <= speechWavHeaderBytes) {
-        throw const SpeechException('speech/invalid-audio', '当前连接上限太小，无法发送录音');
+        throw SpeechException(
+          'speech/invalid-audio',
+          L10n.tr('bridge-core.s192'),
+        );
       }
       await recorder.start(maxBytes: limit);
       if (_disposed) {
@@ -338,10 +348,16 @@ class SpeechController extends ChangeNotifier {
       if (take != _take || _disposed) return null;
       final wav = recording.toWavBytes();
       if (wav.length <= speechWavHeaderBytes) {
-        throw const SpeechException('speech/invalid-audio', '没有录到声音，请重试');
+        throw SpeechException(
+          'speech/invalid-audio',
+          L10n.tr('bridge-core.s193'),
+        );
       }
       if (wav.length > maxAudioBytes) {
-        throw const SpeechException('speech/invalid-audio', '录音太长，请缩短后重试');
+        throw SpeechException(
+          'speech/invalid-audio',
+          L10n.tr('bridge-core.s194'),
+        );
       }
       final providerId = _catalog?.providerId;
       if (providerId != null &&
@@ -362,7 +378,7 @@ class SpeechController extends ChangeNotifier {
       _setPhase(SpeechPhase.idle);
       final text = transcript.text.trim();
       if (text.isEmpty) {
-        _error = '没有识别到语音';
+        _error = L10n.tr('bridge-core.s195');
         notifyListeners();
         return '';
       }

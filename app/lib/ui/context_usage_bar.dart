@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../bridge/context_usage.dart';
 import '../bridge/gateway.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 
 class ContextUsageBar extends StatefulWidget {
   const ContextUsageBar({
@@ -113,7 +114,9 @@ class _ContextUsageBarState extends State<ContextUsageBar> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  percent == null ? '上下文' : '上下文 $percent%',
+                  percent == null
+                      ? L10n.tr('ui-misc.s174')
+                      : L10n.tr('ui-misc.s175', {'percent': percent}),
                   style: DsTypography.smallStrong.copyWith(
                     color: c.labelSecondary,
                   ),
@@ -154,38 +157,56 @@ Future<void> showContextUsageSheet(
   ContextUsage usage,
 ) {
   return showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: c.bgBase,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '上下文用量',
-                style: DsTypography.h4.copyWith(color: c.labelPrimary),
-              ),
-              const SizedBox(height: 16),
-              _usageRow('本次占用', ContextUsage.short(usage.pressureTokens), c),
-              const SizedBox(height: 10),
-              _usageRow('含新增预估', ContextUsage.short(usage.projectedTokens), c),
-              const SizedBox(height: 10),
-              _usageRow('窗口大小', ContextUsage.short(usage.contextWindow), c),
-              const SizedBox(height: 10),
-              _usageRow('占比', usage.percent == null ? '未知' : '${usage.percent}%', c),
-              const SizedBox(height: 16),
-              Text(
-                '占用超过 80% 后内核会开始压缩历史；长期会话建议及时开新会话。',
-                style: DsTypography.caption.copyWith(color: c.labelTertiary),
-              ),
-            ],
-          ),
+    context: context,
+    backgroundColor: c.bgBase,
+    showDragHandle: true,
+    builder: (context) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              L10n.tr('ui-misc.s176'),
+              style: DsTypography.h4.copyWith(color: c.labelPrimary),
+            ),
+            const SizedBox(height: 16),
+            _usageRow(
+              L10n.tr('ui-misc.s177'),
+              ContextUsage.short(usage.pressureTokens),
+              c,
+            ),
+            const SizedBox(height: 10),
+            _usageRow(
+              L10n.tr('ui-misc.s178'),
+              ContextUsage.short(usage.projectedTokens),
+              c,
+            ),
+            const SizedBox(height: 10),
+            _usageRow(
+              L10n.tr('ui-misc.s179'),
+              ContextUsage.short(usage.contextWindow),
+              c,
+            ),
+            const SizedBox(height: 10),
+            _usageRow(
+              L10n.tr('ui-misc.s180'),
+              usage.percent == null
+                  ? L10n.tr('ui-misc.s181')
+                  : '${usage.percent}%',
+              c,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              L10n.tr('ui-misc.s182'),
+              style: DsTypography.caption.copyWith(color: c.labelTertiary),
+            ),
+          ],
         ),
       ),
-    );
+    ),
+  );
 }
 
 Widget _usageRow(String label, String value, DsColors c) {

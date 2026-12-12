@@ -6,28 +6,30 @@
 /// camelCase 拆词」，不改桥的契约。纯函数，单测 `test/stats_labels_test.dart`。
 library;
 
-/// 已知键的中文标签。新增桥字段时在这里登记即可。
-const Map<String, String> statLabels = <String, String>{
-  'turns': '轮次',
-  'steps': '步数',
-  'llmMs': '模型耗时',
-  'toolMs': '工具耗时',
-  'ttftMs': '首 Token 等待',
-  'ttftSteps': '首 Token 步数',
-  'decodeMs': '生成耗时',
-  'decodeTokens': '生成 Token',
-  'uncachedInputTokens': '未缓存输入 Token',
-  'inputTokens': '输入 Token',
-  'outputTokens': '输出 Token',
-  'totalTokens': '总 Token',
-  'cacheReadTokens': '缓存读取 Token',
-  'cacheWriteTokens': '缓存写入 Token',
-  'cacheHitRate': '缓存命中率',
-  'reasoningTokens': '推理 Token',
-  'pressureTokens': '上下文压力 Token',
-  'usedPercent': '已用上下文',
-  'projectedTokens': '预计 Token',
-  'contextWindow': '上下文窗口',
+import '../design/l10n.dart';
+
+/// 已知键的标签（随界面语言变化，用 getter 保证每次取当前语言）。
+Map<String, String> get statLabels => <String, String>{
+  'turns': L10n.tr('ui-schedule.s28'),
+  'steps': L10n.tr('ui-schedule.s29'),
+  'llmMs': L10n.tr('ui-schedule.s30'),
+  'toolMs': L10n.tr('ui-schedule.s31'),
+  'ttftMs': L10n.tr('ui-schedule.s32'),
+  'ttftSteps': L10n.tr('ui-schedule.s33'),
+  'decodeMs': L10n.tr('ui-schedule.s34'),
+  'decodeTokens': L10n.tr('ui-schedule.s35'),
+  'uncachedInputTokens': L10n.tr('ui-schedule.s36'),
+  'inputTokens': L10n.tr('ui-schedule.s37'),
+  'outputTokens': L10n.tr('ui-schedule.s38'),
+  'totalTokens': L10n.tr('ui-schedule.s39'),
+  'cacheReadTokens': L10n.tr('ui-schedule.s40'),
+  'cacheWriteTokens': L10n.tr('ui-schedule.s41'),
+  'cacheHitRate': L10n.tr('ui-schedule.s42'),
+  'reasoningTokens': L10n.tr('ui-schedule.s43'),
+  'pressureTokens': L10n.tr('ui-schedule.s44'),
+  'usedPercent': L10n.tr('ui-schedule.s45'),
+  'projectedTokens': L10n.tr('ui-schedule.s46'),
+  'contextWindow': L10n.tr('ui-schedule.s47'),
 };
 
 /// 键 → 中文（未知键按 camelCase 拆词：`fooBarBaz` → `Foo Bar Baz`）。
@@ -63,9 +65,14 @@ String formatStatDuration(int ms) {
   if (seconds < 60) return '${seconds.toStringAsFixed(1)} s';
   final minutes = seconds ~/ 60;
   final rest = (seconds - minutes * 60).round();
-  if (minutes < 60) return '$minutes 分 $rest 秒';
+  if (minutes < 60) {
+    return L10n.tr('ui-schedule.s48', {'minutes': minutes, 'rest': rest});
+  }
   final hours = minutes ~/ 60;
-  return '$hours 小时 ${minutes - hours * 60} 分';
+  return L10n.tr('ui-schedule.s49', {
+    'hours': hours,
+    'rest': minutes - hours * 60,
+  });
 }
 
 /// `1234567` → `1.2m`；`12345` → `12.3k`；`999` → `999`。

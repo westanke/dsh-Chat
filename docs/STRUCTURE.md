@@ -18,6 +18,7 @@
 | `README.en.md` | 英文 README，与中文版同步维护 |
 | `assets/promo-16x9.png` / `assets/promo-16x9.en.png` | README hero 图（中文 / 英文） |
 | `assets/screenshots/{chat,sessions,settings}.jpg` | 实际效果截图（2026-11-25 鸿蒙真机，设备 ID 已隐去） |
+| `assets/l10n/zh.json` / `assets/l10n/en.json` | 界面文案字典（键 → 文本）：中文原文即 zh 表，`L10n.tr(key)` 取值；插值用 `{name}` 占位（2026-12-12 中英双语） |
 | `screenshots.json` | README/市场取图清单 |
 
 ## docs/（平铺）
@@ -35,6 +36,7 @@
 | 文件 | 用途 | 状态 |
 |---|---|---|
 | `main.dart` | 入口：DshLog 初始化、`AssetCache.init`（filesDir，读设置开总开关）、主题装配（三档 / 字号缩放由 `AppSettings` 驱动）、**中文本地化（flutter_localizations + locale zh，TextField 长按菜单中文，第二轮反馈 D）**、自动连接（凭证持久化）、路由（连接页 ⇄ 聊天页 ⇄ 设置页） | ✅ 装机验证 |
+| `design/l10n.dart` | 界面语言三档（跟随系统 / 简体中文 / English）：`AppLanguage` + `LocaleController`（ChangeNotifier，持久化 key `dsh.language`，`acceptLanguage` 供桥分流 App 通道文案）+ `L10n.tr(key, params)`；文案在 `assets/l10n/{zh,en}.json`，切语言由根 `ListenableBuilder` 整树重建；测试走 `flutter_test_config.dart` 的 `L10n.debugLoadFromDisk()`（**不能**初始化 TestWidgetsFlutterBinding，会把 HttpClient 换成假 400） | ✅ 单测覆盖 |
 | `design/tokens.dart` | DsPalette / DsColors / DsTypography —— 全部样式值唯一出口（§4.4 设置页、§4.6 FAB/滚动动效 token）；DsSpacing/DsMotion 体量大拆 `design/design_tokens_layout.dart`（part of tokens.dart，引用方只 import tokens.dart） | ✅ |
 | `design/app_settings.dart` | 本地偏好 `AppSettings`（界面风格三档 / 字号缩放 / 跟随系统 / 繁忙发送模式 / **工作步骤展示四档 `WorkStepsDetail` / 收起时机 `CollapseTiming` / 收起后显示的回复 `FoldedReplies` / 显示代码工作视图 `codeWorkView`——2026-11-16 官方通用设置批次，枚举持久化存官方 token 字符串（`jsonName`，如 `next-input`），未知名回默认；`WorkStepsDetailPolicy` 派生 policy（stepGrouping/liveProcessDetail/settledReasoningPreview/foldCompletedTurns，不持久化——2026-11-17 工具调用展示批次）** / **新回复自动贴底 `autoFollow` / 缓存正文图片 `imageCache`——2026-12-08** / 诊断日志）+ `AppFontScaler`（与系统字号相乘的 TextScaler）；凭据分库 | ✅ 单测覆盖 |
 | `bridge/models.dart` | DshSession（含 `cwd` WirePath 相对路径 = 会话目录；**可选 `agentPreset` 记桥端当前 Agent 预设 id——openapi §ChatSession.agentPreset，空白会话可 PUT 切换、首条消息后锁定**）/ DshWorkspace / MessageDelta / MessageCommitted（**`hasReplyContent` 标记 assistant 消息是否真有正文——桥 e08b6b5，内核工具执行前先提交只含 tool-call 块的无正文消息；老桥缺省 true 兼容**）（openapi §ChatSession/§ChatWorkspace，asyncapi §ChatMessageDelta/§ChatMessageCommitted）；目录选择模型 `SessionLocation`{rootId?,cwd,label} / `DshFileEntry` / `DshDirectoryPage`（2026-11-15 新建会话可选目录）；历史装配四件套拆 `history_page.dart`，经 export 继续暴露 | ✅ 单测覆盖 |
@@ -173,6 +175,7 @@
 | `bridge/speech_subscribe.dart` | **语音输入帧（`speech-input-v1`）**：`subscribeSpeech`/`unsubscribeSpeech`/`configureSpeech`/`cancelSpeechPreparation` + `speechPushEvents` 四类推送。**2026-12-11 起只管语音**：原来这里还混着 `schedule-catalog`/`schedule-list`/`schedule-update`/`schedule-delete-inactive` 四帧的第二套实现（生产代码从不调用），已删除——日程只有 `gateway_schedule.dart` 一个事实来源 | ✅ 单测覆盖（`test/speech_subscribe_test.dart`） |
 | `bridge/bridge_version.dart` | 桥（dsh-remote-bridge）版本对比（2026-11-30）：`fetchRunningBridgeVersion(baseUrl)` 读 `GET /api/v1/healthz` 的 `pluginVersion`（运行版本，老桥无此字段 → null）；`fetchLatestBridgeVersion()` 先 Gitee 后 GitHub 拉 releases/latest 的 `tag_name`（已发布版本）；`bridgeVersionParts` / `isBridgeOutdated` 纯函数比较；**取不到一律 null，不当 0.0.0 误报「有新版」** | ✅ 单测覆盖 |
 | `ui/settings_page.dart` | 设置页主文件：Scaffold + 分区骨架（`settings_sections.dart` / `settings_bridge.dart` / `settings_legal.dart` / `settings_widgets.dart` / `settings_update.dart` 是同库 `part`，共享私有成员，宪法 §7 控行数）；普通返回即退出（二次确认挪到主页——第五轮勘误：用户要的是退出 APP 二次确认，不是设置页） | ✅ 单测覆盖 |
+| `ui/language_selector.dart` | 界面语言控件：设置页三档分段 `DsLanguageSegmented` + 连接页一行下拉 `DsLanguageDropdown`（同一 `LocaleController`，切换即整树重建） | ✅ 单测覆盖 |
 | `ui/settings_diagnostics.dart` | `part of settings_page.dart`（2026-12-08 拆出守 §7）：「诊断日志」分区——记录开关、读取并复制（回读对账）、分享、清空（二次确认）、缓存正文图片开关、清理图片缓存（含占用文案） | ✅ 单测覆盖 |
 | `ui/settings_workspaces.dart` | 设置页「工作区」分区（`part of settings_page.dart`，2026-12-11）：列出桥上工作区（`workspaces` 帧），支持重命名（`renameWorkspaceStrict`，只走 `workspace-update` 帧、失败直接报错）与注销（`workspace-delete`，二次确认）。**注销不动磁盘**——确认框文案必须写明「目录和文件不会删除」，这是这条功能的安全边界。老桥没有 `workspace-manage-v1` 时整行只读，不给点了必报错的按钮 | ✅ 单测覆盖（`test/settings_workspaces_test.dart` 4 例） |
 | `ui/settings_sections.dart` | 设置页分区：连接与设备信息（hello 只读）/ 界面风格三档 / **通用（官方原文四行：工作步骤展示四档 / 工作步骤收起时机 / 收起后显示的回复——verbose 档整行隐藏 / 显示代码工作视图开关——2026-11-16）** / 字号缩放与跟随系统 / 繁忙发送模式 / 关于（含检查更新行）/ 断开连接（诊断日志拆 `settings_diagnostics.dart`）；不摆无授权的服务端开关；**2026-12-08：通用区加「新回复自动贴底」，诊断区加「分享/清空诊断日志」「缓存正文图片」「清理图片缓存」** | ✅ 单测覆盖 |

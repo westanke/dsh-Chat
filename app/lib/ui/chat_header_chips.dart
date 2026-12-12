@@ -11,6 +11,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../design/l10n.dart';
 import '../design/tokens.dart';
 import 'chat_header_status.dart';
 
@@ -36,12 +37,10 @@ class ChatJobsPill extends StatelessWidget {
     final c = colors;
     return Semantics(
       button: true,
-      label: '后台任务 $running 个，点击查看',
+      label: L10n.tr('chatui.s76', {'count': running}),
       excludeSemantics: true,
       child: Material(
-        color: c.chatStatusOk.withValues(
-          alpha: DsSpacing.statusTintAlpha,
-        ),
+        color: c.chatStatusOk.withValues(alpha: DsSpacing.statusTintAlpha),
         borderRadius: BorderRadius.circular(DsSpacing.chipRadius),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -53,7 +52,7 @@ class ChatJobsPill extends StatelessWidget {
             ),
             alignment: Alignment.center,
             child: Text(
-              '后台 $running',
+              L10n.tr('chatui.s77', {'count': running}),
               style: DsTypography.chipLabel.copyWith(
                 color: c.chatStatusOk,
                 fontWeight: FontWeight.w600,
@@ -83,7 +82,7 @@ class ChatJobsPill extends StatelessWidget {
     case ChatStatusTone.ok:
       return (color: c.chatStatusOk, pulsing: false);
     case ChatStatusTone.busy:
-      final working = status.label == '生成中';
+      final working = status.label == L10n.tr('chatui.s44');
       return (
         color: working ? c.chatStatusOk : c.chatStatusWarn,
         pulsing: working,
@@ -146,16 +145,14 @@ class _ChatStatusDotState extends State<ChatStatusDot>
   @override
   Widget build(BuildContext context) {
     return FadeTransition(
-      opacity: Tween<double>(begin: 0.35, end: 1).animate(
-        CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
-      ),
+      opacity: Tween<double>(
+        begin: 0.35,
+        end: 1,
+      ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut)),
       child: Container(
         width: DsSpacing.chatStatusDot,
         height: DsSpacing.chatStatusDot,
-        decoration: BoxDecoration(
-          color: widget.color,
-          shape: BoxShape.circle,
-        ),
+        decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle),
       ),
     );
   }

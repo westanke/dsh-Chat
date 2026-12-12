@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../bridge/gitee_account.dart';
 import '../bridge/hosts.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 
 /// 一次选择：切到已配对的主机 / 配对并切到发现的桥 / 移除 / 添加。
 class HostChoice {
@@ -89,7 +90,7 @@ Future<HostChoice?> showHostPicker(
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 4, 24, 4),
               child: Text(
-                '切换主机',
+                L10n.tr('sessions.s72'),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
@@ -101,7 +102,7 @@ Future<HostChoice?> showHostPicker(
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
                 child: Text(
-                  '还没有配对过的主机；先在连接页配对一台，或用同一个 Gitee 账号自动发现。',
+                  L10n.tr('sessions.s92'),
                   style: TextStyle(fontSize: 13, color: colors.labelTertiary),
                 ),
               )
@@ -110,18 +111,20 @@ Future<HostChoice?> showHostPicker(
                 padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
                 child: Text(
                   extra.isEmpty
-                      ? '本机已配对 ${hosts.length} 台'
-                      : '本机已配对 ${hosts.length} 台 · 账号下还有 ${extra.length} 台待配对',
+                      ? L10n.tr('sessions.s93', {'count': hosts.length})
+                      : L10n.tr('sessions.s94', {
+                          'paired': hosts.length,
+                          'extra': extra.length,
+                        }),
                   style: TextStyle(fontSize: 13, color: colors.labelTertiary),
                 ),
               ),
-            for (final h in hosts)
-              _hostTile(sheet, colors, h, currentBaseUrl),
+            for (final h in hosts) _hostTile(sheet, colors, h, currentBaseUrl),
             for (final d in extra) _discoveredTile(sheet, colors, d),
             ListTile(
               leading: Icon(Icons.add, color: colors.labelSecondary),
               title: Text(
-                '添加主机',
+                L10n.tr('sessions.s95'),
                 style: TextStyle(color: colors.labelPrimary),
               ),
               onTap: () => Navigator.of(sheet).pop(const HostChoice.add()),
@@ -139,8 +142,8 @@ Widget _hostTile(
   DshHost host,
   String? currentBaseUrl,
 ) {
-  final current = currentBaseUrl != null &&
-      host.candidates.contains(currentBaseUrl.trim());
+  final current =
+      currentBaseUrl != null && host.candidates.contains(currentBaseUrl.trim());
   return ListTile(
     leading: Icon(Icons.dns_outlined, color: colors.labelSecondary),
     title: Row(
@@ -156,7 +159,7 @@ Widget _hostTile(
           Padding(
             padding: const EdgeInsets.only(left: 8),
             child: Text(
-              '当前',
+              L10n.tr('sessions.s96'),
               style: TextStyle(fontSize: 12, color: colors.brand),
             ),
           ),
@@ -169,7 +172,7 @@ Widget _hostTile(
       style: TextStyle(color: colors.labelSecondary),
     ),
     trailing: IconButton(
-      tooltip: '移除',
+      tooltip: L10n.tr('sessions.s97'),
       icon: Icon(Icons.delete_outline, color: colors.labelTertiary),
       onPressed: () => Navigator.of(sheet).pop(HostChoice.remove(host)),
     ),
@@ -183,9 +186,13 @@ Widget _discoveredTile(
   GiteeDiscovery found,
 ) {
   final detail = [
-    if (found.deviceName.isEmpty) '未命名桥' else '待配对',
-    if (found.bridgeVersion.isNotEmpty) '桥 ${found.bridgeVersion}',
-    '${found.addresses.length} 个地址',
+    if (found.deviceName.isEmpty)
+      L10n.tr('sessions.s98')
+    else
+      L10n.tr('sessions.s99'),
+    if (found.bridgeVersion.isNotEmpty)
+      L10n.tr('sessions.s100', {'version': found.bridgeVersion}),
+    L10n.tr('sessions.s101', {'count': found.addresses.length}),
     if (found.irohTicket != null) 'iroh',
   ].join(' · ');
   return ListTile(

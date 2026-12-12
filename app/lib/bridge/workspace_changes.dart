@@ -21,6 +21,7 @@
 /// `workspace-changes-diff` 的 `index` 句柄（`ws-workspace-changes.ts:120`）。
 library;
 
+import '../design/l10n.dart';
 import 'capabilities.dart';
 import 'gateway.dart';
 
@@ -213,17 +214,24 @@ class DiffHunk {
 
 /// 单文件差异的 `kind` 线值（`ws-workspace-changes.ts:69-82`）。
 enum WorkspaceDiffKind {
-  text('text', '文本差异'),
-  binary('binary', '二进制文件'),
-  oversized('oversized', '文件过大'),
+  text('text'),
+  binary('binary'),
+  oversized('oversized'),
 
   /// 防御口：桥以后新增 kind 时不至于抛异常，UI 用 [label] 原样提示。
-  unknown('unknown', '未知差异');
+  unknown('unknown');
 
-  const WorkspaceDiffKind(this.wire, this.label);
+  const WorkspaceDiffKind(this.wire);
 
   final String wire;
-  final String label;
+
+  /// 面向用户的短标签（随界面语言切换）。
+  String get label => switch (this) {
+    WorkspaceDiffKind.text => L10n.tr('bridge-core.s23'),
+    WorkspaceDiffKind.binary => L10n.tr('bridge-core.s24'),
+    WorkspaceDiffKind.oversized => L10n.tr('bridge-core.s25'),
+    WorkspaceDiffKind.unknown => L10n.tr('bridge-core.s26'),
+  };
 
   static WorkspaceDiffKind fromWire(Object? raw) {
     final value = raw is String ? raw : '';
@@ -332,18 +340,20 @@ String renderDiffHunks(List<DiffHunk> hunks) {
 /// 无副作用的纯函数：调用方可以拿它给任意 [RequestException] 补文案。
 RequestException workspaceChangesError(RequestException error) {
   final text = switch (error.code) {
-    'bad-request' || 'BAD_REQUEST' => '请求参数不正确（会话、轮次或文件下标越界）',
-    'FORBIDDEN_SCOPE' => '当前设备没有读取工作区变更的权限',
-    'SESSION_NOT_FOUND' => '会话不存在或无权访问',
-    'workspace-changes-unavailable' =>
-      '当前主机未启用工作区变更服务（内核需要 dsh-workspace-changes）',
-    'workspace-changes-missing' => '这个轮次没有可用的改动记录，可能已被清理',
-    'workspace-changes-failed' => '工作区变更读取失败，请稍后重试',
-    'workspace-changes-response-too-large' => '改动内容过大，手机端无法完整展示',
-    'BAD_REPLY' => '工作区变更应答格式不正确',
-    'TIMEOUT' => '读取工作区变更超时，请重试',
-    'NOT_CONNECTED' => '连接未建立，请检查网络后重试',
-    _ => error.message.isEmpty ? '工作区变更读取失败（${error.code}）' : error.message,
+    'bad-request' || 'BAD_REQUEST' => L10n.tr('bridge-core.s27'),
+    'FORBIDDEN_SCOPE' => L10n.tr('bridge-core.s28'),
+    'SESSION_NOT_FOUND' => L10n.tr('bridge-core.s29'),
+    'workspace-changes-unavailable' => L10n.tr('bridge-core.s30'),
+    'workspace-changes-missing' => L10n.tr('bridge-core.s31'),
+    'workspace-changes-failed' => L10n.tr('bridge-core.s32'),
+    'workspace-changes-response-too-large' => L10n.tr('bridge-core.s33'),
+    'BAD_REPLY' => L10n.tr('bridge-core.s34'),
+    'TIMEOUT' => L10n.tr('bridge-core.s35'),
+    'NOT_CONNECTED' => L10n.tr('bridge-core.s36'),
+    _ =>
+      error.message.isEmpty
+          ? L10n.tr('bridge-core.s37', {'code': error.code})
+          : error.message,
   };
   return RequestException(
     error.code,
@@ -373,10 +383,10 @@ extension GatewayWorkspaceChanges on GatewayClient {
   }) async {
     _requireWorkspaceChanges();
     if (sessionId.isEmpty) {
-      throw RequestException('bad-request', '需要会话 id 才能读取工作区变更');
+      throw RequestException('bad-request', L10n.tr('bridge-core.s38'));
     }
     if (seq < 0) {
-      throw RequestException('bad-request', '轮次序号必须是非负整数');
+      throw RequestException('bad-request', L10n.tr('bridge-core.s39'));
     }
     try {
       final data = await request(workspaceChangesSummaryFrame, {
@@ -385,7 +395,7 @@ extension GatewayWorkspaceChanges on GatewayClient {
       });
       final raw = data['summary'];
       if (raw is! Map) {
-        throw RequestException('BAD_REPLY', '工作区变更应答缺少 summary 对象');
+        throw RequestException('BAD_REPLY', L10n.tr('bridge-core.s40'));
       }
       return WorkspaceChangeSummary.fromJson(Map<String, dynamic>.from(raw));
     } on RequestException catch (error) {
@@ -405,13 +415,13 @@ extension GatewayWorkspaceChanges on GatewayClient {
   }) async {
     _requireWorkspaceChanges();
     if (sessionId.isEmpty) {
-      throw RequestException('bad-request', '需要会话 id 才能读取工作区变更');
+      throw RequestException('bad-request', L10n.tr('bridge-core.s38'));
     }
     if (seq < 0) {
-      throw RequestException('bad-request', '轮次序号必须是非负整数');
+      throw RequestException('bad-request', L10n.tr('bridge-core.s39'));
     }
     if (index < 0) {
-      throw RequestException('bad-request', '文件下标必须是非负整数');
+      throw RequestException('bad-request', L10n.tr('bridge-core.s41'));
     }
     try {
       final data = await requestWithTimeout(workspaceChangesDiffFrame, {
@@ -421,7 +431,7 @@ extension GatewayWorkspaceChanges on GatewayClient {
       }, workspaceChangesDiffTimeout);
       final raw = data['diff'];
       if (raw is! Map) {
-        throw RequestException('BAD_REPLY', '工作区变更应答缺少 diff 对象');
+        throw RequestException('BAD_REPLY', L10n.tr('bridge-core.s42'));
       }
       return WorkspaceChangeDiff.fromJson(Map<String, dynamic>.from(raw));
     } on RequestException catch (error) {
@@ -435,10 +445,7 @@ extension GatewayWorkspaceChanges on GatewayClient {
     // 或干等到超时，不如本地直接拒掉。
     if (!hasCapability(DsCapabilities.workspaceChanges) ||
         !hasFrame(workspaceChangesSummaryFrame)) {
-      throw RequestException(
-        'NOT_SUPPORTED',
-        '当前主机不支持工作区变更（需要桥支持 workspace-changes-v1）',
-      );
+      throw RequestException('NOT_SUPPORTED', L10n.tr('bridge-core.s43'));
     }
   }
 }

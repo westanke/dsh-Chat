@@ -14,6 +14,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../bridge/gateway.dart';
+import '../design/l10n.dart';
 import '../bridge/notify.dart';
 import 'chat_state.dart';
 import 'notify_prefs.dart';
@@ -72,7 +73,7 @@ class NotifyWatcher with WidgetsBindingObserver {
         attention: false,
         sessionId: e.sessionId,
         key: 'fail:${e.sessionId}',
-        title: '执行失败',
+        title: L10n.tr('shell.s7'),
         text: _titleOf(e.sessionId, fallback: _clip(e.message)),
       );
     } else if (e is SessionStatusEvent) {
@@ -88,8 +89,11 @@ class NotifyWatcher with WidgetsBindingObserver {
         attention: false,
         sessionId: e.sessionId,
         key: 'turn:${e.sessionId}',
-        title: failed ? '执行失败' : '回答已完成',
-        text: _titleOf(e.sessionId, fallback: failed ? '本轮执行出错' : '点开查看结果'),
+        title: failed ? L10n.tr('shell.s7') : L10n.tr('shell.s8'),
+        text: _titleOf(
+          e.sessionId,
+          fallback: failed ? L10n.tr('shell.s9') : L10n.tr('shell.s10'),
+        ),
       );
     } else if (e is ApprovalRequestedEvent) {
       final a = e.approval;
@@ -98,8 +102,11 @@ class NotifyWatcher with WidgetsBindingObserver {
         attention: true,
         sessionId: a.sessionId,
         key: 'approval:${a.sessionId}:${a.approvalId}',
-        title: '需要你确认',
-        text: _titleOf(a.sessionId, fallback: '工具 ${a.toolName} 等待批准'),
+        title: L10n.tr('shell.s11'),
+        text: _titleOf(
+          a.sessionId,
+          fallback: L10n.tr('shell.s12', {'toolName': a.toolName}),
+        ),
         eventId: a.approvalId,
       );
     } else if (e is QuestionRequestedEvent) {
@@ -109,12 +116,12 @@ class NotifyWatcher with WidgetsBindingObserver {
         attention: true,
         sessionId: q.sessionId,
         key: 'question:${q.sessionId}:${q.callId}',
-        title: '有新提问',
+        title: L10n.tr('shell.s13'),
         text: _titleOf(
           q.sessionId,
           fallback: q.questions.isEmpty
-              ? '有提问等你回答'
-              : '${q.questions.length} 个问题等你回答',
+              ? L10n.tr('shell.s14')
+              : L10n.tr('shell.s15', {'count': q.questions.length}),
         ),
         eventId: q.callId,
       );
@@ -135,8 +142,8 @@ class NotifyWatcher with WidgetsBindingObserver {
         attention: false,
         sessionId: e.sessionId,
         key: 'turn:${e.sessionId}',
-        title: '回答已完成',
-        text: _titleOf(e.sessionId, fallback: '点开查看结果'),
+        title: L10n.tr('shell.s8'),
+        text: _titleOf(e.sessionId, fallback: L10n.tr('shell.s10')),
       );
     }
   }

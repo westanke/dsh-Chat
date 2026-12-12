@@ -15,10 +15,12 @@ import '../bridge/gitee_account.dart';
 import '../bridge/gateway.dart';
 import '../bridge/host_connect.dart';
 import 'connect_progress.dart';
+import 'language_selector.dart';
 import '../bridge/hosts.dart';
 import '../bridge/pairing_link.dart';
 import '../bridge/rendezvous.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 
 class ConnectPage extends StatefulWidget {
   const ConnectPage({super.key, required this.onReady, required this.colors});
@@ -146,7 +148,7 @@ class _ConnectPageState extends State<ConnectPage> {
     final host = _host.text.trim().replaceAll(RegExp(r'/+$'), '');
     final code = _code.text.trim();
     if (host.isEmpty || code.isEmpty) {
-      setState(() => _error = '请填写 bridge 地址与配对码');
+      setState(() => _error = L10n.tr('sessions.s22'));
       return;
     }
     setState(() {
@@ -167,7 +169,7 @@ class _ConnectPageState extends State<ConnectPage> {
       setState(() {
         _busy = false;
         _failedHost = null;
-        _error = '配对失败：$e';
+        _error = L10n.tr('sessions.s23', {'error': '$e'});
       });
     }
   }
@@ -179,7 +181,7 @@ class _ConnectPageState extends State<ConnectPage> {
       _error = null;
       _failedHost = null;
       _probeNote = link.endpoints.length > 1
-          ? '正在探活 ${link.endpoints.length} 条候选地址…'
+          ? L10n.tr('sessions.s24', {'count': link.endpoints.length})
           : null;
     });
     final draft = DshHost(
@@ -201,7 +203,7 @@ class _ConnectPageState extends State<ConnectPage> {
           ).timeout(
             _connectBudget,
             onTimeout: () =>
-                throw HostConnectException('连接超时：探活或配对在 2 分钟内没有结果，请检查网络后重试'),
+                throw HostConnectException(L10n.tr('sessions.s25')),
           );
       if (!mounted) {
         r.gateway.dispose();
@@ -220,7 +222,7 @@ class _ConnectPageState extends State<ConnectPage> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = '配对失败：$e';
+        _error = L10n.tr('sessions.s23', {'error': '$e'});
       });
     }
   }
@@ -238,21 +240,24 @@ class _ConnectPageState extends State<ConnectPage> {
     final sheet = ConnectProgressHost(
       context,
       c,
-      hostName: host.displayName.isEmpty ? '这台桥' : host.displayName,
+      hostName: host.displayName.isEmpty
+          ? L10n.tr('sessions.s26')
+          : host.displayName,
     )..open();
     _progressSheet = sheet;
     final progress = sheet.progress;
     try {
       // 候选表探活择优 + 失败换下一条（IKX5KQ）；单地址老码行为不变。
-      final r = await connectHost(
-        host,
-        onProgress: _onProgress,
-        onPhase: progress.go,
-      ).timeout(
-        _connectBudget,
-        onTimeout: () =>
-            throw HostConnectException('连接超时：探活或握手在 2 分钟内没有结果，请检查网络后重试'),
-      );
+      final r =
+          await connectHost(
+            host,
+            onProgress: _onProgress,
+            onPhase: progress.go,
+          ).timeout(
+            _connectBudget,
+            onTimeout: () =>
+                throw HostConnectException(L10n.tr('sessions.s27')),
+          );
       if (!mounted) {
         r.gateway.dispose();
         return;
@@ -281,8 +286,8 @@ class _ConnectPageState extends State<ConnectPage> {
       setState(() {
         _busy = false;
         _failedHost = host;
-        _error = '直连失败：${e.message}';
-        _probeNote = e.note.isEmpty ? '（没有可用的探活结果；可再试一次或重新配对）' : e.note;
+        _error = L10n.tr('sessions.s28', {'message': e.message});
+        _probeNote = e.note.isEmpty ? L10n.tr('sessions.s29') : e.note;
       });
     } on Object catch (e) {
       progress.fail(e);
@@ -292,7 +297,7 @@ class _ConnectPageState extends State<ConnectPage> {
       setState(() {
         _busy = false;
         _failedHost = host;
-        _error = '直连失败：$e（可重新配对）';
+        _error = L10n.tr('sessions.s30', {'error': '$e'});
       });
     }
   }
@@ -302,18 +307,18 @@ class _ConnectPageState extends State<ConnectPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('删除这条主机记录？'),
+        title: Text(L10n.tr('sessions.s31')),
         content: Text('${host.displayName}\n${host.baseUrl}'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
             style: TextButton.styleFrom(foregroundColor: c.brand),
-            child: const Text('取消'),
+            child: Text(L10n.tr('sessions.s15')),
           ),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: TextButton.styleFrom(foregroundColor: c.brand),
-            child: const Text('删除'),
+            child: Text(L10n.tr('sessions.s32')),
           ),
         ],
       ),
@@ -354,7 +359,7 @@ class _ConnectPageState extends State<ConnectPage> {
     }
     final host = decodeDsh1(text);
     if (host == null) {
-      setState(() => _error = '配置格式无法识别（应为 DSH1: 开头，或「地址#配对码」一行）');
+      setState(() => _error = L10n.tr('sessions.s33'));
       return;
     }
     setState(() => _error = null);
@@ -376,7 +381,7 @@ class _ConnectPageState extends State<ConnectPage> {
     GiteeDiscovery found,
   ) async {
     if (!canAutoPairOverIroh(found.irohTicket)) return null;
-    _onProgress('地址都连不上，正在用 iroh 隧道配对…');
+    _onProgress(L10n.tr('sessions.s34'));
     try {
       return await autoPairOverIroh(
         found.irohTicket!,
@@ -385,7 +390,7 @@ class _ConnectPageState extends State<ConnectPage> {
         onProgress: _onProgress,
       );
     } on Object catch (e) {
-      _onProgress('iroh 隧道配对失败：$e');
+      _onProgress(L10n.tr('sessions.s35', {'error': '$e'}));
       return null;
     }
   }
@@ -441,7 +446,9 @@ class _ConnectPageState extends State<ConnectPage> {
   }
 
   /// 多服务端：让用户从该账号下的桥里挑一台。返回 null 表示取消。
-  Future<GiteeDiscovery?> _pickRendezvousHost(List<GiteeDiscovery> hosts) async {
+  Future<GiteeDiscovery?> _pickRendezvousHost(
+    List<GiteeDiscovery> hosts,
+  ) async {
     return showModalBottomSheet<GiteeDiscovery>(
       context: context,
       backgroundColor: c.bgLayer1,
@@ -454,7 +461,7 @@ class _ConnectPageState extends State<ConnectPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
               child: Text(
-                '发现 ${hosts.length} 台服务端',
+                L10n.tr('sessions.s36', {'count': hosts.length}),
                 style: TextStyle(
                   fontSize: DsTypography.h4.fontSize,
                   fontWeight: FontWeight.w600,
@@ -464,18 +471,16 @@ class _ConnectPageState extends State<ConnectPage> {
             ),
             for (final h in hosts)
               ListTile(
-                leading: Icon(
-                  Icons.dns_outlined,
-                  color: c.labelSecondary,
-                ),
+                leading: Icon(Icons.dns_outlined, color: c.labelSecondary),
                 title: Text(
                   h.deviceName.isEmpty ? 'DSH Bridge' : h.deviceName,
                   style: TextStyle(color: c.labelPrimary),
                 ),
                 subtitle: Text(
                   [
-                    if (h.bridgeVersion.isNotEmpty) '桥 ${h.bridgeVersion}',
-                    '${h.addresses.length} 个地址',
+                    if (h.bridgeVersion.isNotEmpty)
+                      L10n.tr('sessions.s37', {'version': h.bridgeVersion}),
+                    L10n.tr('sessions.s38', {'count': h.addresses.length}),
                     if (h.updatedAt.length >= 16)
                       h.updatedAt.substring(0, 16).replaceFirst('T', ' '),
                   ].join(' · '),
@@ -505,7 +510,7 @@ class _ConnectPageState extends State<ConnectPage> {
     setState(() {
       _busy = true;
       _error = null;
-      _probeNote = useToken ? '正在用令牌读会合仓库…' : '正在登录 Gitee…';
+      _probeNote = L10n.tr(useToken ? 'sessions.s39' : 'sessions.s40');
     });
     try {
       late final List<GiteeDiscovery> foundHosts;
@@ -518,7 +523,7 @@ class _ConnectPageState extends State<ConnectPage> {
           await giteeLogin();
         }
         if (!mounted) return;
-        setState(() => _probeNote = '正在拉取会合地址…');
+        setState(() => _probeNote = L10n.tr('sessions.s41'));
         foundHosts = await discoverRendezvousHosts();
       }
       if (!mounted) return;
@@ -536,7 +541,10 @@ class _ConnectPageState extends State<ConnectPage> {
           return;
         }
         found = picked;
-        setState(() => _probeNote = '正在连接 ${found.deviceName}…');
+        setState(
+          () =>
+              _probeNote = L10n.tr('sessions.s42', {'name': found.deviceName}),
+        );
       } else {
         found = foundHosts.first;
       }
@@ -550,7 +558,8 @@ class _ConnectPageState extends State<ConnectPage> {
           .toList();
       DshHost? saved;
       for (final h in withToken) {
-        if (h.rendezvousPath != null && h.rendezvousPath == found.manifestPath) {
+        if (h.rendezvousPath != null &&
+            h.rendezvousPath == found.manifestPath) {
           saved = h;
           break;
         }
@@ -584,7 +593,7 @@ class _ConnectPageState extends State<ConnectPage> {
         );
         await _connectHost(merged);
       } else {
-        setState(() => _probeNote = '正在自动配对…');
+        setState(() => _probeNote = L10n.tr('sessions.s43'));
         String? token;
         String? base;
         final failures = <String>[];
@@ -602,7 +611,7 @@ class _ConnectPageState extends State<ConnectPage> {
           } on GiteeAccountException catch (e) {
             failures.add('$address：${e.message}');
           } on Object {
-            failures.add('$address：连不上');
+            failures.add(L10n.tr('sessions.s44', {'address': address}));
           }
         }
         // 另一台电脑的桥常常只开了 iroh（局域网/公网入口都不可达），
@@ -621,8 +630,11 @@ class _ConnectPageState extends State<ConnectPage> {
           setState(() {
             _busy = false;
             _error = failures.isEmpty
-                ? '地址拿到了，但会合文件里没有可用地址'
-                : '地址拿到了，但自动配对失败（已试 ${failures.length} 条）：\n${failures.join('\n')}';
+                ? L10n.tr('sessions.s45')
+                : L10n.tr('sessions.s46', {
+                    'count': failures.length,
+                    'failures': failures.join('\n'),
+                  });
           });
           return;
         }
@@ -672,7 +684,7 @@ class _ConnectPageState extends State<ConnectPage> {
             children: [
               const SizedBox(height: 32),
               Text(
-                '连接到 DSH Bridge',
+                L10n.tr('sessions.s47'),
                 textAlign: TextAlign.center,
                 style: DsTypography.pageTitle.copyWith(
                   fontSize: 20,
@@ -681,14 +693,16 @@ class _ConnectPageState extends State<ConnectPage> {
               ),
               const SizedBox(height: 8),
               Text(
-                '一次配对，此后自动连接',
+                L10n.tr('sessions.s48'),
                 textAlign: TextAlign.center,
                 style: DsTypography.small.copyWith(color: c.labelTertiary),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 8),
+              DsLanguageDropdown(colors: c),
+              const SizedBox(height: 16),
               if (savedHosts.isNotEmpty) ...[
                 Text(
-                  '历史主机',
+                  L10n.tr('sessions.s49'),
                   style: DsTypography.smallStrong.copyWith(
                     color: c.labelSecondary,
                   ),
@@ -707,69 +721,63 @@ class _ConnectPageState extends State<ConnectPage> {
               _sectionHeader(
                 _ConnectSection.rendezvous,
                 Icons.cloud_sync_outlined,
-                '会合服务',
-                '用同一个 Gitee 账号自动拉地址并配对',
+                L10n.tr('sessions.s50'),
+                L10n.tr('sessions.s51'),
               ),
               if (_open == _ConnectSection.rendezvous)
                 _sectionBody([
                   FilledButton.icon(
                     onPressed: _busy ? null : _giteeDiscover,
                     icon: const Icon(Icons.account_circle_outlined, size: 20),
-                    label: const Text('用 Gitee 账号自动获取地址'),
+                    label: Text(L10n.tr('sessions.s52')),
                     style: _buttonStyle(),
                   ),
                   const SizedBox(height: 6),
-                  _hintLine('浏览器里授权一次，之后地址变了会自动跟上。'),
+                  _hintLine(L10n.tr('sessions.s53')),
                   const SizedBox(height: 16),
                   _orDivider(),
                   const SizedBox(height: 14),
                   _field(
                     controller: _giteeToken,
-                    hint: 'Gitee 令牌',
+                    hint: L10n.tr('sessions.s54'),
                     obscure: true,
                     focusNode: _tokenFocus,
                   ),
                   const SizedBox(height: 10),
-                  _actionButton('用令牌连接', _giteeTokenConnect),
+                  _actionButton(L10n.tr('sessions.s55'), _giteeTokenConnect),
                   const SizedBox(height: 6),
-                  _hintLine(
-                    '两种方式二选一：账号授权会自动刷新登录；令牌方式不跳浏览器，'
-                    '直接读私有会合仓库。令牌保存在本机，之后只显示成 *，输入新令牌即覆盖。',
-                  ),
+                  _hintLine(L10n.tr('sessions.s56') + L10n.tr('sessions.s57')),
                 ]),
               _sectionHeader(
                 _ConnectSection.configCode,
                 Icons.qr_code_2,
-                '配置码导入',
-                'DSH1: / 「地址#配对码」',
+                L10n.tr('sessions.s58'),
+                L10n.tr('sessions.s59'),
               ),
               if (_open == _ConnectSection.configCode)
                 _sectionBody([
                   _field(
                     controller: _config,
-                    hint: '粘贴 DSH1: 配置文本，或「地址#配对码」一行',
+                    hint: L10n.tr('sessions.s60'),
                     maxLines: 3,
                     monospace: true,
                   ),
                   const SizedBox(height: 10),
-                  _actionButton('导入并连接', _importConfig),
+                  _actionButton(L10n.tr('sessions.s61'), _importConfig),
                 ]),
               _sectionHeader(
                 _ConnectSection.manual,
                 Icons.edit_note_outlined,
-                '手动填写',
-                'bridge 地址 + 配对码',
+                L10n.tr('sessions.s62'),
+                L10n.tr('sessions.s63'),
               ),
               if (_open == _ConnectSection.manual)
                 _sectionBody([
-                  _field(
-                    controller: _host,
-                    hint: 'bridge 地址（http://IP:3090 或 http://[IPv6]:3090）',
-                  ),
+                  _field(controller: _host, hint: L10n.tr('sessions.s64')),
                   const SizedBox(height: 10),
-                  _field(controller: _code, hint: '配对码（dsh 终端显示，10 分钟有效）'),
+                  _field(controller: _code, hint: L10n.tr('sessions.s65')),
                   const SizedBox(height: 12),
-                  _actionButton('配对并连接', _connect),
+                  _actionButton(L10n.tr('sessions.s66'), _connect),
                 ]),
               if (_busy || _probeNote != null || _error != null) ...[
                 const SizedBox(height: 16),
@@ -858,7 +866,7 @@ class _ConnectPageState extends State<ConnectPage> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Text(
-            '或',
+            L10n.tr('sessions.s67'),
             style: DsTypography.caption.copyWith(color: c.labelTertiary),
           ),
         ),
@@ -961,7 +969,7 @@ class _ConnectPageState extends State<ConnectPage> {
               ),
               const SizedBox(width: 8),
               Text(
-                '连接中…',
+                L10n.tr('sessions.s68'),
                 style: DsTypography.small.copyWith(color: c.labelTertiary),
               ),
             ],
@@ -981,7 +989,7 @@ class _ConnectPageState extends State<ConnectPage> {
                 onPressed: () => _confirmRemove(_failedHost!),
                 icon: Icon(Icons.delete_outline, size: 16, color: c.danger),
                 label: Text(
-                  '删除这条失效记录',
+                  L10n.tr('sessions.s69'),
                   style: DsTypography.small.copyWith(color: c.danger),
                 ),
               ),
@@ -1064,7 +1072,7 @@ class _HostCard extends StatelessWidget {
           IconButton(
             onPressed: busy ? null : onRemove,
             icon: Icon(Icons.delete_outline, size: 20, color: c.labelTertiary),
-            tooltip: '删除这条主机记录',
+            tooltip: L10n.tr('sessions.s70'),
             visualDensity: VisualDensity.compact,
             padding: const EdgeInsets.only(right: 8),
             constraints: const BoxConstraints(minWidth: 40, minHeight: 40),

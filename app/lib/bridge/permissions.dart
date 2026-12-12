@@ -1,3 +1,4 @@
+import '../design/l10n.dart';
 import 'gateway.dart';
 
 /// permission-options 应答 → PermissionCatalog（gateway 返回原始 data，
@@ -19,12 +20,11 @@ class PermissionOption {
     this.description,
   });
 
-  factory PermissionOption.fromJson(Map<String, dynamic> j) =>
-      PermissionOption(
-        value: (j['value'] ?? '') as String,
-        name: (j['name'] ?? j['value'] ?? '') as String,
-        description: j['description'] as String?,
-      );
+  factory PermissionOption.fromJson(Map<String, dynamic> j) => PermissionOption(
+    value: (j['value'] ?? '') as String,
+    name: (j['name'] ?? j['value'] ?? '') as String,
+    description: j['description'] as String?,
+  );
 
   /// 切换用档位 id（permission 帧的 name 参数）。
   final String value;
@@ -44,20 +44,20 @@ class PermissionOption {
   /// 本地中文标签（对照 companion ChatPermissionMenu.permissionLabel；
   /// 用户口径：仅可查看/工作区读写/完全权限/自动审查）。未识别回退服务端 name。
   String get label => switch (value) {
-    'read-only' => '仅可查看',
-    'workspace-write' => '工作区读写',
-    'danger-full-access' => '完全权限',
-    'auto' => '自动审查',
-    'custom' => '自定义',
+    'read-only' => L10n.tr('bridge-core.s120'),
+    'workspace-write' => L10n.tr('bridge-core.s121'),
+    'danger-full-access' => L10n.tr('bridge-core.s122'),
+    'auto' => L10n.tr('bridge-core.s123'),
+    'custom' => L10n.tr('bridge-core.s124'),
     _ => name,
   };
 
   /// 本地中文说明；未识别回退服务端 description。
   String? get descriptionLabel => switch (value) {
-    'read-only' => '只能查看会话内容，不能写入',
-    'workspace-write' => '可以在工作区内读写文件',
-    'danger-full-access' => '不受沙箱限制，操作前请确认',
-    'auto' => '按风险自动决定是否需要确认',
+    'read-only' => L10n.tr('bridge-core.s125'),
+    'workspace-write' => L10n.tr('bridge-core.s126'),
+    'danger-full-access' => L10n.tr('bridge-core.s127'),
+    'auto' => L10n.tr('bridge-core.s128'),
     _ => (description == null || description!.isEmpty) ? null : description,
   };
 
@@ -76,7 +76,9 @@ class PermissionCatalog {
       PermissionCatalog(
         options: (j['options'] as List? ?? const [])
             .map(
-              (e) => PermissionOption.fromJson(Map<String, dynamic>.from(e as Map)),
+              (e) => PermissionOption.fromJson(
+                Map<String, dynamic>.from(e as Map),
+              ),
             )
             .toList(),
         defaultPreset: j['defaultPreset'] as String?,
@@ -101,7 +103,7 @@ class PermissionCatalog {
 /// 当前会话权限档位的本地中文标签（投影 values.permissions 的 currentValue）。
 /// 未知值原样返回，绝不绝不杜撰档位。
 String permissionLabelOf(String? value) {
-  if (value == null || value.isEmpty) return '权限未设置';
+  if (value == null || value.isEmpty) return L10n.tr('bridge-core.s129');
   // 复用 PermissionOption 的映射表（构造一个轻量对象查询）。
   return PermissionOption(value: value, name: value).label;
 }

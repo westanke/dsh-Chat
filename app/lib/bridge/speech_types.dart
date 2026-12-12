@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import '../design/l10n.dart';
 import 'gateway_events.dart';
 
 /// 16 kHz PCM16 单声道：桥/官方插件唯一接受的音频格式。
@@ -320,19 +321,21 @@ String describeSpeechError(Object error) {
   if (error is RequestException) {
     switch (error.code) {
       case 'speech/unavailable':
-        return '语音输入不可用：请在 DSH 插件管理启用官方语音输入插件';
+        return L10n.tr('bridge-core.s196');
       case 'speech/busy':
-        return '语音转写正忙，请稍后再试';
+        return L10n.tr('bridge-core.s197');
       case 'speech/timeout':
-        return '语音转写超时，请重试';
+        return L10n.tr('bridge-core.s198');
       case 'speech/invalid-audio':
-        return '录音数据无效，请重新录制';
+        return L10n.tr('bridge-core.s199');
       case 'speech/request-in-progress':
-        return '上一次语音请求还没结束，请稍等';
+        return L10n.tr('bridge-core.s200');
     }
-    return error.message.isEmpty ? '语音输入失败（${error.code}）' : error.message;
+    return error.message.isEmpty
+        ? L10n.tr('bridge-core.s201', {'code': error.code})
+        : error.message;
   }
-  return '语音输入失败：$error';
+  return L10n.tr('bridge-core.s202', {'error': error});
 }
 
 /// 平台录音能力（Android/iOS 原生通道；OHOS 显式不支持）。
@@ -375,7 +378,7 @@ class SpeechRecording {
     }
     final audio = _str(map['base64']);
     if (audio == null || audio.isEmpty) {
-      throw const SpeechException('mic/empty', '没有录到音频，请重试');
+      throw SpeechException('mic/empty', L10n.tr('bridge-core.s203'));
     }
     return SpeechRecording(
       base64: audio,

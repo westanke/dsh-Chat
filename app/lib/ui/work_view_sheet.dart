@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import '../bridge/gateway.dart';
 import '../bridge/models.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'chat_state.dart';
 import 'code_diff.dart';
 import 'projection_sheets.dart';
@@ -22,11 +23,7 @@ import 'window_class.dart';
 /// 单个差异块最多渲染的行数（write 大文件保护；超出截断并提示总行数）。
 const int _maxDiffLines = 400;
 
-void showWorkViewSheet(
-  BuildContext context,
-  ChatState state,
-  DsColors colors,
-) {
+void showWorkViewSheet(BuildContext context, ChatState state, DsColors colors) {
   showModalBottomSheet<void>(
     context: context,
     constraints: modalSheetConstraints(context),
@@ -81,7 +78,7 @@ class _WorkViewSheetState extends State<WorkViewContent> {
       setState(() => _presetsError = e.message);
     } catch (_) {
       if (!mounted) return;
-      setState(() => _presetsError = '预设列表加载失败');
+      setState(() => _presetsError = L10n.tr('ui-misc.s122'));
     }
   }
 
@@ -98,7 +95,7 @@ class _WorkViewSheetState extends State<WorkViewContent> {
       if (!mounted) return;
       setState(() => _switching = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('已切换 Agent 预设：${preset.name}')),
+        SnackBar(content: Text(L10n.tr('ui-misc.s123', {'name': preset.name}))),
       );
       // 会话清单里的 agentPreset 字段随桥端视图更新（抽屉/下次打开同步）。
       await state.loadSessions();
@@ -107,13 +104,15 @@ class _WorkViewSheetState extends State<WorkViewContent> {
       setState(() {
         _switching = false;
         // 409 = AGENT_PRESET_LOCKED：会话非 blank 已锁定。
-        _switchError = e.code == 'HTTP_409' ? '已锁定，仅空白会话可切换' : e.message;
+        _switchError = e.code == 'HTTP_409'
+            ? L10n.tr('ui-misc.s124')
+            : e.message;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _switching = false;
-        _switchError = '切换失败，请重试';
+        _switchError = L10n.tr('ui-misc.s125');
       });
     }
   }
@@ -137,23 +136,23 @@ class _WorkViewSheetState extends State<WorkViewContent> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('代码工作视图', style: DsTypography.h4),
+                Text(L10n.tr('ui-misc.s126'), style: DsTypography.h4),
                 const SizedBox(height: DsSpacing.liGap),
                 Text(
-                  '运行轨迹、本轮代码差异与 Agent 预设（本地与桥端汇总）。',
+                  L10n.tr('ui-misc.s127'),
                   style: DsTypography.small.copyWith(color: c.labelSecondary),
                 ),
                 const SizedBox(height: DsSpacing.blockGap),
-                _sectionTitle(c, '运行轨迹'),
+                _sectionTitle(c, L10n.tr('ui-misc.s128')),
                 Text(
-                  '按轮次查看消息、工具调用、耗时和 Token 等运行记录。',
+                  L10n.tr('ui-misc.s129'),
                   style: DsTypography.caption.copyWith(color: c.labelTertiary),
                 ),
                 const SizedBox(height: DsSpacing.liGap),
                 TrajectoryBody(state: state, colors: c),
-                _sectionTitle(c, '本轮代码差异'),
+                _sectionTitle(c, L10n.tr('ui-misc.s130')),
                 ..._diffSection(state, c),
-                _sectionTitle(c, 'Agent 预设'),
+                _sectionTitle(c, L10n.tr('ui-misc.s131')),
                 ..._presetSection(state, c),
               ],
             ),
@@ -164,17 +163,20 @@ class _WorkViewSheetState extends State<WorkViewContent> {
   }
 
   Widget _sectionTitle(DsColors c, String text) => Padding(
-        padding: const EdgeInsets.only(
-          top: DsSpacing.blockGap,
-          bottom: DsSpacing.liGap,
-        ),
-        child: Text(text, style: DsTypography.smallStrong.copyWith(color: c.labelSecondary)),
-      );
+    padding: const EdgeInsets.only(
+      top: DsSpacing.blockGap,
+      bottom: DsSpacing.liGap,
+    ),
+    child: Text(
+      text,
+      style: DsTypography.smallStrong.copyWith(color: c.labelSecondary),
+    ),
+  );
 
   List<Widget> _diffSection(ChatState state, DsColors c) {
     final diffs = codeDiffsOfTurn(state.messages);
     if (diffs.isEmpty) {
-      return [_hint(c, '本轮没有代码改动。')];
+      return [_hint(c, L10n.tr('ui-misc.s132'))];
     }
     return [for (final d in diffs) _diffBlock(d, c)];
   }
@@ -203,11 +205,15 @@ class _WorkViewSheetState extends State<WorkViewContent> {
                   diff.path,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: DsTypography.codeBlockLabel.copyWith(color: c.labelPrimary),
+                  style: DsTypography.codeBlockLabel.copyWith(
+                    color: c.labelPrimary,
+                  ),
                 ),
               ),
               Text(
-                diff.kind == 'edit' ? '修改' : '写入',
+                diff.kind == 'edit'
+                    ? L10n.tr('ui-misc.s133')
+                    : L10n.tr('ui-misc.s134'),
                 style: DsTypography.caption.copyWith(color: c.labelTertiary),
               ),
             ],
@@ -217,16 +223,16 @@ class _WorkViewSheetState extends State<WorkViewContent> {
             scrollDirection: Axis.horizontal,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final line in lines) _diffLine(line, c),
-              ],
+              children: [for (final line in lines) _diffLine(line, c)],
             ),
           ),
           if (truncated)
             Padding(
               padding: const EdgeInsets.only(top: DsSpacing.liGap),
               child: Text(
-                '… 其余 ${diff.lines.length - _maxDiffLines} 行',
+                L10n.tr('ui-misc.s135', {
+                  'count': diff.lines.length - _maxDiffLines,
+                }),
                 style: DsTypography.caption.copyWith(color: c.labelTertiary),
               ),
             ),
@@ -254,7 +260,7 @@ class _WorkViewSheetState extends State<WorkViewContent> {
     final session = _currentSessionOf(state);
     final sid = state.sessionId;
     if (sid == null || sid.isEmpty) {
-      return [_hint(c, '请先打开一个会话再选择 Agent 预设。')];
+      return [_hint(c, L10n.tr('ui-misc.s136'))];
     }
     // 锁定判定：messages 非空或桥端标记非 blank（openapi：首条消息后锁定）。
     final locked = state.messages.isNotEmpty || (session?.blank == false);
@@ -279,14 +285,14 @@ class _WorkViewSheetState extends State<WorkViewContent> {
       ];
     }
     if (presets.isEmpty) {
-      return [_hint(c, '桥端暂无可用预设。')];
+      return [_hint(c, L10n.tr('ui-misc.s137'))];
     }
     return [
       if (locked)
         Padding(
           padding: const EdgeInsets.only(bottom: DsSpacing.liGap),
           child: Text(
-            '首条消息后锁定，仅空白会话可切换。',
+            L10n.tr('ui-misc.s138'),
             style: DsTypography.caption.copyWith(color: c.labelTertiary),
           ),
         ),
@@ -319,7 +325,10 @@ class _WorkViewSheetState extends State<WorkViewContent> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.only(top: 2, right: DsSpacing.chipIconGap),
+              padding: const EdgeInsets.only(
+                top: 2,
+                right: DsSpacing.chipIconGap,
+              ),
               child: Icon(
                 isCurrent ? Icons.check_circle : Icons.circle_outlined,
                 size: 18,
@@ -344,8 +353,10 @@ class _WorkViewSheetState extends State<WorkViewContent> {
                         Padding(
                           padding: const EdgeInsets.only(left: DsSpacing.liGap),
                           child: Text(
-                            '默认',
-                            style: DsTypography.caption.copyWith(color: c.brand),
+                            L10n.tr('ui-misc.s139'),
+                            style: DsTypography.caption.copyWith(
+                              color: c.brand,
+                            ),
                           ),
                         ),
                     ],
@@ -358,15 +369,19 @@ class _WorkViewSheetState extends State<WorkViewContent> {
                         preset.description!,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: DsTypography.caption.copyWith(color: c.labelTertiary),
+                        style: DsTypography.caption.copyWith(
+                          color: c.labelTertiary,
+                        ),
                       ),
                     ),
                   if (!preset.available)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
                       child: Text(
-                        '当前不可用',
-                        style: DsTypography.caption.copyWith(color: c.labelTertiary),
+                        L10n.tr('ui-misc.s140'),
+                        style: DsTypography.caption.copyWith(
+                          color: c.labelTertiary,
+                        ),
                       ),
                     ),
                 ],
@@ -379,12 +394,15 @@ class _WorkViewSheetState extends State<WorkViewContent> {
   }
 
   Widget _hint(DsColors c, String text, {bool danger = false}) => Padding(
-        padding: const EdgeInsets.only(top: DsSpacing.liGap, bottom: DsSpacing.liGap),
-        child: Text(
-          text,
-          style: DsTypography.small.copyWith(
-            color: danger ? c.danger : c.labelTertiary,
-          ),
-        ),
-      );
+    padding: const EdgeInsets.only(
+      top: DsSpacing.liGap,
+      bottom: DsSpacing.liGap,
+    ),
+    child: Text(
+      text,
+      style: DsTypography.small.copyWith(
+        color: danger ? c.danger : c.labelTertiary,
+      ),
+    ),
+  );
 }

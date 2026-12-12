@@ -64,10 +64,10 @@ class _AtFilePanel extends StatelessWidget {
                     Expanded(
                       child: Text(
                         loading
-                            ? '正在加载目录…'
+                            ? L10n.tr('composer.s69')
                             : failed
-                            ? '目录加载失败，点按重试'
-                            : '没有匹配的文件或目录',
+                            ? L10n.tr('composer.s70')
+                            : L10n.tr('composer.s71'),
                         style: DsTypography.caption.copyWith(
                           color: failed && !loading
                               ? colors.danger

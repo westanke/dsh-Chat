@@ -9,22 +9,25 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 
 /// 引用来源：谁说的。
 ///
 /// 官方界面的引用横幅用「你 / 助手」区分；存枚举而不是字符串，
 /// 免得调用方各自写 '你' / 'user' 造成口径漂移。
 enum QuoteAuthor {
-  you('你'),
-  assistant('助手'),
+  you('chatrender.s161'),
+  assistant('chatrender.s162'),
 
   /// 正文里框选出来的片段（2026-12-08）：不归属某一条消息，只标「正文」。
-  body('正文');
+  body('chatrender.s163');
 
-  const QuoteAuthor(this.label);
+  const QuoteAuthor(this._key);
 
   /// 展示与发送文案里的称呼。
-  final String label;
+  String get label => L10n.tr(_key);
+
+  final String _key;
 }
 
 /// 一条被引用的消息（不可变）。
@@ -46,11 +49,7 @@ class QuoteTarget {
   /// 选段可能横跨多条消息，也可能只是半句，所以不归到某个 seq 上：
   /// [messageSeq] 记 -1，横幅与发送文案都不写 `#seq`。
   factory QuoteTarget.selection(String text) {
-    return QuoteTarget(
-      messageSeq: -1,
-      author: QuoteAuthor.body,
-      text: text,
-    );
+    return QuoteTarget(messageSeq: -1, author: QuoteAuthor.body, text: text);
   }
 
   /// 从消息角色字符串构造（'user' → 你，其它 → 助手）。
@@ -93,8 +92,8 @@ class QuoteTarget {
 
   /// 发送文案里的引用头：选段没有 seq，只写来源。
   String get composeLabel => messageSeq < 0
-      ? '引用（${author.label}）'
-      : '引用（#$messageSeq ${author.label}）';
+      ? L10n.tr('chatrender.s164', {'author': author.label})
+      : L10n.tr('chatrender.s165', {'seq': messageSeq, 'author': author.label});
 
   /// 正文里对应的行主键（`u<seq>` / `a<seq>`，见 chat_rows.dart）；选段没有
   /// 锚点，回 null（点横幅不做跳转）。
@@ -131,13 +130,14 @@ class QuoteTarget {
 
 /// 8 行以内不折叠；超过 20 行时保留首尾各 8 行，中间用「…」占一行。
 const _foldThreshold = 20;
+
 /// 横幅正文：只有零宽字符/空白时给一句可读兜底，避免看起来是空条。
 String _visiblePreview(String raw) {
   final stripped = raw.replaceAll(
     RegExp(r'[\s\u200B\u200C\u200D\u2060\uFE0E\uFE0F\uFEFF]'),
     '',
   );
-  return stripped.isEmpty ? '（无文字内容）' : raw;
+  return stripped.isEmpty ? L10n.tr('chatrender.s167') : raw;
 }
 
 const _foldHead = 8;
@@ -234,8 +234,9 @@ class QuotePreview extends StatelessWidget {
                             // 选段用「引用（正文）」，普通引用保持原横幅文案。
                             quote.messageSeq < 0
                                 ? quote.composeLabel
-                                : '引用 #${quote.messageSeq} '
-                                    '${quote.author.label}',
+                                : '${L10n.tr('chatrender.s168', {
+                                        'seq': quote.messageSeq,
+                                      })}${quote.author.label}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: DsTypography.smallStrong.copyWith(
@@ -281,7 +282,7 @@ class _ClearButton extends StatelessWidget {
   Widget build(BuildContext context) {
     // 28 点击格：36 会把两行横幅撑得过高，28 仍比关闭图标（16）大一圈。
     return Tooltip(
-      message: '取消引用',
+      message: L10n.tr('chatrender.s169'),
       child: InkResponse(
         onTap: onClear,
         radius: 16,
@@ -296,7 +297,6 @@ class _ClearButton extends StatelessWidget {
   }
 }
 
-
 /// 长按选中正文时，系统菜单里我们那一项要排在最**前**面。
 ///
 /// [platformItems] 是当前平台的默认项（复制 / 全选 / iOS 的翻译与检索…）。
@@ -307,7 +307,10 @@ List<ContextMenuButtonItem> selectionQuoteMenuItems(
   VoidCallback onQuote,
 ) {
   return <ContextMenuButtonItem>[
-    ContextMenuButtonItem(label: '引用', onPressed: onQuote),
+    ContextMenuButtonItem(
+      label: L10n.tr('chatrender.s145'),
+      onPressed: onQuote,
+    ),
     ...platformItems,
   ];
 }

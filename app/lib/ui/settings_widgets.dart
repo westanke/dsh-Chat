@@ -25,17 +25,13 @@ class _Section extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
               title,
-              style: DsTypography.smallStrong.copyWith(
-                color: c.labelSecondary,
-              ),
+              style: DsTypography.smallStrong.copyWith(color: c.labelSecondary),
             ),
           ),
           Container(
             decoration: BoxDecoration(
               color: c.settingsSurface,
-              borderRadius: BorderRadius.circular(
-                DsSpacing.settingsCardRadius,
-              ),
+              borderRadius: BorderRadius.circular(DsSpacing.settingsCardRadius),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -91,9 +87,7 @@ class _LinkRow extends StatelessWidget {
                     subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: DsTypography.small.copyWith(
-                      color: c.labelTertiary,
-                    ),
+                    style: DsTypography.small.copyWith(color: c.labelTertiary),
                   ),
                 ],
               ),
@@ -145,9 +139,7 @@ class _InfoRow extends StatelessWidget {
                   subtitle,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: DsTypography.small.copyWith(
-                    color: c.labelTertiary,
-                  ),
+                  style: DsTypography.small.copyWith(color: c.labelTertiary),
                 ),
               ],
             ),
@@ -193,15 +185,11 @@ class _ActionRow extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: DsTypography.base.copyWith(
-                      color: c.labelPrimary,
-                    ),
+                    style: DsTypography.base.copyWith(color: c.labelPrimary),
                   ),
                   Text(
                     subtitle,
-                    style: DsTypography.small.copyWith(
-                      color: c.labelTertiary,
-                    ),
+                    style: DsTypography.small.copyWith(color: c.labelTertiary),
                   ),
                 ],
               ),
@@ -249,18 +237,12 @@ class _SwitchRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   description,
-                  style: DsTypography.caption.copyWith(
-                    color: c.labelTertiary,
-                  ),
+                  style: DsTypography.caption.copyWith(color: c.labelTertiary),
                 ),
               ],
             ),
           ),
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            activeThumbColor: c.brand,
-          ),
+          Switch(value: value, onChanged: onChanged, activeThumbColor: c.brand),
         ],
       ),
     );
@@ -299,10 +281,7 @@ class _SegmentedRow<T extends Enum> extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            label,
-            style: DsTypography.base.copyWith(color: c.labelPrimary),
-          ),
+          Text(label, style: DsTypography.base.copyWith(color: c.labelPrimary)),
           if (description != null) ...[
             const SizedBox(height: 2),
             Text(
@@ -316,10 +295,7 @@ class _SegmentedRow<T extends Enum> extends StatelessWidget {
             child: SegmentedButton<T>(
               segments: [
                 for (final v in values)
-                  ButtonSegment<T>(
-                    value: v,
-                    label: Text(labels[v] ?? v.name),
-                  ),
+                  ButtonSegment<T>(value: v, label: Text(labels[v] ?? v.name)),
               ],
               selected: <T>{selected},
               onSelectionChanged: (s) => onChanged(s.first),
@@ -333,17 +309,19 @@ class _SegmentedRow<T extends Enum> extends StatelessWidget {
   }
 
   ButtonStyle _segmentedStyle(DsColors c) => ButtonStyle(
-        backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) =>
-            states.contains(WidgetState.selected)
-                ? c.chipSelectedBg
-                : c.settingsField),
-        foregroundColor: WidgetStateProperty.resolveWith<Color?>((states) =>
-            states.contains(WidgetState.selected)
-                ? c.chipSelectedFg
-                : c.labelPrimary),
-        side: WidgetStateProperty.all(BorderSide.none),
-        textStyle: WidgetStateProperty.all(DsTypography.small),
-      );
+    backgroundColor: WidgetStateProperty.resolveWith<Color?>(
+      (states) => states.contains(WidgetState.selected)
+          ? c.chipSelectedBg
+          : c.settingsField,
+    ),
+    foregroundColor: WidgetStateProperty.resolveWith<Color?>(
+      (states) => states.contains(WidgetState.selected)
+          ? c.chipSelectedFg
+          : c.labelPrimary,
+    ),
+    side: WidgetStateProperty.all(BorderSide.none),
+    textStyle: WidgetStateProperty.all(DsTypography.small),
+  );
 }
 
 class _ScopeChip extends StatelessWidget {
@@ -371,14 +349,15 @@ class _ScopeChip extends StatelessWidget {
     );
   }
 
-  static String _labelFor(String scope) => const {
-        'chat.read': '聊天读取',
-        'chat.write': '聊天写入',
-        'files.read': '文件读取',
-        'files.write': '文件写入',
-        'files.delete': '文件删除',
-        'settings.read': '设置读取',
-        'settings.write': '设置写入',
+  static String _labelFor(String scope) =>
+      {
+        'chat.read': L10n.tr('settings.s52'),
+        'chat.write': L10n.tr('settings.s53'),
+        'files.read': L10n.tr('settings.s54'),
+        'files.write': L10n.tr('settings.s55'),
+        'files.delete': L10n.tr('settings.s56'),
+        'settings.read': L10n.tr('settings.s57'),
+        'settings.write': L10n.tr('settings.s58'),
       }[scope] ??
       scope;
 }

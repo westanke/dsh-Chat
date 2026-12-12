@@ -4,6 +4,7 @@
 // 结构参照 dsh-go（app/lib/ui/chat/chat_screen.dart 的 _status），只借结构：
 // 文案与配色仍用本仓的 token 与既有措辞。
 
+import '../design/l10n.dart';
 import '../bridge/gateway_events.dart';
 
 /// 顶栏状态的语气。
@@ -59,31 +60,35 @@ ChatHeaderStatus chatHeaderStatus({
 }) {
   switch (connection) {
     case GatewayState.idle:
-      return const ChatHeaderStatus(ChatStatusTone.idle, '未连接');
+      return ChatHeaderStatus(ChatStatusTone.idle, L10n.tr('chatui.s39'));
     case GatewayState.connecting:
-      return const ChatHeaderStatus(ChatStatusTone.busy, '连接中');
+      return ChatHeaderStatus(ChatStatusTone.busy, L10n.tr('chatui.s40'));
     case GatewayState.authFailed:
     case GatewayState.closed:
-      return const ChatHeaderStatus(ChatStatusTone.error, '已断开');
+      return ChatHeaderStatus(ChatStatusTone.error, L10n.tr('chatui.s41'));
     case GatewayState.ready:
       break;
   }
   if (waitingApproval) {
     return ChatHeaderStatus(
       ChatStatusTone.warn,
-      '等待审批',
+      L10n.tr('chatui.s42'),
       spoken: spoken,
     );
   }
   if (waitingAnswer) {
     return ChatHeaderStatus(
       ChatStatusTone.warn,
-      '等待回答',
+      L10n.tr('chatui.s43'),
       spoken: spoken,
     );
   }
   if (streaming) {
-    return ChatHeaderStatus(ChatStatusTone.busy, '生成中', spoken: spoken);
+    return ChatHeaderStatus(
+      ChatStatusTone.busy,
+      L10n.tr('chatui.s44'),
+      spoken: spoken,
+    );
   }
   return ChatHeaderStatus(ChatStatusTone.ok, hostLabel, spoken: spoken);
 }

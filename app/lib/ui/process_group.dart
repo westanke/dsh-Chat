@@ -25,6 +25,7 @@ import 'package:material_ui/material_ui.dart';
 import '../bridge/models.dart';
 import '../design/app_settings.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'ask_present.dart';
 import 'chat_sticky_collapse.dart';
 import 'code_diff.dart';
@@ -211,13 +212,13 @@ class _DsToolRowState extends State<DsToolRow> {
     final buffer = StringBuffer(toolTitle(call.name));
     switch (state) {
       case ToolRowState.preparing:
-        buffer.write('，正在准备调用');
+        buffer.write(L10n.tr('chatrender.s20'));
       case ToolRowState.running:
-        buffer.write('，运行中');
+        buffer.write(L10n.tr('chatrender.s21'));
       case ToolRowState.stopped:
-        buffer.write('，已停止');
+        buffer.write(L10n.tr('chatrender.s22'));
       case ToolRowState.failed:
-        buffer.write('，失败');
+        buffer.write(L10n.tr('chatrender.s23'));
       case ToolRowState.cancelled:
       case ToolRowState.ok:
         break;

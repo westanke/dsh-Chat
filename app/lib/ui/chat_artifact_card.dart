@@ -8,6 +8,7 @@ library;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../design/l10n.dart';
 import '../bridge/capabilities.dart';
 import '../bridge/capability_gate.dart';
 import '../bridge/gateway.dart';
@@ -61,11 +62,15 @@ class _ArtifactCardState extends State<ArtifactCard> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Row(
               children: [
-                Icon(Icons.auto_awesome, size: 17, color: colors.labelSecondary),
+                Icon(
+                  Icons.auto_awesome,
+                  size: 17,
+                  color: colors.labelSecondary,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '生成了 ${files.length} 个文件',
+                    L10n.tr('chatui.s107', {'count': files.length}),
                     style: DsTypography.smallStrong.copyWith(
                       color: colors.labelPrimary,
                     ),
@@ -89,7 +94,7 @@ class _ArtifactCardState extends State<ArtifactCard> {
                 child: Row(
                   children: [
                     Text(
-                      '全部 ${files.length} 个文件',
+                      L10n.tr('chatui.s108', {'count': files.length}),
                       style: DsTypography.small.copyWith(color: colors.brand),
                     ),
                     const SizedBox(width: 2),
@@ -126,9 +131,8 @@ class _ArtifactRow extends StatelessWidget {
   void _open(BuildContext context) {
     final client = gateway;
     if (client == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('未连接，无法打开文件')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(L10n.tr('chatui.s109'))));
       return;
     }
     openWorkspaceFile(
@@ -143,9 +147,8 @@ class _ArtifactRow extends StatelessWidget {
   void _share(BuildContext context) {
     final client = gateway;
     if (client == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('未连接，无法分享文件')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(L10n.tr('chatui.s110'))));
       return;
     }
     shareWorkspaceFile(
@@ -231,7 +234,11 @@ class _ArtifactRow extends StatelessWidget {
 
 /// 40×40 缩略图：图片走网关取字节，其余用类型图标。
 class _Thumb extends StatelessWidget {
-  const _Thumb({required this.file, required this.colors, required this.gateway});
+  const _Thumb({
+    required this.file,
+    required this.colors,
+    required this.gateway,
+  });
 
   final ArtifactFile file;
   final DsColors colors;
@@ -269,11 +276,7 @@ class _Thumb extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: colors.borderL1),
       ),
-      child: Icon(
-        _iconOf(file.kind),
-        size: 18,
-        color: colors.labelTertiary,
-      ),
+      child: Icon(_iconOf(file.kind), size: 18, color: colors.labelTertiary),
     );
     if (file.kind != ArtifactKind.image || gateway == null) return placeholder;
     return FutureBuilder<Uint8List?>(

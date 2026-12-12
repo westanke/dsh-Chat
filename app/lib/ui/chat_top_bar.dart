@@ -8,6 +8,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../design/l10n.dart';
 import '../design/tokens.dart';
 import 'window_class.dart';
 import 'chat_header_chips.dart';
@@ -76,7 +77,7 @@ class ChatTopBar extends StatelessWidget {
                       IconButton(
                         icon: Icon(Icons.menu),
                         color: c.labelPrimary,
-                        tooltip: '会话列表',
+                        tooltip: L10n.tr('chatui.s4'),
                         onPressed: onMenu,
                       ),
                       const SizedBox(width: 2),
@@ -140,8 +141,8 @@ class _TitleCapsule extends StatelessWidget {
       label: heading.isEmpty
           ? status.spokenLabel
           : (status.spokenLabel.isEmpty || status.spokenLabel == heading
-              ? heading
-              : '$heading，${status.spokenLabel}'),
+                ? heading
+                : '$heading，${status.spokenLabel}'),
       excludeSemantics: true,
       child: Container(
         constraints: const BoxConstraints(
@@ -154,10 +155,7 @@ class _TitleCapsule extends StatelessWidget {
         ),
         child: Row(
           children: [
-            ChatStatusDot(
-              color: visual.color,
-              pulsing: visual.pulsing,
-            ),
+            ChatStatusDot(color: visual.color, pulsing: visual.pulsing),
             const SizedBox(width: DsSpacing.chipIconGap),
             Expanded(
               child: Text(
@@ -184,10 +182,10 @@ class _NewChatSquare extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = colors;
     return Tooltip(
-      message: '新建对话',
+      message: L10n.tr('chatui.s5'),
       child: Semantics(
         button: true,
-        label: '新建对话',
+        label: L10n.tr('chatui.s5'),
         child: Material(
           color: Colors.transparent,
           shape: RoundedRectangleBorder(
@@ -273,8 +271,11 @@ class _TeamActionState extends State<_TeamAction>
     final tint = c.chatStatusOk;
     final working = active && widget.working;
     final label = active
-        ? '智能团队，${widget.count} 个成员${working ? "，工作中" : ""}'
-        : '智能团队';
+        ? L10n.tr('chatui.s6', {
+            'count': widget.count,
+            'working': working ? L10n.tr('chatui.s114') : '',
+          })
+        : L10n.tr('chatui.s7');
     final badge = widget.count > 99 ? '99+' : '${widget.count}';
     final mark = Stack(
       alignment: Alignment.center,
@@ -319,10 +320,7 @@ class _TeamActionState extends State<_TeamAction>
               child: working
                   ? FadeTransition(
                       key: const ValueKey('teamActionPulse'),
-                      opacity: Tween<double>(
-                        begin: 0.35,
-                        end: 1,
-                      ).animate(
+                      opacity: Tween<double>(begin: 0.35, end: 1).animate(
                         CurvedAnimation(
                           parent: _pulse,
                           curve: Curves.easeInOut,

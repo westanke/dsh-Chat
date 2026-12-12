@@ -10,6 +10,8 @@
 /// 我们在折叠行拿不到结果结构，统一用 tool.title.lsp（查询代码符号）。
 library;
 
+import '../design/l10n.dart';
+
 /// 官方 TOOL_VARIANTS（tool bundle:111）——精确名 → 变体；未命中 → others。
 enum ToolVariant { bash, read, search, write, edit, code, others }
 
@@ -30,75 +32,75 @@ ToolVariant classifyTool(String bareName) => switch (bareName) {
 /// TOOL_TITLE_KEYS + SEARCH_TITLE_KEYS + WEB_TITLE_KEYS（zh 值）。
 const Map<String, String> _toolTitles = {
   // 过程组里的推理段（bridge 用伪工具名 `thinking` 插入，见 history_page）。
-  'thinking': '思考',
-  'apply_patch': '应用补丁',
-  'cordis_package_inspect': '查询 Cordis 环境',
-  'cordis_runtime_inspect': '查询 Cordis 环境',
-  'cordis_run': '运行 Cordis 插件',
-  'cordis_stop': '停止 Cordis 插件',
-  'cordis_undefine': '移除 Cordis 插件',
-  'pwsh': '运行命令',
-  'read_image': '读取图片',
-  'todo_write': '更新任务清单',
-  'ask_user_question': '提问',
-  'create_goal': '创建目标',
-  'get_goal': '查看目标',
-  'update_goal': '更新目标',
-  'schedule_create': '创建自动化任务',
-  'schedule_list': '查看自动化任务',
-  'schedule_view': '查看自动化任务详情',
-  'schedule_edit': '编辑自动化任务',
-  'schedule_delete': '删除自动化任务',
-  'schedule_update': '修改自动化任务',
-  'cordis_inspect_list': '检查提供方',
-  'cordis_inspect_query': '查询运行时',
-  'cordis_inspect_self': '检查动态插件',
-  'workflow': '运行工作流',
-  'ralph': '运行循环工作流',
+  'thinking': 'chatrender.s81',
+  'apply_patch': 'chatrender.s82',
+  'cordis_package_inspect': 'chatrender.s83',
+  'cordis_runtime_inspect': 'chatrender.s83',
+  'cordis_run': 'chatrender.s84',
+  'cordis_stop': 'chatrender.s85',
+  'cordis_undefine': 'chatrender.s86',
+  'pwsh': 'chatrender.s87',
+  'read_image': 'chatrender.s88',
+  'todo_write': 'chatrender.s89',
+  'ask_user_question': 'chatrender.s90',
+  'create_goal': 'chatrender.s91',
+  'get_goal': 'chatrender.s92',
+  'update_goal': 'chatrender.s93',
+  'schedule_create': 'chatrender.s94',
+  'schedule_list': 'chatrender.s95',
+  'schedule_view': 'chatrender.s96',
+  'schedule_edit': 'chatrender.s97',
+  'schedule_delete': 'chatrender.s98',
+  'schedule_update': 'chatrender.s99',
+  'cordis_inspect_list': 'chatrender.s100',
+  'cordis_inspect_query': 'chatrender.s101',
+  'cordis_inspect_self': 'chatrender.s102',
+  'workflow': 'chatrender.s103',
+  'ralph': 'chatrender.s104',
   // 内核 `@deepseek-ai/dsh-experimental-tool-worktree` 的唯一工具（issue #8）。
   // 刻意**不**并进 classifyTool 的变体：变体决定图标与摘要形态，工作树不属于
   // bash/read/search/write/edit/code 任何一类，保持 others 才不会误导。
-  'create_worktree': '创建工作树',
-  'session_event_read': '读取事件',
-  'session_event_search': '搜索事件',
-  'session_event_trace': '追踪事件',
-  'session_search': '搜索会话',
-  'session_trace': '追踪会话',
-  'list_subagent_models': '查看可用模型',
-  'subagent': '创建子智能体',
-  'list_agents': '查看子智能体',
-  'send_message': '发送消息',
-  'interrupt_agent': '中断智能体',
-  'job_list': '查看后台任务',
-  'job_output': '读取任务输出',
-  'job_kill': '取消后台任务',
-  'terminal_open': '创建终端',
-  'terminal_read': '读取终端',
-  'terminal_list': '查看终端',
-  'terminal_signal': '发送终端信号',
-  'terminal_close': '关闭终端',
-  'lsp': '查询代码符号',
-  'spawn_teammate': '创建队友',
-  'team_task_create': '创建团队任务',
-  'team_task_get': '读取团队任务',
-  'team_task_update': '更新团队任务',
-  'team_task_list': '查看团队任务',
-  'wait_agent': '等待子智能体',
-  'grep': '搜索文件内容',
-  'glob': '查找文件',
-  'web_search': '网页搜索',
-  'web_fetch': '网页获取',
+  'create_worktree': 'chatrender.s105',
+  'session_event_read': 'chatrender.s106',
+  'session_event_search': 'chatrender.s107',
+  'session_event_trace': 'chatrender.s108',
+  'session_search': 'chatrender.s109',
+  'session_trace': 'chatrender.s110',
+  'list_subagent_models': 'chatrender.s111',
+  'subagent': 'chatrender.s112',
+  'list_agents': 'chatrender.s113',
+  'send_message': 'chatrender.s114',
+  'interrupt_agent': 'chatrender.s115',
+  'job_list': 'chatrender.s116',
+  'job_output': 'chatrender.s117',
+  'job_kill': 'chatrender.s118',
+  'terminal_open': 'chatrender.s119',
+  'terminal_read': 'chatrender.s120',
+  'terminal_list': 'chatrender.s121',
+  'terminal_signal': 'chatrender.s122',
+  'terminal_close': 'chatrender.s123',
+  'lsp': 'chatrender.s124',
+  'spawn_teammate': 'chatrender.s125',
+  'team_task_create': 'chatrender.s126',
+  'team_task_get': 'chatrender.s127',
+  'team_task_update': 'chatrender.s128',
+  'team_task_list': 'chatrender.s129',
+  'wait_agent': 'chatrender.s130',
+  'grep': 'chatrender.s131',
+  'glob': 'chatrender.s132',
+  'web_search': 'chatrender.s133',
+  'web_fetch': 'chatrender.s134',
 };
 
 /// VARIANT_TITLE_KEYS（zh 值）；others → tool.title.generic。
 const Map<ToolVariant, String> _variantTitles = {
-  ToolVariant.bash: '运行命令',
-  ToolVariant.read: '读取',
-  ToolVariant.search: '搜索',
-  ToolVariant.write: '写入',
-  ToolVariant.edit: '编辑',
-  ToolVariant.code: '代码',
-  ToolVariant.others: '工具调用',
+  ToolVariant.bash: 'chatrender.s87',
+  ToolVariant.read: 'chatrender.s135',
+  ToolVariant.search: 'chatrender.s136',
+  ToolVariant.write: 'chatrender.s137',
+  ToolVariant.edit: 'chatrender.s138',
+  ToolVariant.code: 'chatrender.s139',
+  ToolVariant.others: 'chatrender.s140',
 };
 
 /// 剥 `tools.` 前缀后的裸名。
@@ -108,7 +110,7 @@ String bareToolName(String toolName) =>
 /// 工具行标题（官方 toolTitleKey → zh）。
 String toolTitle(String toolName) {
   final bare = bareToolName(toolName);
-  return _toolTitles[bare] ?? _variantTitles[classifyTool(bare)]!;
+  return L10n.tr(_toolTitles[bare] ?? _variantTitles[classifyTool(bare)]!);
 }
 
 /// tool.title.generic 工具：官方摘要带原工具名前缀（`工具调用 · <name>`）。

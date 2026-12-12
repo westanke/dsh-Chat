@@ -14,6 +14,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../design/l10n.dart';
+
 /// 地址类型，同时也是择优的档位（值越小越优先）：
 /// `lan` 局域网 → `virtualNet` 虚拟网（100.64/10）→ `ipv6` IPv6 直连 → `tunnel` 隧道 → `other` 公网。
 enum EndpointKind { lan, virtualNet, ipv6, tunnel, other }
@@ -38,21 +40,22 @@ HttpClient buildIpv4PreferredClient({
   final client = HttpClient();
   // 直连：系统代理会把 LAN/隧道地址也转给代理，探活就成了假阳性。
   client.findProxy = (_) => 'DIRECT';
-  client.connectionFactory = (Uri url, String? proxyHost, int? proxyPort) async {
-    assert(proxyHost == null && proxyPort == null);
-    final port = url.port != 0
-        ? url.port
-        : (url.scheme == 'https' || url.scheme == 'wss' ? 443 : 80);
-    final ipv4 = await lookupIpv4(url.host);
-    final raw = ipv4 == null
-        ? await Socket.connect(url.host, port, timeout: connectTimeout)
-        : await Socket.connect(ipv4.address, port, timeout: connectTimeout);
-    if (url.scheme == 'https' || url.scheme == 'wss') {
-      final secure = await SecureSocket.secure(raw, host: url.host);
-      return ConnectionTask.fromSocket(Future.value(secure), () {});
-    }
-    return ConnectionTask.fromSocket(Future.value(raw), () {});
-  };
+  client.connectionFactory =
+      (Uri url, String? proxyHost, int? proxyPort) async {
+        assert(proxyHost == null && proxyPort == null);
+        final port = url.port != 0
+            ? url.port
+            : (url.scheme == 'https' || url.scheme == 'wss' ? 443 : 80);
+        final ipv4 = await lookupIpv4(url.host);
+        final raw = ipv4 == null
+            ? await Socket.connect(url.host, port, timeout: connectTimeout)
+            : await Socket.connect(ipv4.address, port, timeout: connectTimeout);
+        if (url.scheme == 'https' || url.scheme == 'wss') {
+          final secure = await SecureSocket.secure(raw, host: url.host);
+          return ConnectionTask.fromSocket(Future.value(secure), () {});
+        }
+        return ConnectionTask.fromSocket(Future.value(raw), () {});
+      };
   return client;
 }
 
@@ -118,7 +121,9 @@ bool _isPrivateIPv6(String host) {
         parts.every((p) => RegExp(r'^[0-9a-f]{1,4}$').hasMatch(p))) {
       final high = int.parse(parts[0], radix: 16);
       final low = int.parse(parts[1], radix: 16);
-      return isPrivateHost('${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}');
+      return isPrivateHost(
+        '${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}',
+      );
     }
     return false;
   }
@@ -140,7 +145,8 @@ bool isPrivateHost(String host) {
   if (h.isEmpty) return false;
   if (h == 'localhost' || h.endsWith('.local')) return true;
   if (h.contains(':')) return _isPrivateIPv6(h);
-  final v4 = RegExp(r'^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$').firstMatch(h);
+  final v4 = RegExp(r'^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$')
+      .firstMatch(h);
   if (v4 != null) {
     final a = int.parse(v4.group(1)!);
     final b = int.parse(v4.group(2)!);
@@ -195,7 +201,9 @@ class ClientNetworkCapabilities {
         case EndpointKind.lan:
           if (isLiteralIPv4(host)) {
             final parts = host.split('.');
-            if (parts.length == 4 && parts.length >= 3 && lanSubnets.contains(parts.take(3).join('.'))) {
+            if (parts.length == 4 &&
+                parts.length >= 3 &&
+                lanSubnets.contains(parts.take(3).join('.'))) {
               kept.add(url);
             }
           } else if (hasLanInterface) {
@@ -226,7 +234,8 @@ class ClientNetworkCapabilities {
       );
       for (final iface in interfaces) {
         final name = iface.name.toLowerCase();
-        final wifiLike = name.startsWith('wlan') ||
+        final wifiLike =
+            name.startsWith('wlan') ||
             name.startsWith('wl') ||
             name.startsWith('eth') ||
             name == 'en0' ||
@@ -236,7 +245,8 @@ class ClientNetworkCapabilities {
             if (isVirtualNetHost(addr.address)) {
               hasVnet = true;
             }
-            if (isPrivateHost(addr.address) && !isVirtualNetHost(addr.address)) {
+            if (isPrivateHost(addr.address) &&
+                !isVirtualNetHost(addr.address)) {
               if (wifiLike) {
                 hasLan = true;
                 final p = addr.address.split('.');
@@ -284,7 +294,7 @@ class EndpointProbe {
   String get label {
     final shown = baseUrl.replaceFirst(RegExp(r'^https?://'), '');
     if (ok) return '$shown ${latencyMs ?? '?'}ms';
-    return '$shown ${error ?? '不可达'}';
+    return '$shown ${error ?? L10n.tr('bridge-net.s194')}';
   }
 }
 
@@ -325,12 +335,16 @@ Future<EndpointProbe> probeEndpoint(
       latencyMs: sw.elapsedMilliseconds,
     );
   } on TimeoutException {
-    return EndpointProbe(baseUrl: baseUrl, ok: false, error: '探活超时');
+    return EndpointProbe(
+      baseUrl: baseUrl,
+      ok: false,
+      error: L10n.tr('bridge-net.s99'),
+    );
   } on SocketException catch (e) {
     return EndpointProbe(
       baseUrl: baseUrl,
       ok: false,
-      error: e.osError?.message ?? '连不上',
+      error: e.osError?.message ?? L10n.tr('bridge-net.s100'),
     );
   } on Object catch (e) {
     return EndpointProbe(baseUrl: baseUrl, ok: false, error: _short(e));
@@ -396,16 +410,26 @@ class EndpointSelection {
   String get note {
     if (probes.isEmpty) return '';
     final tried = probes.map((p) => p.label).join('、');
-    if (chosen == null) return '试了 ${probes.length} 条都不通：$tried';
+    if (chosen == null) {
+      return L10n.tr('bridge-net.s101', {
+        'count': probes.length,
+        'tried': tried,
+      });
+    }
     final picked = probes.firstWhere((p) => p.baseUrl == chosen);
     final why = switch (picked.kind) {
-      EndpointKind.lan => '局域网优先',
-      EndpointKind.virtualNet => '虚拟网优先',
-      EndpointKind.ipv6 => 'IPv6 直连优先',
-      EndpointKind.tunnel => '隧道（同档按延迟）',
-      EndpointKind.other => '公网（同档按延迟）',
+      EndpointKind.lan => L10n.tr('bridge-net.s102'),
+      EndpointKind.virtualNet => L10n.tr('bridge-net.s103'),
+      EndpointKind.ipv6 => L10n.tr('bridge-net.s104'),
+      EndpointKind.tunnel => L10n.tr('bridge-net.s105'),
+      EndpointKind.other => L10n.tr('bridge-net.s106'),
     };
-    return '试了 ${probes.length} 条：$tried → 选 ${_shorten(chosen!)}（$why）';
+    return L10n.tr('bridge-net.s107', {
+      'count': probes.length,
+      'tried': tried,
+      'chosen': _shorten(chosen!),
+      'why': why,
+    });
   }
 
   static String _shorten(String url) =>
@@ -421,7 +445,11 @@ Future<EndpointSelection> selectEndpoint(
   ClientNetworkCapabilities? capabilities,
 }) async {
   final caps = capabilities ?? await ClientNetworkCapabilities.detect();
-  final probes = await probeEndpoints(caps.filter(baseUrls), timeout: timeout, client: client);
+  final probes = await probeEndpoints(
+    caps.filter(baseUrls),
+    timeout: timeout,
+    client: client,
+  );
   // probeEndpoints 的关闭是 concurrent 的，但 Future.wait 之后才关；
   // 这里 probeEndpoints 内部已 close，无需再管。
   final chosen = pickEndpoint(probes, preferred: preferred);
@@ -429,8 +457,9 @@ Future<EndpointSelection> selectEndpoint(
 }
 
 /// 把探活结果序列化成一行诊断（设置页/日志用）。
-String describeProbes(List<EndpointProbe> probes) =>
-    probes.map((p) => '${p.baseUrl}=${p.ok ? '${p.latencyMs}ms' : p.error}').join('; ');
+String describeProbes(List<EndpointProbe> probes) => probes
+    .map((p) => '${p.baseUrl}=${p.ok ? '${p.latencyMs}ms' : p.error}')
+    .join('; ');
 
 /// 便于测试：把候选表去重（保序，去掉空串与尾部斜杠）。
 List<String> normalizeEndpoints(Iterable<String> raw) {

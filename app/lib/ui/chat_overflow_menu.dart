@@ -5,6 +5,7 @@ library;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../design/l10n.dart';
 import '../bridge/capabilities.dart';
 import '../bridge/capability_gate.dart';
 import '../bridge/platform.dart';
@@ -29,7 +30,7 @@ class ChatOverflowMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = colors;
     return PopupMenuButton<String>(
-      tooltip: '更多',
+      tooltip: L10n.tr('chatui.s91'),
       icon: Icon(Icons.more_vert, size: 22, color: c.labelPrimary),
       color: c.settingsSurface,
       onSelected: (value) async {
@@ -50,7 +51,7 @@ class ChatOverflowMenu extends StatelessWidget {
             // 手机能力（device-tools）：桥只转发调用，真正干活的是本机原生。
             final binder = state.deviceTools;
             if (binder == null) {
-              _toast(context, '手机能力不可用');
+              _toast(context, L10n.tr('chatui.s92'));
             } else {
               showDeviceCapabilitiesSheet(context, binder: binder);
             }
@@ -62,16 +63,20 @@ class ChatOverflowMenu extends StatelessWidget {
         }
       },
       itemBuilder: (context) => <PopupMenuEntry<String>>[
-        _menuItem('panels', Icons.dashboard_customize_outlined, '会话面板'),
+        _menuItem(
+          'panels',
+          Icons.dashboard_customize_outlined,
+          L10n.tr('chatui.s93'),
+        ),
         // 老桥没有模型目录时「调整模型」不出现：点开也只会弹加载失败。
         if (CapabilityGate.enabled(state.gateway, DsCapabilities.modelCatalog))
-          _menuItem('model', Icons.tune, '调整模型'),
+          _menuItem('model', Icons.tune, L10n.tr('chatui.s94')),
         if (state.deviceTools != null)
-          _menuItem('phone', Icons.phone_iphone, '手机能力'),
+          _menuItem('phone', Icons.phone_iphone, L10n.tr('chatui.s95')),
         if (state.sessionId != null && state.messages.isNotEmpty) ...[
           const PopupMenuDivider(),
-          _menuItem('export', Icons.copy_all_outlined, '复制对话（Markdown）'),
-          _menuItem('share', Icons.share_outlined, '分享对话（Markdown）'),
+          _menuItem('export', Icons.copy_all_outlined, L10n.tr('chatui.s96')),
+          _menuItem('share', Icons.share_outlined, L10n.tr('chatui.s97')),
         ],
       ],
     );
@@ -97,11 +102,11 @@ class ChatOverflowMenu extends StatelessWidget {
     if (body.trim().isEmpty) return;
     if (share) {
       final ok = await DshPlatform.share(body);
-      if (!ok && context.mounted) _toast(context, '系统分享不可用');
+      if (!ok && context.mounted) _toast(context, L10n.tr('chatui.s98'));
       return;
     }
     await Clipboard.setData(ClipboardData(text: body));
-    if (context.mounted) _toast(context, '已复制 Markdown');
+    if (context.mounted) _toast(context, L10n.tr('chatui.s3'));
   }
 
   void _toast(BuildContext context, String text) {
@@ -132,13 +137,13 @@ String sessionMarkdown(ChatState state) {
     switch (m.role) {
       case 'user':
         buf
-          ..writeln('## 我')
+          ..writeln(L10n.tr('chatui.s99'))
           ..writeln()
           ..writeln(text)
           ..writeln();
       case 'assistant':
         buf
-          ..writeln('## 助手')
+          ..writeln(L10n.tr('chatui.s100'))
           ..writeln()
           ..writeln(text)
           ..writeln();

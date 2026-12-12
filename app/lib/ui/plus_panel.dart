@@ -20,6 +20,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'window_class.dart';
 
 /// 「计划模式」开关的上次口径：本仓 ChatState 还没折叠 `plan/mode` 投影（只有
@@ -54,7 +55,7 @@ Future<PlusAction?> showPlusPanel(
   required String Function() permissionLabel,
   required Future<void> Function() onPickPermission,
   required ValueChanged<bool> onPlanChanged,
-  String modelLabel = '默认',
+  String? modelLabel,
   String? presetLabel,
   Future<void> Function()? onPickModel,
   Future<void> Function()? onPickPreset,
@@ -76,7 +77,7 @@ Future<PlusAction?> showPlusPanel(
       permissionLabel: permissionLabel,
       onPickPermission: onPickPermission,
       onPlanChanged: onPlanChanged,
-      modelLabel: modelLabel,
+      modelLabel: modelLabel ?? L10n.tr('composer.s31'),
       presetLabel: presetLabel,
       onPickModel: onPickModel,
       onPickPreset: onPickPreset,
@@ -127,8 +128,9 @@ class _PlusPanelBody extends StatefulWidget {
 class _PlusPanelBodyState extends State<_PlusPanelBody> {
   /// 开关初值：没有会话时用上层给的待应用值（planOn）；有会话时用本会话
   /// 最近一次发出的命令口径（_planMemoValue）。
-  late bool _plan =
-      widget.sessionId == null ? widget.planOn : _planMemoValue && _planMemoSession == widget.sessionId;
+  late bool _plan = widget.sessionId == null
+      ? widget.planOn
+      : _planMemoValue && _planMemoSession == widget.sessionId;
 
   @override
   Widget build(BuildContext context) {
@@ -154,11 +156,10 @@ class _PlusPanelBodyState extends State<_PlusPanelBody> {
                     child: _PlusTile(
                       colors: c,
                       icon: Icons.photo_library_outlined,
-                      label: '相册',
+                      label: L10n.tr('composer.s32'),
                       background: c.plusAlbumBg,
                       foreground: c.plusAlbumFg,
-                      onTap: () =>
-                          Navigator.of(context).pop(PlusAction.album),
+                      onTap: () => Navigator.of(context).pop(PlusAction.album),
                     ),
                   ),
                   const SizedBox(width: DsPlusPanel.gap),
@@ -166,22 +167,21 @@ class _PlusPanelBodyState extends State<_PlusPanelBody> {
                     child: _PlusTile(
                       colors: c,
                       icon: Icons.folder_open_outlined,
-                      label: '文件',
+                      label: L10n.tr('composer.s33'),
                       background: c.plusFilesBg,
                       foreground: c.plusFilesFg,
-                      onTap: () =>
-                          Navigator.of(context).pop(PlusAction.files),
+                      onTap: () => Navigator.of(context).pop(PlusAction.files),
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: DsPlusPanel.cardGap),
-            _card(c, '本对话', [
+            _card(c, L10n.tr('composer.s34'), [
               if (widget.onPickModel != null)
                 _PlusRow(
                   colors: c,
-                  title: '模型',
+                  title: L10n.tr('composer.s35'),
                   value: widget.modelLabel,
                   // 叠一层模型选择面板：换完回到面板，重读当前模型（面板不关）。
                   onTap: () async {
@@ -192,8 +192,8 @@ class _PlusPanelBodyState extends State<_PlusPanelBody> {
               if (widget.onPickPreset != null)
                 _PlusRow(
                   colors: c,
-                  title: '模式',
-                  value: widget.presetLabel ?? '默认',
+                  title: L10n.tr('composer.s36'),
+                  value: widget.presetLabel ?? L10n.tr('composer.s31'),
                   // 叠一层模式选择面板：换完回到面板（面板不关）。
                   onTap: () async {
                     await widget.onPickPreset!();
@@ -202,7 +202,7 @@ class _PlusPanelBodyState extends State<_PlusPanelBody> {
                 ),
               _PlusRow(
                 colors: c,
-                title: '权限',
+                title: L10n.tr('composer.s37'),
                 value: widget.permissionLabel(),
                 // 叠一层档位 sheet：换完回到面板，重读当前档位（面板不关）。
                 onTap: () async {
@@ -212,7 +212,7 @@ class _PlusPanelBodyState extends State<_PlusPanelBody> {
               ),
               _PlusSwitchRow(
                 colors: c,
-                title: '计划模式',
+                title: L10n.tr('composer.s38'),
                 value: _plan,
                 onChanged: (next) {
                   setState(() {
@@ -265,9 +265,7 @@ class _PlusPanelBodyState extends State<_PlusPanelBody> {
             ),
             child: Text(
               title,
-              style: DsTypography.smallStrong.copyWith(
-                color: c.labelSecondary,
-              ),
+              style: DsTypography.smallStrong.copyWith(color: c.labelSecondary),
             ),
           ),
           Material(
@@ -323,8 +321,7 @@ class _PlusTile extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: background,
-                  borderRadius:
-                      BorderRadius.circular(DsPlusPanel.tileRadius),
+                  borderRadius: BorderRadius.circular(DsPlusPanel.tileRadius),
                 ),
                 child: Icon(
                   icon,

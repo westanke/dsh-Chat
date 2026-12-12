@@ -7,6 +7,7 @@
 /// export（hitl_state.dart）与 models.dart 链进来，无需直接 import。
 library;
 
+import '../design/l10n.dart';
 import '../bridge/gateway.dart'; // RequestException
 import 'chat_state.dart';
 
@@ -21,7 +22,7 @@ Future<void> submitChatAnswer(
     await state.hitl.answerQuestion(state.gateway, question, answers);
   } on RequestException catch (e) {
     state.reportError(
-      '提交回答失败',
+      L10n.tr('chatui.s17'),
       e,
       retry: () => submitChatAnswer(state, question, answers),
     );
@@ -36,7 +37,7 @@ Future<void> skipChatQuestion(ChatState state, PendingQuestion question) async {
     await state.hitl.cancelQuestion(state.gateway, question);
   } on RequestException catch (e) {
     state.reportError(
-      '无法跳过该提问',
+      L10n.tr('chatui.s18'),
       e,
       retry: () => skipChatQuestion(state, question),
     );
@@ -55,7 +56,7 @@ Future<void> decideChatApproval(
     await state.hitl.decideApproval(state.gateway, approval, allow);
   } on RequestException catch (e) {
     state.reportError(
-      '审批操作失败',
+      L10n.tr('chatui.s19'),
       e,
       retry: () => decideChatApproval(state, approval, allow),
     );

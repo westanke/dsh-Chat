@@ -14,6 +14,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../design/l10n.dart';
 import '../bridge/cot_translation.dart';
 import '../design/tokens.dart';
 import 'chat_sticky_collapse.dart';
@@ -130,8 +131,7 @@ class _ThinkingRowState extends State<ThinkingRow> {
     final body = widget.text.trim().isEmpty ? '' : reasoningTextOf(widget.text);
     final summary = reasoningSummaryOf(widget.text, running: widget.streaming);
     // 思考中或展开时不留行内摘要：位置让给实时窗口或全文。
-    final showPreview =
-        !_open && summary.isNotEmpty && widget.showPreview;
+    final showPreview = !_open && summary.isNotEmpty && widget.showPreview;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: DsSpacing.thinkHMargin),
@@ -159,15 +159,18 @@ class _ThinkingRowState extends State<ThinkingRow> {
                             setState(() => _expanded = !_expanded);
                             final wiring = _stickyWiring(summary);
                             if (opening && wiring != null) {
-                              widget.stickyState!
-                                  .trackStickyBlock(wiring.blockKey);
+                              widget.stickyState!.trackStickyBlock(
+                                wiring.blockKey,
+                              );
                             }
                           },
                         );
                         final wiring = _stickyWiring(summary);
                         if (wiring == null) return header;
                         return wiring.wrapHeader(
-                          title: summary.isEmpty ? '思考' : summary,
+                          title: summary.isEmpty
+                              ? L10n.tr('chatui.s24')
+                              : summary,
                           child: header,
                         );
                       },
@@ -175,7 +178,8 @@ class _ThinkingRowState extends State<ThinkingRow> {
                     if (_open)
                       KeyedSubtree(
                         // 展开体的定位键：粘性条收起时要量它的高度补偿滚动。
-                        key: widget.stickyState == null ||
+                        key:
+                            widget.stickyState == null ||
                                 widget.stickyKey == null
                             ? null
                             : widget.stickyState!.stickyBodyKey(
@@ -199,8 +203,9 @@ class _ThinkingRowState extends State<ThinkingRow> {
                                   )
                                 : _LiveWindow(
                                     text: body,
-                                    style: DsTypography.codeBlockLabel
-                                        .copyWith(color: c.labelTertiary),
+                                    style: DsTypography.codeBlockLabel.copyWith(
+                                      color: c.labelTertiary,
+                                    ),
                                   ),
                           ),
                         ),
@@ -231,8 +236,7 @@ class _Lead extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: colors.thinkGlyphBg,
-          borderRadius:
-              BorderRadius.circular(DsSpacing.thinkLeadWidth * 0.32),
+          borderRadius: BorderRadius.circular(DsSpacing.thinkLeadWidth * 0.32),
         ),
         child: Center(
           child: active
@@ -270,7 +274,7 @@ class _Header extends StatelessWidget {
         child: Row(
           children: [
             _SweepLabel(
-              text: active ? '思考中' : '思考',
+              text: active ? L10n.tr('chatui.s25') : L10n.tr('chatui.s24'),
               active: active,
               style: DsTypography.small.copyWith(color: c.labelSecondary),
               muted: c.labelTertiary,
@@ -280,13 +284,17 @@ class _Header extends StatelessWidget {
               Container(
                 width: DsSpacing.sepDot,
                 height: DsSpacing.sepDot,
-                margin: const EdgeInsets.symmetric(horizontal: DsSpacing.sepGap),
+                margin: const EdgeInsets.symmetric(
+                  horizontal: DsSpacing.sepGap,
+                ),
                 decoration: BoxDecoration(
                   color: c.labelTertiary,
                   borderRadius: BorderRadius.circular(1),
                 ),
               ),
-              Expanded(child: _FadedPreview(text: preview, colors: c)),
+              Expanded(
+                child: _FadedPreview(text: preview, colors: c),
+              ),
             ] else
               const Spacer(),
             Icon(
@@ -315,7 +323,10 @@ class _FadedPreview extends StatelessWidget {
       shaderCallback: (rect) {
         final fade = ((rect.width - 40) / rect.width).clamp(0.0, 1.0);
         return LinearGradient(
-          colors: [colors.labelTertiary, colors.labelTertiary.withValues(alpha: 0)],
+          colors: [
+            colors.labelTertiary,
+            colors.labelTertiary.withValues(alpha: 0),
+          ],
           stops: [fade, 1],
         ).createShader(rect);
       },
@@ -323,7 +334,9 @@ class _FadedPreview extends StatelessWidget {
         text,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: DsTypography.codeBlockLabel.copyWith(color: colors.labelTertiary),
+        style: DsTypography.codeBlockLabel.copyWith(
+          color: colors.labelTertiary,
+        ),
       ),
     );
   }
@@ -389,7 +402,8 @@ class _SweepLabelState extends State<_SweepLabel>
   /// 返回 null 表示此刻不亮。
   double? _sweepValue() {
     if (!widget.active) return null;
-    final elapsed = _controller.value * DsMotion.thinkingSweepPeriod.inMilliseconds;
+    final elapsed =
+        _controller.value * DsMotion.thinkingSweepPeriod.inMilliseconds;
     final lead = DsMotion.thinkingSweepLead.inMilliseconds;
     final sweep = DsMotion.thinkingSweep.inMilliseconds;
     if (elapsed < lead) return null;
@@ -410,16 +424,17 @@ class _SweepLabelState extends State<_SweepLabel>
           if (value == null) return child!;
           return ShaderMask(
             blendMode: BlendMode.srcIn,
-            shaderCallback: (rect) => LinearGradient(
-              colors: [widget.muted, widget.bright, widget.muted],
-            ).createShader(
-              Rect.fromLTWH(
-                (2 * value - 1) * rect.width,
-                0,
-                rect.width,
-                rect.height,
-              ),
-            ),
+            shaderCallback: (rect) =>
+                LinearGradient(
+                  colors: [widget.muted, widget.bright, widget.muted],
+                ).createShader(
+                  Rect.fromLTWH(
+                    (2 * value - 1) * rect.width,
+                    0,
+                    rect.width,
+                    rect.height,
+                  ),
+                ),
             child: child,
           );
         },
@@ -442,8 +457,7 @@ class _Thread extends StatelessWidget {
   final Widget child;
 
   /// 竖线的局部 x：本盒子从文字列开始，图形列中线在它左边一整个缩进处。
-  double get _railX =>
-      DsSpacing.thinkLeadWidth / 2 - DsSpacing.thinkBodyIndent;
+  double get _railX => DsSpacing.thinkLeadWidth / 2 - DsSpacing.thinkBodyIndent;
 
   @override
   Widget build(BuildContext context) {
@@ -513,7 +527,10 @@ class _LiveWindow extends StatelessWidget {
                 alignment: Alignment.topLeft,
                 minHeight: 0,
                 maxHeight: double.infinity,
-                child: SizedBox(width: width, child: Text(shown, style: style)),
+                child: SizedBox(
+                  width: width,
+                  child: Text(shown, style: style),
+                ),
               ),
             ),
           ),

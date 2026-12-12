@@ -21,6 +21,7 @@ import '../bridge/gateway.dart';
 import '../bridge/models.dart';
 import '../bridge/models_view.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'chat_state.dart';
 import 'model_sheet.dart';
 import 'plugins_panel.dart';
@@ -45,16 +46,14 @@ Future<void> showSessionInfoSheet(
         top: Radius.circular(DsSpacing.settingsCardRadius),
       ),
     ),
-    builder: (_) => SessionInfoContent(
-      state: state,
-      colors: colors,
-      onShare: onShare,
-    ),
+    builder: (_) =>
+        SessionInfoContent(state: state, colors: colors, onShare: onShare),
   );
 }
 
 class SessionInfoContent extends StatefulWidget {
-  const SessionInfoContent({super.key, 
+  const SessionInfoContent({
+    super.key,
     required this.state,
     required this.colors,
     this.onShare,
@@ -146,14 +145,14 @@ class _SessionInfoSheetState extends State<SessionInfoContent> {
       child: Row(
         children: [
           _tab(
-            '信息',
+            L10n.tr('sessions.s74'),
             selected: !_plugins,
             c: c,
             onTap: () => setState(() => _plugins = false),
           ),
           const SizedBox(width: DsSpacing.chipIconGap),
           _tab(
-            '插件',
+            L10n.tr('sessions.s134'),
             selected: _plugins,
             c: c,
             onTap: () => setState(() => _plugins = true),
@@ -161,7 +160,7 @@ class _SessionInfoSheetState extends State<SessionInfoContent> {
           const Spacer(),
           if (widget.onShare != null)
             Tooltip(
-              message: '分享会话',
+              message: L10n.tr('sessions.s135'),
               child: InkWell(
                 onTap: widget.onShare,
                 customBorder: const CircleBorder(),
@@ -223,32 +222,42 @@ class _SessionInfoSheetState extends State<SessionInfoContent> {
         : reasoningEffortLabel(model!.reasoningEffort ?? '');
     final cells = <_Stat>[
       if (stats.elapsedMs != null)
-        _Stat(value: _formatElapsed(stats.elapsedMs!), label: '用时'),
-      _Stat(value: '${stats.steps}', label: '步骤'),
+        _Stat(
+          value: _formatElapsed(stats.elapsedMs!),
+          label: L10n.tr('sessions.s136'),
+        ),
+      _Stat(value: '${stats.steps}', label: L10n.tr('sessions.s137')),
       if (stats.changedFiles != null)
-        _Stat(value: '${stats.changedFiles}', label: '改动文件'),
+        _Stat(value: '${stats.changedFiles}', label: L10n.tr('sessions.s138')),
     ];
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (title.isNotEmpty) ...[
-          Text(
-            title,
-            style: DsTypography.h4.copyWith(color: c.labelPrimary),
-          ),
+          Text(title, style: DsTypography.h4.copyWith(color: c.labelPrimary)),
           const SizedBox(height: DsSpacing.liGap),
         ],
         Text(
           stats.turns == 0
-              ? '还没有完整的一轮'
-              : '共 ${stats.turns} 轮${stats.running ? ' · 进行中' : ''}',
+              ? L10n.tr('sessions.s139')
+              : L10n.tr('sessions.s140', {
+                  'turns': stats.turns,
+                  'running': stats.running
+                      ? ' · ${L10n.tr('bridge-core.s114')}'
+                      : '',
+                }),
           style: DsTypography.small.copyWith(color: c.labelSecondary),
         ),
         const SizedBox(height: DsSpacing.blockGap),
         _statsCard(cells, c),
         const SizedBox(height: DsSpacing.blockGap),
-        _infoRows(c, workspace: workspace, modelName: modelName, effort: effort),
+        _infoRows(
+          c,
+          workspace: workspace,
+          modelName: modelName,
+          effort: effort,
+        ),
       ],
     );
   }
@@ -304,21 +313,21 @@ class _SessionInfoSheetState extends State<SessionInfoContent> {
       if (workspace.isNotEmpty)
         _InfoRow(
           icon: Icons.folder_outlined,
-          label: '工作区',
+          label: L10n.tr('sessions.s141'),
           value: workspace,
           colors: c,
         ),
       if (modelName.isNotEmpty)
         _InfoRow(
           icon: Icons.memory,
-          label: '模型',
+          label: L10n.tr('sessions.s142'),
           value: effort.isEmpty ? modelName : '$modelName · $effort',
           colors: c,
           onTap: _openModelSheet,
         ),
       _InfoRow(
         icon: Icons.dns_outlined,
-        label: '主机',
+        label: L10n.tr('sessions.s143'),
         value: _hostValue(widget.state),
         colors: c,
       ),
@@ -387,7 +396,11 @@ class _InfoRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: DsSpacing.cellPadH),
           child: Row(
             children: [
-              Icon(icon, size: DsSpacing.actionIconSize, color: c.labelTertiary),
+              Icon(
+                icon,
+                size: DsSpacing.actionIconSize,
+                color: c.labelTertiary,
+              ),
               const SizedBox(width: DsSpacing.settingsIconGap),
               Text(
                 label,
@@ -441,7 +454,7 @@ String _hostValue(ChatState state) {
       addr.startsWith('127.0.0.1') ||
       addr.startsWith('localhost') ||
       addr.startsWith('[::1]');
-  final kind = local ? '本机' : '远程';
+  final kind = local ? L10n.tr('sessions.s144') : L10n.tr('sessions.s145');
   return name.isEmpty ? kind : '$name · $kind';
 }
 

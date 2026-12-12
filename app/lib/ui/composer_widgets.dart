@@ -83,10 +83,7 @@ Future<({String? error, String? mediaType})> resolvePickedImage(
     }
   }
   if (!isSupportedImageMediaType(mediaType)) {
-    return (
-      error: '无法识别的图片格式，请换一张 PNG/JPEG 图片',
-      mediaType: null,
-    );
+    return (error: L10n.tr('composer.s47'), mediaType: null);
   }
   return (error: null, mediaType: mediaType);
 }

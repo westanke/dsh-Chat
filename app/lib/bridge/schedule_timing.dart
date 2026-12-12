@@ -16,6 +16,7 @@
 /// （`fromTask` 落到默认「每天 09:00」）。
 library;
 
+import '../design/l10n.dart';
 import 'gateway_schedule.dart';
 
 /// 表单可选的重复方式。
@@ -96,14 +97,14 @@ class ScheduleTiming {
       case ScheduleRepeat.at:
         return null;
       case ScheduleRepeat.weekly:
-        if (weekdays.isEmpty) return '至少选一个星期几';
+        if (weekdays.isEmpty) return L10n.tr('bridge-feat.s1');
         return null;
       case ScheduleRepeat.every:
-        if (everyMinutes < 1) return '间隔至少 1 分钟';
+        if (everyMinutes < 1) return L10n.tr('bridge-feat.s2');
         return null;
       case ScheduleRepeat.cron:
         final parts = cron.trim().split(RegExp(r'\s+'));
-        if (parts.length != 5) return 'cron 需要 5 段：分 时 日 月 周';
+        if (parts.length != 5) return L10n.tr('bridge-feat.s3');
         return null;
     }
   }
@@ -113,16 +114,21 @@ class ScheduleTiming {
     final hhmm = '${_two(hour)}:${_two(minute)}';
     switch (repeat) {
       case ScheduleRepeat.daily:
-        return '每天 $hhmm';
+        return L10n.tr('bridge-feat.s4', {'hhmm': hhmm});
       case ScheduleRepeat.weekly:
-        if (weekdays.isEmpty) return '每周（未选星期）';
-        return '每周${_weekdaysText(weekdays)} $hhmm';
+        if (weekdays.isEmpty) return L10n.tr('bridge-feat.s5');
+        return L10n.tr('bridge-feat.s6', {
+          'weekdays': _weekdaysText(weekdays),
+          'hhmm': hhmm,
+        });
       case ScheduleRepeat.every:
         return everyMinutes % 60 == 0
-            ? '每 ${everyMinutes ~/ 60} 小时'
-            : '每 $everyMinutes 分钟';
+            ? L10n.tr('bridge-feat.s7', {'hours': everyMinutes ~/ 60})
+            : L10n.tr('bridge-feat.s8', {'everyMinutes': everyMinutes});
       case ScheduleRepeat.cron:
-        return cron.trim().isEmpty ? 'cron（未填写）' : 'cron ${cron.trim()}';
+        return cron.trim().isEmpty
+            ? L10n.tr('bridge-feat.s9')
+            : 'cron ${cron.trim()}';
       case ScheduleRepeat.at:
         final d = date ?? DateTime.now();
         return '${d.year}-${_two(d.month)}-${_two(d.day)} $hhmm';
@@ -243,9 +249,18 @@ List<int> _sortedWeekdays(List<int> raw) {
 }
 
 String _weekdaysText(List<int> days) {
-  const names = ['一', '二', '三', '四', '五', '六', '日'];
+  final names = [
+    L10n.tr('bridge-feat.s10'),
+    L10n.tr('bridge-feat.s11'),
+    L10n.tr('bridge-feat.s12'),
+    L10n.tr('bridge-feat.s13'),
+    L10n.tr('bridge-feat.s14'),
+    L10n.tr('bridge-feat.s15'),
+    L10n.tr('bridge-feat.s16'),
+  ];
   final sorted = _sortedWeekdays(days);
-  return sorted.map((d) => names[d - 1]).join('、');
+  final separator = LocaleController.instance.isEnglish ? ', ' : '、';
+  return sorted.map((d) => names[d - 1]).join(separator);
 }
 
 String _two(int value) => value.toString().padLeft(2, '0');

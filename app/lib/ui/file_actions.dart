@@ -17,6 +17,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import '../bridge/platform.dart';
+import '../design/l10n.dart';
 import 'media_player.dart';
 
 class DshFileActions extends StatefulWidget {
@@ -65,7 +66,7 @@ class _DshFileActionsState extends State<DshFileActions> {
     if (_busy || !_ready) return;
     setState(() => _busy = true);
     final isMedia = widget.source != null;
-    if (isMedia) _tip('正在准备分享…');
+    if (isMedia) _tip(L10n.tr('ui-misc.s34'));
     try {
       final ok = isMedia
           ? await DshPlatform.shareUrl(
@@ -79,7 +80,7 @@ class _DshFileActionsState extends State<DshFileActions> {
               bytes: widget.bytes!,
               mime: widget.mime,
             );
-      if (!ok) _tip('分享暂不可用');
+      if (!ok) _tip(L10n.tr('ui-misc.s35'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -89,7 +90,7 @@ class _DshFileActionsState extends State<DshFileActions> {
     if (_busy || !_ready) return;
     setState(() => _busy = true);
     final isMedia = widget.source != null;
-    if (isMedia) _tip('正在保存到本机…');
+    if (isMedia) _tip(L10n.tr('ui-misc.s36'));
     try {
       final ok = isMedia
           ? await DshPlatform.saveUrl(
@@ -104,9 +105,9 @@ class _DshFileActionsState extends State<DshFileActions> {
               mime: widget.mime,
             );
       if (ok) {
-        _tip('已保存到本机下载目录');
+        _tip(L10n.tr('ui-misc.s37'));
       } else {
-        _tip('保存暂不可用');
+        _tip(L10n.tr('ui-misc.s38'));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -133,12 +134,12 @@ class _DshFileActionsState extends State<DshFileActions> {
       mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
-          tooltip: '分享',
+          tooltip: L10n.tr('ui-misc.s39'),
           onPressed: _ready ? _share : null,
           icon: Icon(Icons.ios_share, color: widget.iconColor),
         ),
         IconButton(
-          tooltip: '保存到本机',
+          tooltip: L10n.tr('ui-misc.s40'),
           onPressed: _ready ? _save : null,
           icon: Icon(Icons.download_outlined, color: widget.iconColor),
         ),

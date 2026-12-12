@@ -16,6 +16,7 @@ import 'package:material_ui/material_ui.dart';
 import '../bridge/history_page.dart';
 import '../bridge/tool_call.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'ai_origin_mark.dart';
 import 'chat_header_chips.dart';
 import 'tool_present.dart';
@@ -57,7 +58,7 @@ LiveActivity? liveActivityOf({
     if (rows.isNotEmpty || m.reasoning.isNotEmpty) {
       return LiveActivity(
         kind: ToolActivityKind.thinking,
-        label: '思考中',
+        label: L10n.tr('shell.s36'),
         detail: null,
         since: m.startedAt,
       );
@@ -65,7 +66,7 @@ LiveActivity? liveActivityOf({
   }
   return LiveActivity(
     kind: ToolActivityKind.thinking,
-    label: '思考中',
+    label: L10n.tr('shell.s36'),
     detail: null,
     since: null,
   );
@@ -193,11 +194,7 @@ class _ActivityStripState extends State<ActivityStrip> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            ChatJobsPill(
-              colors: c,
-              running: jobs,
-              onTap: widget.onOpenJobs,
-            ),
+            ChatJobsPill(colors: c, running: jobs, onTap: widget.onOpenJobs),
           ],
         ),
       );
@@ -269,11 +266,7 @@ class _ActivityStripState extends State<ActivityStrip> {
           ],
           if (jobs > 0) ...[
             const SizedBox(width: DsSpacing.activityStripIconGap),
-            ChatJobsPill(
-              colors: c,
-              running: jobs,
-              onTap: widget.onOpenJobs,
-            ),
+            ChatJobsPill(colors: c, running: jobs, onTap: widget.onOpenJobs),
           ],
         ],
       ),

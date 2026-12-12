@@ -14,6 +14,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'endpoint_select.dart';
+import '../design/l10n.dart';
 
 /// 一条主机记录（导入/配对成功后落库；点击即可直连）。
 class DshHost {
@@ -184,10 +185,7 @@ class DshHosts {
     hosts.sort((a, b) => b.lastUsedAt.compareTo(a.lastUsedAt));
     _cache = hosts;
     final sp = await SharedPreferences.getInstance();
-    await sp.setString(
-      _key,
-      jsonEncode(hosts.map((h) => h.toJson()).toList()),
-    );
+    await sp.setString(_key, jsonEncode(hosts.map((h) => h.toJson()).toList()));
   }
 
   /// 删除单条主机记录（连接页「移除过期/失效记录」）。
@@ -196,16 +194,14 @@ class DshHosts {
   static Future<bool> remove(DshHost host) async {
     final hosts = [...await load()];
     final before = hosts.length;
-    hosts.removeWhere((h) =>
-        h.baseUrl == host.baseUrl ||
-        (host.id.isNotEmpty && h.id == host.id));
+    hosts.removeWhere(
+      (h) =>
+          h.baseUrl == host.baseUrl || (host.id.isNotEmpty && h.id == host.id),
+    );
     if (hosts.length == before) return false;
     _cache = hosts;
     final sp = await SharedPreferences.getInstance();
-    await sp.setString(
-      _key,
-      jsonEncode(hosts.map((h) => h.toJson()).toList()),
-    );
+    await sp.setString(_key, jsonEncode(hosts.map((h) => h.toJson()).toList()));
     return true;
   }
 
@@ -273,11 +269,13 @@ DshHost? decodeDsh1(String text) {
     if (candidates.isEmpty) return null;
     final baseUrl = candidates.first;
     final displayName =
-        (parsed['displayName'] as String?)?.trim() ?? '导入的主机';
+        (parsed['displayName'] as String?)?.trim() ?? L10n.tr('bridge-net.s66');
     final token = parsed['token'] as String?;
     // iroh 隧道（实验性第二 provider）：桥在 enabled 且拿到 ticket 时才带这个字段。
     final rawIroh = parsed['iroh'];
-    final irohTicket = rawIroh is Map ? DshHost.cleanTicket(rawIroh['ticket']) : null;
+    final irohTicket = rawIroh is Map
+        ? DshHost.cleanTicket(rawIroh['ticket'])
+        : null;
     return DshHost(
       id: DshHost.stableId(baseUrl),
       displayName: displayName,
@@ -322,14 +320,18 @@ List<String> mergeEndpointTable(
   final stale = <String>[];
   for (final url in old) {
     final v = norm(url);
-    if (v.isEmpty || loopback(v) || freshList.contains(v) || stale.contains(v)) {
+    if (v.isEmpty ||
+        loopback(v) ||
+        freshList.contains(v) ||
+        stale.contains(v)) {
       continue;
     }
     stale.add(v);
   }
   final merged = <String>[...freshList];
-  final freshHasTunnel =
-      freshList.any((u) => classifyEndpoint(u) == EndpointKind.tunnel);
+  final freshHasTunnel = freshList.any(
+    (u) => classifyEndpoint(u) == EndpointKind.tunnel,
+  );
   for (final v in stale) {
     if (freshHasTunnel && classifyEndpoint(v) == EndpointKind.tunnel) {
       continue;

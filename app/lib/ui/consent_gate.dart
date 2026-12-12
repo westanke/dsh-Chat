@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'ai_origin_mark.dart';
 import 'legal_docs.dart';
 import 'legal_page.dart';
@@ -133,13 +134,12 @@ class _ConsentScreen extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    '欢迎使用 DSH Chat',
+                    L10n.tr('shell.s19'),
                     style: DsTypography.h2.copyWith(color: c.labelPrimary),
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    '在使用前，请阅读并同意《隐私政策》与《用户协议》。'
-                    '我们不会默认勾选，也不会在你同意前收集任何信息或发起网络连接。',
+                    L10n.tr('shell.s20') + L10n.tr('shell.s21'),
                     style: DsTypography.small.copyWith(
                       color: c.labelSecondary,
                       height: 1.7,
@@ -149,30 +149,31 @@ class _ConsentScreen extends StatelessWidget {
                   _Bullet(
                     colors: c,
                     icon: Icons.shield_outlined,
-                    text: '开发者不运营服务器，不收集、不上传你的个人信息；'
-                        '连接地址与令牌只保存在本机。',
+                    text: L10n.tr('shell.s22') + L10n.tr('shell.s23'),
                   ),
                   _Bullet(
                     colors: c,
                     icon: Icons.phonelink_lock_outlined,
-                    text: '仅在你使用对应功能时申请权限：网络、通知、'
-                        '语音输入（Android / iOS）、图片选择与应用内更新（Android）。',
+                    text: L10n.tr('shell.s24') + L10n.tr('shell.s25'),
                   ),
                   _Bullet(
                     colors: c,
                     icon: Icons.smart_toy_outlined,
-                    text: 'AI 回复由你自备的服务端生成，应用以「AI」角标作显式标识；'
-                        '等待或无输出时会提示「$kAiGeneratedNotice」。',
+                    text:
+                        L10n.tr('shell.s26') +
+                        L10n.tr('shell.s27', {
+                          'kAiGeneratedNotice': kAiGeneratedNotice,
+                        }),
                   ),
                   _Bullet(
                     colors: c,
                     icon: Icons.gavel_outlined,
-                    text: '请勿将本应用用于生成、传播违法违规内容。',
+                    text: L10n.tr('shell.s28'),
                   ),
                   _Bullet(
                     colors: c,
                     icon: Icons.delete_outline,
-                    text: '你可以随时在「设置 → 帮助与合规」撤回同意并清除全部本地数据。',
+                    text: L10n.tr('shell.s29'),
                   ),
                   const SizedBox(height: 20),
                   Row(
@@ -180,7 +181,7 @@ class _ConsentScreen extends StatelessWidget {
                       Expanded(
                         child: _DocLink(
                           colors: c,
-                          label: '《隐私政策》',
+                          label: L10n.tr('shell.s30'),
                           onTap: () => onOpen(LegalDocKind.privacy),
                         ),
                       ),
@@ -188,7 +189,7 @@ class _ConsentScreen extends StatelessWidget {
                       Expanded(
                         child: _DocLink(
                           colors: c,
-                          label: '《用户协议》',
+                          label: L10n.tr('shell.s31'),
                           onTap: () => onOpen(LegalDocKind.agreement),
                         ),
                       ),
@@ -202,17 +203,15 @@ class _ConsentScreen extends StatelessWidget {
                       minimumSize: const Size.fromHeight(48),
                     ),
                     child: Text(
-                      '同意并继续',
-                      style: DsTypography.baseStrong.copyWith(
-                        color: c.onBrand,
-                      ),
+                      L10n.tr('shell.s32'),
+                      style: DsTypography.baseStrong.copyWith(color: c.onBrand),
                     ),
                   ),
                   const SizedBox(height: 8),
                   TextButton(
                     onPressed: onRefuse,
                     child: Text(
-                      '不同意并退出',
+                      L10n.tr('shell.s33'),
                       style: DsTypography.small.copyWith(
                         color: c.labelTertiary,
                       ),
@@ -229,11 +228,7 @@ class _ConsentScreen extends StatelessWidget {
 }
 
 class _Bullet extends StatelessWidget {
-  const _Bullet({
-    required this.colors,
-    required this.icon,
-    required this.text,
-  });
+  const _Bullet({required this.colors, required this.icon, required this.text});
 
   final DsColors colors;
   final IconData icon;

@@ -14,6 +14,8 @@
 /// callId/approvalId 客户端按 id 去重。
 library;
 
+import '../design/l10n.dart';
+
 /// 一道待回答的题（bridge 原样透传，多余字段丢弃）。
 class UserQuestion {
   const UserQuestion({
@@ -118,7 +120,7 @@ class PendingApproval {
   static PendingApproval from(Map<String, dynamic> j) => PendingApproval(
     approvalId: (j['approvalId'] ?? '') as String,
     sessionId: (j['sessionId'] ?? '') as String,
-    toolName: (j['toolName'] ?? '工具') as String,
+    toolName: (j['toolName'] ?? L10n.tr('bridge-net.s52')) as String,
     risk: j['risk'] is String ? j['risk'] as String : 'standard',
     reason: j['reason'] is String ? j['reason'] as String : null,
     detail: j['detail'] is String && (j['detail'] as String).isNotEmpty
@@ -129,7 +131,11 @@ class PendingApproval {
 
 /// 答题载荷（question-answer.answers 项；selected 是选项 label 数组）。
 class QuestionAnswerItem {
-  const QuestionAnswerItem({required this.id, this.selected = const [], this.custom});
+  const QuestionAnswerItem({
+    required this.id,
+    this.selected = const [],
+    this.custom,
+  });
 
   final String id;
   final List<String> selected;

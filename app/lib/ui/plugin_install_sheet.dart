@@ -14,6 +14,7 @@ import '../bridge/gateway.dart';
 import '../bridge/plugin_center.dart';
 import '../bridge/plugin_models.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'plugin_install_stage.dart';
 import 'window_class.dart';
 
@@ -86,7 +87,9 @@ class _InstallSheetState extends State<_InstallSheet> {
       if (!mounted) return;
       setState(() {
         _inspection = inspection;
-        _stage = inspection.accepted ? InstallStage.editing : InstallStage.refused;
+        _stage = inspection.accepted
+            ? InstallStage.editing
+            : InstallStage.refused;
       });
     } on RequestException catch (e) {
       if (!mounted) return;
@@ -98,7 +101,7 @@ class _InstallSheetState extends State<_InstallSheet> {
       if (!mounted) return;
       setState(() {
         _stage = InstallStage.editing;
-        _error = '解析插件失败，请重试';
+        _error = L10n.tr('ui-plugins.s161');
       });
     }
   }
@@ -120,7 +123,8 @@ class _InstallSheetState extends State<_InstallSheet> {
       if (result.result.application == PluginApplication.failed) {
         setState(() {
           _stage = InstallStage.failed;
-          _error = result.result.error?.displayText ?? '安装失败';
+          _error =
+              result.result.error?.displayText ?? L10n.tr('ui-plugins.s162');
         });
         return;
       }
@@ -136,7 +140,7 @@ class _InstallSheetState extends State<_InstallSheet> {
       if (!mounted) return;
       setState(() {
         _stage = InstallStage.failed;
-        _error = '安装请求失败，请重试';
+        _error = L10n.tr('ui-plugins.s163');
       });
     }
   }
@@ -163,7 +167,7 @@ class _InstallSheetState extends State<_InstallSheet> {
           timer.cancel();
           setState(() {
             _stage = InstallStage.failed;
-            _error = change.error?.displayText ?? '安装失败';
+            _error = change.error?.displayText ?? L10n.tr('ui-plugins.s162');
           });
           return;
         }
@@ -171,7 +175,7 @@ class _InstallSheetState extends State<_InstallSheet> {
           timer.cancel();
           setState(() {
             _stage = InstallStage.failed;
-            _error = '安装已取消';
+            _error = L10n.tr('ui-plugins.s164');
           });
           return;
         }
@@ -186,7 +190,7 @@ class _InstallSheetState extends State<_InstallSheet> {
         if (!mounted) return;
         setState(() {
           _stage = InstallStage.failed;
-          _error = '安装超过 2 分钟仍未完成，请稍后在插件列表里核对';
+          _error = L10n.tr('ui-plugins.s165');
         });
       }
     });
@@ -201,7 +205,9 @@ class _InstallSheetState extends State<_InstallSheet> {
       _poll?.cancel();
       setState(() {
         _stage = InstallStage.failed;
-        _error = out.status == 'too-late' ? '安装已进入收尾阶段，无法取消' : '安装已取消';
+        _error = out.status == 'too-late'
+            ? L10n.tr('ui-plugins.s166')
+            : L10n.tr('ui-plugins.s164');
       });
     } on RequestException catch (e) {
       if (!mounted) return;
@@ -220,26 +226,26 @@ class _InstallSheetState extends State<_InstallSheet> {
           top: DsSpacing.nestedListGap,
           // 键盘弹起时把输入框顶上来。
           bottom:
-              DsSpacing.nestedListGap +
-              MediaQuery.viewInsetsOf(context).bottom,
+              DsSpacing.nestedListGap + MediaQuery.viewInsetsOf(context).bottom,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Text(
-              '添加插件',
+              L10n.tr('ui-plugins.s122'),
               style: DsTypography.baseStrong.copyWith(color: c.labelPrimary),
             ),
             const SizedBox(height: DsSpacing.settingsChipGap),
             Text(
-              '填 npm 包名、Git 仓库地址或本地目录路径。插件会以你的权限在本机运行，'
-              '请只安装可信来源。',
+              '${L10n.tr('ui-plugins.s167')}'
+              '${L10n.tr('ui-plugins.s168')}',
               style: DsTypography.small.copyWith(color: c.labelTertiary),
             ),
             const SizedBox(height: DsSpacing.liGap),
             _input(c),
-            if (_inspection != null && _stage == InstallStage.editing) ...<Widget>[
+            if (_inspection != null &&
+                _stage == InstallStage.editing) ...<Widget>[
               const SizedBox(height: DsSpacing.liGap),
               _inspectionCard(c, _inspection!),
             ],
@@ -264,13 +270,12 @@ class _InstallSheetState extends State<_InstallSheet> {
       enabled: !_busy,
       autocorrect: false,
       textInputAction: TextInputAction.done,
-      onSubmitted: (_) => _stage == InstallStage.editing
-          ? unawaited(_inspect())
-          : null,
+      onSubmitted: (_) =>
+          _stage == InstallStage.editing ? unawaited(_inspect()) : null,
       style: DsTypography.base.copyWith(color: c.labelPrimary),
       decoration: InputDecoration(
         isDense: true,
-        hintText: '例如 dsh-plugin-whale-pet',
+        hintText: L10n.tr('ui-plugins.s169'),
         hintStyle: DsTypography.base.copyWith(color: c.labelTertiary),
         filled: true,
         fillColor: c.bgOverlay,
@@ -288,9 +293,12 @@ class _InstallSheetState extends State<_InstallSheet> {
 
   Widget _inspectionCard(DsColors c, PluginInspection inspection) {
     final rows = <String>[
-      if (inspection.name.isNotEmpty) '包名：${inspection.name}',
-      if (inspection.version.isNotEmpty) '版本：${inspection.version}',
-      if (inspection.registry.isNotEmpty) '来源：${inspection.registry}',
+      if (inspection.name.isNotEmpty)
+        L10n.tr('ui-plugins.s170', {'name': inspection.name}),
+      if (inspection.version.isNotEmpty)
+        L10n.tr('ui-plugins.s171', {'version': inspection.version}),
+      if (inspection.registry.isNotEmpty)
+        L10n.tr('ui-plugins.s172', {'registry': inspection.registry}),
     ];
     return Container(
       padding: const EdgeInsets.all(DsSpacing.nestedListGap),
@@ -308,7 +316,7 @@ class _InstallSheetState extends State<_InstallSheet> {
             ),
           if (inspection.bundle == false)
             Text(
-              '这个包没有声明插件组合包，不能作为插件安装。',
+              L10n.tr('ui-plugins.s173'),
               style: DsTypography.small.copyWith(color: c.settingsWarnFg),
             ),
         ],
@@ -317,29 +325,40 @@ class _InstallSheetState extends State<_InstallSheet> {
   }
 
   Widget _actions(DsColors c) {
-    final canInstall = _stage == InstallStage.editing &&
+    final canInstall =
+        _stage == InstallStage.editing &&
         _inspection?.accepted == true &&
         _inspection?.bundle != false;
     switch (_stage) {
       case InstallStage.inspecting:
       case InstallStage.submitting:
-        return _progressRow(c, _stage == InstallStage.inspecting ? '正在解析…' : '正在提交…');
+        return _progressRow(
+          c,
+          _stage == InstallStage.inspecting
+              ? L10n.tr('ui-plugins.s174')
+              : L10n.tr('ui-plugins.s175'),
+        );
       case InstallStage.running:
         return Row(
           children: <Widget>[
             const SizedBox(
               width: DsSpacing.fabIconSize,
               height: DsSpacing.fabIconSize,
-              child: CircularProgressIndicator(strokeWidth: DsSpacing.quoteBarWidth),
+              child: CircularProgressIndicator(
+                strokeWidth: DsSpacing.quoteBarWidth,
+              ),
             ),
             const SizedBox(width: DsSpacing.liGap),
             Expanded(
               child: Text(
-                '正在安装…',
+                L10n.tr('ui-plugins.s176'),
                 style: DsTypography.small.copyWith(color: c.labelSecondary),
               ),
             ),
-            TextButton(onPressed: () => unawaited(_cancel()), child: const Text('取消安装')),
+            TextButton(
+              onPressed: () => unawaited(_cancel()),
+              child: Text(L10n.tr('ui-plugins.s177')),
+            ),
           ],
         );
       case InstallStage.done:
@@ -348,7 +367,7 @@ class _InstallSheetState extends State<_InstallSheet> {
           children: <Widget>[
             FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('完成'),
+              child: Text(L10n.tr('ui-plugins.s2')),
             ),
           ],
         );
@@ -363,12 +382,12 @@ class _InstallSheetState extends State<_InstallSheet> {
                 _error = null;
                 _inspection = null;
               }),
-              child: const Text('返回编辑'),
+              child: Text(L10n.tr('ui-plugins.s178')),
             ),
             const SizedBox(width: DsSpacing.liGap),
             FilledButton(
               onPressed: () => unawaited(_inspect()),
-              child: const Text('重新检查'),
+              child: Text(L10n.tr('ui-plugins.s179')),
             ),
           ],
         );
@@ -378,12 +397,16 @@ class _InstallSheetState extends State<_InstallSheet> {
           children: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('取消'),
+              child: Text(L10n.tr('ui-plugins.s108')),
             ),
             const SizedBox(width: DsSpacing.liGap),
             FilledButton(
               onPressed: canInstall ? () => unawaited(_install()) : null,
-              child: Text(_inspection == null ? '检查' : '安装'),
+              child: Text(
+                _inspection == null
+                    ? L10n.tr('ui-plugins.s180')
+                    : L10n.tr('ui-plugins.s181'),
+              ),
             ),
           ],
         );
@@ -396,10 +419,15 @@ class _InstallSheetState extends State<_InstallSheet> {
         const SizedBox(
           width: DsSpacing.fabIconSize,
           height: DsSpacing.fabIconSize,
-          child: CircularProgressIndicator(strokeWidth: DsSpacing.quoteBarWidth),
+          child: CircularProgressIndicator(
+            strokeWidth: DsSpacing.quoteBarWidth,
+          ),
         ),
         const SizedBox(width: DsSpacing.liGap),
-        Text(label, style: DsTypography.small.copyWith(color: c.labelSecondary)),
+        Text(
+          label,
+          style: DsTypography.small.copyWith(color: c.labelSecondary),
+        ),
       ],
     );
   }

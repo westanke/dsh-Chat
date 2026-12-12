@@ -20,6 +20,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../bridge/cot_translation.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 
 /// 一段可翻译文本的展示组件：原文由 [child] 渲染，译文追加在它下面。
 ///
@@ -34,7 +35,7 @@ class DsTranslateBlock extends StatefulWidget {
     required this.child,
     this.sessionId,
     this.compact = false,
-    this.label = '译',
+    this.label,
   });
 
   final CotTranslator translator;
@@ -53,7 +54,7 @@ class DsTranslateBlock extends StatefulWidget {
   /// 思考行用紧凑样式（字号小一号、按钮更淡）。
   final bool compact;
 
-  final String label;
+  final String? label;
 
   @override
   State<DsTranslateBlock> createState() => _DsTranslateBlockState();
@@ -111,10 +112,9 @@ class _DsTranslateBlockState extends State<DsTranslateBlock> {
   @override
   Widget build(BuildContext context) {
     final c = widget.colors;
-    final labelStyle = (widget.compact
-            ? DsTypography.codeBlockLabel
-            : DsTypography.small)
-        .copyWith(color: c.labelTertiary);
+    final labelStyle =
+        (widget.compact ? DsTypography.codeBlockLabel : DsTypography.small)
+            .copyWith(color: c.labelTertiary);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -126,7 +126,7 @@ class _DsTranslateBlockState extends State<DsTranslateBlock> {
             mainAxisSize: MainAxisSize.min,
             children: [
               _TranslateChip(
-                label: widget.label,
+                label: widget.label ?? L10n.tr('chatrender.s170'),
                 busy: _busy,
                 expanded: _expanded,
                 style: labelStyle,
@@ -138,8 +138,9 @@ class _DsTranslateBlockState extends State<DsTranslateBlock> {
                 Flexible(
                   child: Text(
                     _error!,
-                    style: DsTypography.codeBlockLabel
-                        .copyWith(color: c.labelTertiary),
+                    style: DsTypography.codeBlockLabel.copyWith(
+                      color: c.labelTertiary,
+                    ),
                   ),
                 ),
               ],
@@ -160,10 +161,11 @@ class _DsTranslateBlockState extends State<DsTranslateBlock> {
               ),
               child: SelectableText(
                 _translated!,
-                style: (widget.compact
-                        ? DsTypography.codeBlockLabel
-                        : DsTypography.base)
-                    .copyWith(color: c.labelPrimary),
+                style:
+                    (widget.compact
+                            ? DsTypography.codeBlockLabel
+                            : DsTypography.base)
+                        .copyWith(color: c.labelPrimary),
               ),
             ),
           ),
@@ -217,11 +219,7 @@ class _TranslateChip extends StatelessWidget {
                 ),
               )
             else
-              Icon(
-                Icons.translate,
-                size: 13,
-                color: colors.labelTertiary,
-              ),
+              Icon(Icons.translate, size: 13, color: colors.labelTertiary),
             const SizedBox(width: 4),
             Text(label, style: style),
           ],

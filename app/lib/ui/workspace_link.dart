@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../bridge/asset_cache.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'chat_state.dart';
 import 'image_viewer.dart';
 import 'md_image.dart';
@@ -63,7 +64,14 @@ String? workspacePathOf(String raw, {String? cwd}) {
   if (path.contains('://')) return null;
 
   // 去掉行尾标点（句号、逗号、右括号、引号），正文里常把路径写在句子里。
-  path = path.replaceAll(RegExp(r'[.,;:)\]}' "'" r']+$'), '');
+  path = path.replaceAll(
+    RegExp(
+      r'[.,;:)\]}'
+      "'"
+      r']+$',
+    ),
+    '',
+  );
   if (path.isEmpty) return null;
 
   final lower = path.toLowerCase();
@@ -89,9 +97,7 @@ Future<bool> openWorkspacePath(
   String raw, {
   required DsColors colors,
 }) async {
-  final current = state.sessions.where(
-    (s) => s.id == state.sessionId,
-  );
+  final current = state.sessions.where((s) => s.id == state.sessionId);
   final cwd = current.isEmpty ? null : current.first.cwdAbsolute;
 
   // 图片链接（`[截图](app/build/shots/x.png)`）先走全屏查看器：这类路径的
@@ -160,6 +166,6 @@ Future<Uint8List> loadWorkspaceImageBytes(
 void _toastImageFailure(BuildContext context, String raw) {
   final name = raw.split('/').where((s) => s.isNotEmpty).lastOrNull ?? raw;
   ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(content: Text('取不到这张图：$name')),
+    SnackBar(content: Text(L10n.tr('ui-misc.s31', {'name': name}))),
   );
 }

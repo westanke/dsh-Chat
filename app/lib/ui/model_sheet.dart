@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import '../bridge/gateway.dart';
 import '../bridge/models_view.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'window_class.dart';
 
 /// 弹出模型选择面板。返回选中的模型三元组；取消/失败返回 null。
@@ -46,7 +47,7 @@ Future<ModelSelection?> showModelSheet(
     if (!context.mounted) return null;
     if (error != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('模型清单获取失败：$error')),
+        SnackBar(content: Text(L10n.tr('composer.s12', {'error': error}))),
       );
       return null;
     }
@@ -68,7 +69,7 @@ Future<ModelSelection?> showModelSheet(
     if (!context.mounted) return null;
     if (error != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('模型清单获取失败：$error')),
+        SnackBar(content: Text(L10n.tr('composer.s12', {'error': error}))),
       );
       return null;
     }
@@ -108,15 +109,20 @@ Future<ModelSelection?> showModelSheet(
                 child: Row(
                   children: [
                     Text(
-                      hasSession ? '调整模型' : '选择模型',
+                      hasSession
+                          ? L10n.tr('composer.s13')
+                          : L10n.tr('composer.s14'),
                       style: DsTypography.baseStrong.copyWith(
                         color: colors.labelPrimary,
                       ),
                     ),
                     const Spacer(),
                     if (!routable || failures.isNotEmpty)
-                      Icon(Icons.cloud_off_outlined,
-                          size: 18, color: colors.settingsWarnFg),
+                      Icon(
+                        Icons.cloud_off_outlined,
+                        size: 18,
+                        color: colors.settingsWarnFg,
+                      ),
                   ],
                 ),
               ),
@@ -164,7 +170,8 @@ Future<ModelSelection?> showModelSheet(
                                   ? Icons.check_circle
                                   : Icons.circle_outlined,
                               size: 20,
-                              color: pendingProvider == g.id &&
+                              color:
+                                  pendingProvider == g.id &&
                                       pendingModel == m.id
                                   ? colors.brand
                                   : colors.labelTertiary,
@@ -175,7 +182,8 @@ Future<ModelSelection?> showModelSheet(
                                 color: colors.labelPrimary,
                               ),
                             ),
-                            subtitle: m.reasoning == null ||
+                            subtitle:
+                                m.reasoning == null ||
                                     m.reasoning!.efforts.isEmpty
                                 ? null
                                 : Wrap(
@@ -187,7 +195,8 @@ Future<ModelSelection?> showModelSheet(
                                             reasoningEffortLabel(e.id),
                                             style: DsTypography.caption,
                                           ),
-                                          selected: pendingProvider == g.id &&
+                                          selected:
+                                              pendingProvider == g.id &&
                                               pendingModel == m.id &&
                                               pendingEffort == e.id,
                                           onSelected: (_) => setSheetState(() {
@@ -230,7 +239,11 @@ Future<ModelSelection?> showModelSheet(
                           DsSpacing.settingsCardPadH,
                         ),
                         child: Text(
-                          '以下服务暂不可用：${failures.map((f) => f.provider).join('、')}',
+                          L10n.tr('composer.s15', {
+                            'providers': failures
+                                .map((f) => f.provider)
+                                .join('、'),
+                          }),
                           style: DsTypography.small.copyWith(
                             color: colors.settingsWarnFg,
                           ),
@@ -247,7 +260,8 @@ Future<ModelSelection?> showModelSheet(
                     foregroundColor: colors.onBrand,
                     minimumSize: const Size.fromHeight(48),
                   ),
-                  onPressed: pendingProvider == null ||
+                  onPressed:
+                      pendingProvider == null ||
                           pendingModel == null ||
                           switching
                       ? null
@@ -278,9 +292,11 @@ Future<ModelSelection?> showModelSheet(
                               if (sheetContext.mounted) {
                                 setSheetState(() => switching = false);
                               }
-                              messenger.showSnackBar(const SnackBar(
-                                content: Text('切换失败：服务端应答异常'),
-                              ));
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(L10n.tr('composer.s16')),
+                                ),
+                              );
                               return;
                             }
                             // 回服务端那份：界面显示与实际运行必须是同一个模型。
@@ -290,7 +306,13 @@ Future<ModelSelection?> showModelSheet(
                               setSheetState(() => switching = false);
                             }
                             messenger.showSnackBar(
-                              SnackBar(content: Text('切换失败：${e.message}')),
+                              SnackBar(
+                                content: Text(
+                                  L10n.tr('composer.s17', {
+                                    'message': e.message,
+                                  }),
+                                ),
+                              ),
                             );
                           }
                         },
@@ -300,7 +322,11 @@ Future<ModelSelection?> showModelSheet(
                           height: 20,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : Text(hasSession ? '确认切换' : '确认选择'),
+                      : Text(
+                          hasSession
+                              ? L10n.tr('composer.s18')
+                              : L10n.tr('composer.s19'),
+                        ),
                 ),
               ),
             ],

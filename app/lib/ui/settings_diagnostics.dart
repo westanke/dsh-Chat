@@ -21,52 +21,52 @@ class _DiagnosticsSectionState extends State<_DiagnosticsSection> {
   Widget build(BuildContext context) {
     final c = widget.colors;
     final cache = AssetCache.instance;
-    final usage = cache == null ? '当前平台未启用磁盘缓存' : cache.usageLabel();
+    final usage = cache == null ? L10n.tr('settings.s79') : cache.usageLabel();
     // ignore: unused_local_variable
     final _ = _cacheTick;
     return _Section(
       colors: c,
-      title: '诊断',
+      title: L10n.tr('settings.s80'),
       children: [
         _SwitchRow(
           colors: c,
-          title: '记录诊断日志',
-          description: '写入应用私有目录 dsh.log，关闭后不再追加。',
+          title: L10n.tr('settings.s81'),
+          description: L10n.tr('settings.s82'),
           value: appSettings.diagLog,
           onChanged: appSettings.setDiagLog,
         ),
         _ActionRow(
           colors: c,
           icon: Icons.description_outlined,
-          title: '读取诊断日志',
-          subtitle: '复制尾部 200 KB 到剪贴板（${DshLog.sizeLabel()}）',
+          title: L10n.tr('settings.s83'),
+          subtitle: L10n.tr('settings.s84', {'size': DshLog.sizeLabel()}),
           onTap: () => _copyLog(context),
         ),
         _ActionRow(
           colors: c,
           icon: Icons.ios_share,
-          title: '分享诊断日志',
-          subtitle: '把尾部 200 KB 交给系统分享（邮件/聊天等）',
+          title: L10n.tr('settings.s85'),
+          subtitle: L10n.tr('settings.s86'),
           onTap: () => _shareLog(context),
         ),
         _ActionRow(
           colors: c,
           icon: Icons.cleaning_services_outlined,
-          title: '清空诊断日志',
-          subtitle: '删除当前 dsh.log 内容',
+          title: L10n.tr('settings.s87'),
+          subtitle: L10n.tr('settings.s88'),
           onTap: () => _clearLog(context),
         ),
         _SwitchRow(
           colors: c,
-          title: '缓存正文图片',
-          description: '图片写入应用私有目录，10 分钟内重复查看不再请求桥；上限 48 MB',
+          title: L10n.tr('settings.s89'),
+          description: L10n.tr('settings.s90'),
           value: appSettings.imageCache,
           onChanged: appSettings.setImageCache,
         ),
         _ActionRow(
           colors: c,
           icon: Icons.photo_library_outlined,
-          title: '清理图片缓存',
+          title: L10n.tr('settings.s91'),
           subtitle: usage,
           onTap: () => _clearImageCache(context),
         ),
@@ -80,7 +80,9 @@ class _DiagnosticsSectionState extends State<_DiagnosticsSection> {
     final messenger = ScaffoldMessenger.of(context);
     if (text.isEmpty) {
       messenger.showSnackBar(
-        SnackBar(content: Text('暂无诊断日志', style: DsTypography.small)),
+        SnackBar(
+          content: Text(L10n.tr('settings.s92'), style: DsTypography.small),
+        ),
       );
       return;
     }
@@ -97,7 +99,7 @@ class _DiagnosticsSectionState extends State<_DiagnosticsSection> {
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          verified ? '诊断日志尾部已复制' : '已写入剪贴板（未校验）',
+          verified ? L10n.tr('settings.s93') : L10n.tr('settings.s94'),
           style: DsTypography.small,
         ),
       ),
@@ -109,14 +111,18 @@ class _DiagnosticsSectionState extends State<_DiagnosticsSection> {
     final messenger = ScaffoldMessenger.of(context);
     if (text.isEmpty) {
       messenger.showSnackBar(
-        SnackBar(content: Text('暂无诊断日志', style: DsTypography.small)),
+        SnackBar(
+          content: Text(L10n.tr('settings.s92'), style: DsTypography.small),
+        ),
       );
       return;
     }
     final ok = await DshPlatform.share(text);
     if (!ok && mounted) {
       messenger.showSnackBar(
-        SnackBar(content: Text('当前平台不支持系统分享', style: DsTypography.small)),
+        SnackBar(
+          content: Text(L10n.tr('settings.s95'), style: DsTypography.small),
+        ),
       );
     }
   }
@@ -128,11 +134,11 @@ class _DiagnosticsSectionState extends State<_DiagnosticsSection> {
       builder: (ctx) => AlertDialog(
         backgroundColor: c.bgLayer1,
         title: Text(
-          '清空诊断日志？',
+          L10n.tr('settings.s96'),
           style: DsTypography.baseStrong.copyWith(color: c.labelPrimary),
         ),
         content: Text(
-          '将删除 dsh.log 中的全部内容。若正在排查问题，建议先「分享诊断日志」留存。',
+          L10n.tr('settings.s97'),
           style: DsTypography.small.copyWith(
             color: c.labelSecondary,
             height: 1.6,
@@ -142,13 +148,13 @@ class _DiagnosticsSectionState extends State<_DiagnosticsSection> {
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text(
-              '取消',
+              L10n.tr('settings.s76'),
               style: DsTypography.small.copyWith(color: c.labelTertiary),
             ),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('清空', style: DsTypography.small),
+            child: Text(L10n.tr('settings.s98'), style: DsTypography.small),
           ),
         ],
       ),
@@ -159,7 +165,9 @@ class _DiagnosticsSectionState extends State<_DiagnosticsSection> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          removed < 0 ? '清空失败' : '诊断日志已清空（${formatBytes(removed)}）',
+          removed < 0
+              ? L10n.tr('settings.s99')
+              : L10n.tr('settings.s100', {'size': formatBytes(removed)}),
           style: DsTypography.small,
         ),
       ),
@@ -171,7 +179,9 @@ class _DiagnosticsSectionState extends State<_DiagnosticsSection> {
     final cache = AssetCache.instance;
     if (cache == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('当前平台未启用磁盘缓存', style: DsTypography.small)),
+        SnackBar(
+          content: Text(L10n.tr('settings.s79'), style: DsTypography.small),
+        ),
       );
       return;
     }
@@ -180,11 +190,11 @@ class _DiagnosticsSectionState extends State<_DiagnosticsSection> {
       builder: (ctx) => AlertDialog(
         backgroundColor: c.bgLayer1,
         title: Text(
-          '清理图片缓存？',
+          L10n.tr('settings.s101'),
           style: DsTypography.baseStrong.copyWith(color: c.labelPrimary),
         ),
         content: Text(
-          '将删除 ${cache.usageLabel()} 的正文图片缓存。删除后再次查看需要重新从桥取图。',
+          L10n.tr('settings.s102', {'usage': cache.usageLabel()}),
           style: DsTypography.small.copyWith(
             color: c.labelSecondary,
             height: 1.6,
@@ -194,13 +204,13 @@ class _DiagnosticsSectionState extends State<_DiagnosticsSection> {
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text(
-              '取消',
+              L10n.tr('settings.s76'),
               style: DsTypography.small.copyWith(color: c.labelTertiary),
             ),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('清理', style: DsTypography.small),
+            child: Text(L10n.tr('settings.s103'), style: DsTypography.small),
           ),
         ],
       ),
@@ -213,7 +223,9 @@ class _DiagnosticsSectionState extends State<_DiagnosticsSection> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          removed == 0 ? '没有需要清理的图片缓存' : '已清理 ${formatBytes(removed)}',
+          removed == 0
+              ? L10n.tr('settings.s104')
+              : L10n.tr('settings.s105', {'size': formatBytes(removed)}),
           style: DsTypography.small,
         ),
       ),
@@ -222,4 +234,3 @@ class _DiagnosticsSectionState extends State<_DiagnosticsSection> {
 }
 
 // ---------- 关于 ----------
-

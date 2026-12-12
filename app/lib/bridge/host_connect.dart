@@ -7,6 +7,7 @@ library;
 import 'package:flutter/foundation.dart';
 
 import '../design/app_settings.dart';
+import '../design/l10n.dart';
 import 'device.dart';
 import 'endpoint_select.dart';
 import 'gateway.dart';
@@ -34,7 +35,8 @@ class HostConnectResult {
   final EndpointSelection? selection;
 
   /// 一句诊断：给连接页/日志看「试了哪几条、哪条成了」。
-  String get note => selection?.note ?? '单地址直连 ${gateway.baseUrl}';
+  String get note =>
+      selection?.note ?? L10n.tr('bridge-net.s21', {'url': gateway.baseUrl});
 }
 
 /// 当前活着的 iroh 隧道（整个 App 生命周期最多一条）。
@@ -78,8 +80,7 @@ bool shouldFallbackToIroh({
   required bool settingEnabled,
   String? ticket,
   TargetPlatform? platform,
-}) =>
-    settingEnabled && canAutoPairOverIroh(ticket, platform);
+}) => settingEnabled && canAutoPairOverIroh(ticket, platform);
 
 /// 令牌/鉴权类失败换地址也一样，别再花 20s 起隧道去撞同一堵墙。
 bool _looksAuthFailure(String message) {
@@ -104,13 +105,13 @@ Future<String?> _startIrohTunnel(
   if (ticket == null) return null;
   if (!force && !appSettings.irohEnabled) return null;
   if (!irohPlatformSupported()) {
-    onProgress?.call('当前平台不支持 iroh 隧道，改走地址');
+    onProgress?.call(L10n.tr('bridge-net.s23'));
     return null;
   }
   final relayMode = IrohRelayMode.fromName(appSettings.irohRelayMode);
   final relayUrl = appSettings.irohRelayUrl;
   if (relayMode == IrohRelayMode.custom && !validIrohRelayUrl(relayUrl)) {
-    onProgress?.call('自建中继地址无效（必须 https），改走地址');
+    onProgress?.call(L10n.tr('bridge-net.s24'));
     return null;
   }
   // 同一个 ticket 的隧道还活着就复用：自动配对刚起过一条，紧接着的 connectHost
@@ -125,26 +126,27 @@ Future<String?> _startIrohTunnel(
   final inProcess = irohInProcessSupported;
   final bin = inProcess ? '' : await DshPlatform.irohBinaryPath();
   if (!inProcess && (bin == null || bin.isEmpty)) {
-    onProgress?.call('没有找到 iroh sidecar，改走地址');
+    onProgress?.call(L10n.tr('bridge-net.s25'));
     return null;
   }
-  onProgress?.call('正在建立 iroh 隧道…');
+  onProgress?.call(L10n.tr('bridge-net.s26'));
   try {
-    final tunnel = await IrohLauncher(
-      binaryPath: bin,
-      startInProcess: inProcess ? startIrohInProcess : null,
-    ).start(
-      ticket: ticket,
-      binPath: bin ?? '',
-      relayMode: relayMode,
-      relayUrl: relayUrl,
-    );
+    final tunnel =
+        await IrohLauncher(
+          binaryPath: bin,
+          startInProcess: inProcess ? startIrohInProcess : null,
+        ).start(
+          ticket: ticket,
+          binPath: bin ?? '',
+          relayMode: relayMode,
+          relayUrl: relayUrl,
+        );
     _activeIroh = tunnel;
-    onProgress?.call('iroh 隧道已建立 ${tunnel.baseUrl}');
+    onProgress?.call(L10n.tr('bridge-net.s27', {'url': tunnel.baseUrl}));
     return tunnel.baseUrl;
   } on IrohLaunchException catch (e) {
     debugPrint('[iroh] $e');
-    onProgress?.call('iroh 隧道失败：$e，改走地址');
+    onProgress?.call(L10n.tr('bridge-net.s28', {'error': e}));
     return null;
   }
 }
@@ -169,7 +171,7 @@ Future<({String baseUrl, String token})?> autoPairOverIroh(
     final token = await autoPairWithBridge(base, key, deviceName);
     return (baseUrl: base, token: token);
   } on GiteeAccountException catch (e) {
-    onProgress?.call('iroh 隧道上自动配对失败：${e.message}');
+    onProgress?.call(L10n.tr('bridge-net.s29', {'error': e.message}));
     return null;
   }
 }
@@ -276,7 +278,7 @@ Future<HostConnectResult> connectHost(
   onPhase?.call(ConnectPhase.verifyDevice);
   final token = host.token;
   if (token == null || token.isEmpty) {
-    throw HostConnectException('这条记录没有配对 token，请重新配对');
+    throw HostConnectException(L10n.tr('bridge-net.s30'));
   }
   // 直连优先（2026-12-10 用户要求）：会合刷新后的局域网/公网地址能连就走地址，
   // iroh 只在**直连全部不通**时兜底。
@@ -292,8 +294,11 @@ Future<HostConnectResult> connectHost(
   final failures = <String>[];
   var directUnreachable = false;
   if (shouldProbeCandidates(candidates)) {
-    onPhase?.call(ConnectPhase.pickRoute, '探活 ${candidates.length} 条候选地址');
-    onProgress?.call('正在探活 ${candidates.length} 条候选地址…');
+    onPhase?.call(
+      ConnectPhase.pickRoute,
+      L10n.tr('bridge-net.s31', {'count': candidates.length}),
+    );
+    onProgress?.call(L10n.tr('bridge-net.s32', {'count': candidates.length}));
     selection = await selectEndpoint(
       candidates,
       preferred: refreshed.preferredEndpoint ?? refreshed.baseUrl,
@@ -302,7 +307,9 @@ Future<HostConnectResult> connectHost(
     onProgress?.call(selection.note);
     onPhase?.call(
       ConnectPhase.pickRoute,
-      selection.chosen == null ? '所有地址都不通' : _shortUrl(selection.chosen!),
+      selection.chosen == null
+          ? L10n.tr('bridge-net.s33')
+          : _shortUrl(selection.chosen!),
     );
     final chosen = selection.chosen;
     if (chosen == null) {
@@ -325,7 +332,7 @@ Future<HostConnectResult> connectHost(
       );
     } on HostConnectException catch (e) {
       debugPrint('[iroh] 直连失败，准备兜底: $e');
-      onProgress?.call('地址连不上，看看能不能走 iroh 隧道…');
+      onProgress?.call(L10n.tr('bridge-net.s35'));
       failures.add(e.message);
     }
   }
@@ -337,34 +344,34 @@ Future<HostConnectResult> connectHost(
         settingEnabled: appSettings.irohEnabled,
         ticket: refreshed.irohTicket,
       )) {
-    onPhase?.call(ConnectPhase.pickRoute, 'iroh 隧道');
-    onProgress?.call('改用 iroh 隧道…');
+    onPhase?.call(ConnectPhase.pickRoute, L10n.tr('bridge-net.s36'));
+    onProgress?.call(L10n.tr('bridge-net.s37'));
     final fallback = await _startIrohTunnel(
       refreshed.irohTicket,
       force: true,
       onProgress: onProgress,
     );
     if (fallback != null) {
-      onPhase?.call(ConnectPhase.secureChannel, 'iroh 隧道');
+      onPhase?.call(ConnectPhase.secureChannel, L10n.tr('bridge-net.s36'));
       try {
         return await _connectOverIroh(refreshed, fallback, token);
       } on Object catch (e) {
         debugPrint('[iroh] 兜底连接失败: $e');
-        onProgress?.call('iroh 隧道连不上：$e');
+        onProgress?.call(L10n.tr('bridge-net.s39', {'error': e}));
         await stopIrohTunnel();
-        failures.add('iroh 隧道：$e');
+        failures.add(L10n.tr('bridge-net.s40', {'error': e}));
       }
     }
   } else if (directUnreachable &&
       !authBlocked &&
       refreshed.irohTicket != null) {
-    failures.add('iroh 隧道未启用（设置里打开「启用 iroh 隧道」）');
+    failures.add(L10n.tr('bridge-net.s41'));
   }
 
   throw HostConnectException(
     directUnreachable
-        ? '这些地址都探不通（/api/v1/healthz 无响应）'
-        : (failures.isEmpty ? '连接失败' : failures.join('；')),
+        ? L10n.tr('bridge-net.s42')
+        : (failures.isEmpty ? L10n.tr('bridge-net.s43') : failures.join('；')),
     note: selection?.note ?? '',
   );
 }
@@ -401,7 +408,7 @@ Future<HostConnectResult> pairDiscoveredBridge(
   void Function(String message)? onProgress,
   ConnectPhaseSink? onPhase,
 }) async {
-  onPhase?.call(ConnectPhase.verifyDevice, '用账号里的配对密钥换设备令牌');
+  onPhase?.call(ConnectPhase.verifyDevice, L10n.tr('bridge-net.s44'));
   final addresses = [
     for (final a in found.addresses)
       if (a.trim().isNotEmpty) a.trim(),
@@ -411,22 +418,25 @@ Future<HostConnectResult> pairDiscoveredBridge(
   String? base;
   for (final address in addresses) {
     onPhase?.call(ConnectPhase.pickRoute, _shortUrl(address));
-    onProgress?.call('正在连接 ${_shortUrl(address)} 配对…');
+    onProgress?.call(L10n.tr('bridge-net.s45', {'host': _shortUrl(address)}));
     try {
-      token = await autoPairWithBridge(address, found.autoPairKey,
-          DshDevice.displayName);
+      token = await autoPairWithBridge(
+        address,
+        found.autoPairKey,
+        DshDevice.displayName,
+      );
       base = address;
       break;
     } on GiteeAccountException catch (e) {
       failures.add('${_shortUrl(address)}：${e.message}');
     } on Object {
-      failures.add('${_shortUrl(address)}：连不上');
+      failures.add(L10n.tr('bridge-net.s46', {'host': _shortUrl(address)}));
     }
   }
   // 只开了 iroh 的桥在局域网/公网都不可达，但清单里有 ticket —— 起隧道在回环上配对。
   var overIroh = false;
   if (token == null || base == null) {
-    onPhase?.call(ConnectPhase.pickRoute, 'iroh 隧道');
+    onPhase?.call(ConnectPhase.pickRoute, L10n.tr('bridge-net.s36'));
     final via = await autoPairOverIroh(
       found.irohTicket ?? '',
       key: found.autoPairKey,
@@ -441,7 +451,7 @@ Future<HostConnectResult> pairDiscoveredBridge(
   }
   if (token == null || base == null) {
     throw HostConnectException(
-      '自动配对失败（已试 ${failures.length} 条地址）',
+      L10n.tr('bridge-net.s47', {'count': failures.length}),
       note: failures.join('；'),
     );
   }
@@ -483,11 +493,11 @@ Future<HostConnectResult> pairHost(
 }) async {
   final candidates = host.candidates;
   if (candidates.isEmpty) {
-    throw HostConnectException('没有可用的地址，请重新导入配置');
+    throw HostConnectException(L10n.tr('bridge-net.s48'));
   }
   EndpointSelection? selection;
   if (shouldProbeCandidates(candidates)) {
-    onProgress?.call('正在探活 ${candidates.length} 条候选地址…');
+    onProgress?.call(L10n.tr('bridge-net.s32', {'count': candidates.length}));
     selection = await selectEndpoint(
       candidates,
       preferred: host.preferredEndpoint ?? host.baseUrl,
@@ -502,7 +512,7 @@ Future<HostConnectResult> pairHost(
   final failures = <String>[];
   for (final target in order) {
     final budget = timeoutsFor(target);
-    onProgress?.call('正在连接 ${_shortUrl(target)} 配对…');
+    onProgress?.call(L10n.tr('bridge-net.s49', {'host': _shortUrl(target)}));
     final gateway = GatewayClient(
       baseUrl: target,
       connectTimeout: budget.connect,
@@ -529,7 +539,7 @@ Future<HostConnectResult> pairHost(
     }
   }
   throw HostConnectException(
-    '配对失败：${failures.join('；')}',
+    L10n.tr('bridge-net.s50', {'errors': failures.join('；')}),
     note: selection?.note ?? '',
   );
 }
@@ -581,7 +591,7 @@ Future<HostConnectResult> _retry({
       if (!rotated) break;
       onPhase?.call(
         ConnectPhase.secureChannel,
-        '换 ${_shortUrl(target)} 再试',
+        L10n.tr('bridge-net.s51', {'host': _shortUrl(target)}),
       );
     }
   }

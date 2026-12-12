@@ -25,6 +25,8 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../design/l10n.dart';
+
 /// 帧头长度（字节）。
 const int kBinaryHeaderBytes = 64;
 
@@ -270,7 +272,7 @@ Uint8List encodeBinaryDelta(
 Uint8List uuidToBytes(String id) {
   final hex = id.replaceAll('-', '');
   if (!RegExp(r'^[0-9a-fA-F]{32}$').hasMatch(hex)) {
-    throw ArgumentError.value(id, 'id', '不是 UUID');
+    throw ArgumentError.value(id, 'id', L10n.tr('bridge-net.s65'));
   }
   final out = Uint8List(16);
   for (var i = 0; i < 16; i++) {

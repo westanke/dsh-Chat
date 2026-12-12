@@ -15,6 +15,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 
 /// 一张建议卡：图标、标题、一行说明、点了填进输入框的 prompt。
 ///
@@ -40,48 +41,48 @@ class EmptySuggestion {
 enum SuggestionTone { brand, violet, amber, info }
 
 /// 默认四张卡（文案取 dsh-go `viewSuggest*.label/detail/prompt`）。
-const List<EmptySuggestion> kDefaultSuggestions = [
+final List<EmptySuggestion> kDefaultSuggestions = [
   EmptySuggestion(
     icon: Icons.folder_open,
-    label: '看看工作区',
-    detail: '列出文件和项目',
-    prompt: '看看工作区里现在有哪些文件和项目，简单介绍一下。',
+    label: L10n.tr('ui-misc.s47'),
+    detail: L10n.tr('ui-misc.s48'),
+    prompt: L10n.tr('ui-misc.s49'),
     tone: SuggestionTone.brand,
   ),
   EmptySuggestion(
     icon: Icons.code,
-    label: '写个小脚本',
-    detail: '统计词频并跑一次',
-    prompt: '写一个 Python 脚本：统计一个文本文件里出现最多的 20 个词，并运行一次给我看结果。',
+    label: L10n.tr('ui-misc.s50'),
+    detail: L10n.tr('ui-misc.s51'),
+    prompt: L10n.tr('ui-misc.s52'),
     tone: SuggestionTone.violet,
   ),
   EmptySuggestion(
     icon: Icons.terminal,
-    label: '新建项目',
-    detail: 'Node.js 带测试',
-    prompt: '在工作区新建一个 Node.js 项目，配好 TypeScript 和一个最小的单元测试。',
+    label: L10n.tr('ui-misc.s53'),
+    detail: L10n.tr('ui-misc.s54'),
+    prompt: L10n.tr('ui-misc.s55'),
     tone: SuggestionTone.amber,
   ),
   EmptySuggestion(
     icon: Icons.lightbulb_outline,
-    label: '讲讲 Git',
-    detail: 'rebase 和 merge',
-    prompt: '用一个具体例子解释 git rebase 和 git merge 的区别，各自什么时候用。',
+    label: L10n.tr('ui-misc.s56'),
+    detail: L10n.tr('ui-misc.s57'),
+    prompt: L10n.tr('ui-misc.s58'),
     tone: SuggestionTone.info,
   ),
 ];
 
 /// 技巧池：每条都对应本仓**确实存在**的入口（用 `/` 面板、`+` 面板、
 /// 抽屉筛选、活动条、上下文环、快捷键等），不写没实现的手势。
-const List<String> kEmptyTips = [
-  '输入 / 唤出指令：压缩上下文、切换模型、设目标等',
-  '输入 @ 可以引用工作区里的文件或别的对话',
-  '底部的活动条会告诉你这一轮正在做什么、跑了多久',
-  '点输入条右侧的圆环，看上下文用了多少',
-  '抽屉里能按「运行中」「待确认」筛会话',
-  '「+」面板里的『权限』可以随时换沙箱档位',
-  '长按助手回复可以复制、引用或重新生成',
-  '顶部胶囊点一下，看这一轮的会话信息与统计',
+final List<String> kEmptyTips = [
+  L10n.tr('ui-misc.s59'),
+  L10n.tr('ui-misc.s60'),
+  L10n.tr('ui-misc.s61'),
+  L10n.tr('ui-misc.s62'),
+  L10n.tr('ui-misc.s63'),
+  L10n.tr('ui-misc.s64'),
+  L10n.tr('ui-misc.s65'),
+  L10n.tr('ui-misc.s66'),
 ];
 
 /// 建议卡两列网格。
@@ -90,15 +91,16 @@ class SuggestionCards extends StatelessWidget {
     super.key,
     required this.colors,
     required this.onPick,
-    this.suggestions = kDefaultSuggestions,
+    this.suggestions,
   });
 
   final DsColors colors;
   final ValueChanged<String> onPick;
-  final List<EmptySuggestion> suggestions;
+  final List<EmptySuggestion>? suggestions;
 
   @override
   Widget build(BuildContext context) {
+    final suggestions = this.suggestions ?? kDefaultSuggestions;
     final rows = <Widget>[];
     for (var i = 0; i < suggestions.length; i += 2) {
       final left = suggestions[i];
@@ -223,12 +225,12 @@ class EmptyTip extends StatefulWidget {
   const EmptyTip({
     super.key,
     required this.colors,
-    this.tips = kEmptyTips,
+    this.tips,
     this.interval = const Duration(seconds: 7),
   });
 
   final DsColors colors;
-  final List<String> tips;
+  final List<String>? tips;
   final Duration interval;
 
   @override
@@ -239,13 +241,15 @@ class _EmptyTipState extends State<EmptyTip> {
   Timer? _timer;
   int _index = 0;
 
+  List<String> get _tips => widget.tips ?? kEmptyTips;
+
   @override
   void initState() {
     super.initState();
-    if (widget.tips.length > 1) {
+    if (_tips.length > 1) {
       _timer = Timer.periodic(widget.interval, (_) {
         if (!mounted) return;
-        setState(() => _index = (_index + 1) % widget.tips.length);
+        setState(() => _index = (_index + 1) % _tips.length);
       });
     }
   }
@@ -258,12 +262,12 @@ class _EmptyTipState extends State<EmptyTip> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.tips.isEmpty) return const SizedBox.shrink();
+    if (_tips.isEmpty) return const SizedBox.shrink();
     final c = widget.colors;
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 240),
       child: Text(
-        '小技巧：${widget.tips[_index]}',
+        L10n.tr('ui-misc.s67', {'tip': _tips[_index]}),
         key: ValueKey<int>(_index),
         style: DsTypography.caption.copyWith(color: c.labelTertiary),
         textAlign: TextAlign.center,

@@ -33,7 +33,7 @@ class _CommandPanel extends StatelessWidget {
     // 读屏把整块当「指令」区域，行内各自是按钮。
     return Semantics(
       container: true,
-      label: '指令',
+      label: L10n.tr('composer.s24'),
       child: Padding(
         padding: const EdgeInsets.only(bottom: DsSpacing.chipIconGap),
         child: Container(
@@ -100,12 +100,7 @@ class _CommandPanel extends StatelessWidget {
   }) {
     if (_isCommandMenuOptionRow(cmd)) return _optionRow(cmd, index: index);
     if (_isCommandMenuNoticeRow(cmd)) return _noticeRow(cmd);
-    return _matchRow(
-      cmd,
-      index: index,
-      typed: typed,
-      hasSuffix: hasSuffix,
-    );
+    return _matchRow(cmd, index: index, typed: typed, hasSuffix: hasSuffix);
   }
 
   /// 二级菜单的选项行：标题是选项名，第二行是分组/说明，左侧对勾标出当前值。
@@ -203,8 +198,8 @@ class _CommandPanel extends StatelessWidget {
   Widget _hintRow(SlashCommand cmd) => _tile(
     cmd: cmd,
     detail: cmd.description.isEmpty
-        ? '输入参数后发送'
-        : '${cmd.description} · 输入参数后发送',
+        ? L10n.tr('composer.s25')
+        : L10n.tr('composer.s26', {'description': cmd.description}),
     selected: false,
     showEnter: false,
     onTap: null,
@@ -233,7 +228,7 @@ class _CommandPanel extends StatelessWidget {
           const SizedBox(width: DsSpacing.paletteIconGap),
           Expanded(
             child: Text(
-              '没有匹配的指令，按普通消息发送',
+              L10n.tr('composer.s27'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: DsTypography.caption.copyWith(color: colors.labelTertiary),
@@ -383,8 +378,10 @@ bool _insertsText(SlashCommand cmd, {bool hasSuffix = false}) =>
 
 /// 第二行的意图前缀（dsh-go 文案：技能 · 填入 / 命令 · 填入 / 命令 · 执行）。
 String _intent(SlashCommand cmd, {required bool hasSuffix}) {
-  if (cmd.kind == SlashCommandKind.skill) return '技能 · 填入';
-  return _insertsText(cmd, hasSuffix: hasSuffix) ? '命令 · 填入' : '命令 · 执行';
+  if (cmd.kind == SlashCommandKind.skill) return L10n.tr('composer.s28');
+  return _insertsText(cmd, hasSuffix: hasSuffix)
+      ? L10n.tr('composer.s29')
+      : L10n.tr('composer.s30');
 }
 
 /// 命令行图标：客户端功能与 first-party 各有图腾，其余（插件命令、技能）

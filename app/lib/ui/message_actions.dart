@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 
 import '../bridge/platform.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'quote_preview.dart';
 
 /// 消息操作条：复制 / 引用 / 喜欢 / 朗读 / 分享 —— 右侧重新生成。
@@ -82,7 +83,11 @@ class _DsMessageActionsState extends State<DsMessageActions> {
     final ok = await DshPlatform.speak(widget.text);
     if (!messenger.mounted) return;
     messenger.showSnackBar(
-      SnackBar(content: Text(ok ? '正在朗读' : '朗读暂不可用')),
+      SnackBar(
+        content: Text(
+          ok ? L10n.tr('chatrender.s141') : L10n.tr('chatrender.s142'),
+        ),
+      ),
     );
   }
 
@@ -93,12 +98,15 @@ class _DsMessageActionsState extends State<DsMessageActions> {
     final at = widget.sentAt;
     final body = at == null
         ? widget.text
-        : '${widget.text}\n\n—— 发送于 ${formatSentTime(at)}';
+        : L10n.tr('chatrender.s143', {
+            'text': widget.text,
+            'time': formatSentTime(at),
+          });
     final ok = await DshPlatform.share(body);
     if (!messenger.mounted) return;
     if (!ok) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('分享暂不可用')),
+        SnackBar(content: Text(L10n.tr('chatrender.s144'))),
       );
     }
   }
@@ -111,63 +119,65 @@ class _DsMessageActionsState extends State<DsMessageActions> {
     return Transform.translate(
       offset: const Offset(-8, 0),
       child: Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Row(
-        children: [
-          _ActionIcon(
-            icon: _copied ? Icons.check : Icons.content_copy_outlined,
-            color: c.labelTertiary,
-            tooltip: _copied ? '已复制' : '复制',
-            onTap: _copy,
-          ),
-          if (widget.onQuote != null && _hasVisibleText(widget.text))
+        padding: const EdgeInsets.only(top: 4),
+        child: Row(
+          children: [
             _ActionIcon(
-              icon: Icons.format_quote_outlined,
+              icon: _copied ? Icons.check : Icons.content_copy_outlined,
               color: c.labelTertiary,
-              tooltip: '引用',
-              onTap: () => widget.onQuote!(
-                QuoteTarget(
-                  messageSeq: widget.messageSeq,
-                  author: widget.quoteAuthor,
-                  text: widget.text,
-                  messageId: widget.messageId,
+              tooltip: _copied
+                  ? L10n.tr('chatrender.s18')
+                  : L10n.tr('chatrender.s19'),
+              onTap: _copy,
+            ),
+            if (widget.onQuote != null && _hasVisibleText(widget.text))
+              _ActionIcon(
+                icon: Icons.format_quote_outlined,
+                color: c.labelTertiary,
+                tooltip: L10n.tr('chatrender.s145'),
+                onTap: () => widget.onQuote!(
+                  QuoteTarget(
+                    messageSeq: widget.messageSeq,
+                    author: widget.quoteAuthor,
+                    text: widget.text,
+                    messageId: widget.messageId,
+                  ),
                 ),
               ),
-            ),
-          _ActionIcon(
-            icon: _liked ? Icons.thumb_up_alt : Icons.thumb_up_alt_outlined,
-            color: _liked ? c.brand : c.labelTertiary,
-            tooltip: '喜欢',
-            onTap: () => setState(() => _liked = !_liked),
-          ),
-          _ActionIcon(
-            icon: Icons.volume_up_outlined,
-            color: c.labelTertiary,
-            tooltip: '朗读',
-            onTap: () => _speak(context),
-          ),
-          _ActionIcon(
-            icon: Icons.share_outlined,
-            color: c.labelTertiary,
-            tooltip: '分享',
-            onTap: () => _share(context),
-          ),
-          if (widget.onFork != null)
             _ActionIcon(
-              icon: Icons.call_split,
-              color: c.labelTertiary,
-              tooltip: '从此消息分叉',
-              onTap: widget.onFork,
+              icon: _liked ? Icons.thumb_up_alt : Icons.thumb_up_alt_outlined,
+              color: _liked ? c.brand : c.labelTertiary,
+              tooltip: L10n.tr('chatrender.s146'),
+              onTap: () => setState(() => _liked = !_liked),
             ),
-          const Spacer(),
-          _ActionIcon(
-            icon: Icons.refresh,
-            color: c.labelTertiary,
-            tooltip: '重新生成',
-            onTap: widget.onRegenerate,
-          ),
-        ],
-      ),
+            _ActionIcon(
+              icon: Icons.volume_up_outlined,
+              color: c.labelTertiary,
+              tooltip: L10n.tr('chatrender.s147'),
+              onTap: () => _speak(context),
+            ),
+            _ActionIcon(
+              icon: Icons.share_outlined,
+              color: c.labelTertiary,
+              tooltip: L10n.tr('chatrender.s148'),
+              onTap: () => _share(context),
+            ),
+            if (widget.onFork != null)
+              _ActionIcon(
+                icon: Icons.call_split,
+                color: c.labelTertiary,
+                tooltip: L10n.tr('chatrender.s149'),
+                onTap: widget.onFork,
+              ),
+            const Spacer(),
+            _ActionIcon(
+              icon: Icons.refresh,
+              color: c.labelTertiary,
+              tooltip: L10n.tr('chatrender.s150'),
+              onTap: widget.onRegenerate,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -188,10 +198,11 @@ String formatSentTime(int epochMs) {
 ///
 /// 历史里存在只带零宽字符的助手消息（工具轮的空正文），`trim()` 不认
 /// ZWSP，会让「引用」入口出现在一条看起来没有文字的消息上。
-bool _hasVisibleText(String raw) =>
-    raw.replaceAll(_invisible, '').isNotEmpty;
+bool _hasVisibleText(String raw) => raw.replaceAll(_invisible, '').isNotEmpty;
 
-final RegExp _invisible = RegExp(r'[\s\u200B\u200C\u200D\u2060\uFE0E\uFE0F\uFEFF]');
+final RegExp _invisible = RegExp(
+  r'[\s\u200B\u200C\u200D\u2060\uFE0E\uFE0F\uFEFF]',
+);
 
 class _ActionIcon extends StatelessWidget {
   const _ActionIcon({

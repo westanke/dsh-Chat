@@ -15,6 +15,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../design/l10n.dart';
 import '../design/tokens.dart';
 
 /// 粘性收起条的接线参数：把这个组件的标题行/展开体接到状态里。
@@ -274,7 +275,9 @@ class StickyCollapseBar extends StatelessWidget {
       child: Row(
         children: [
           if (onTapTitle != null)
-            Expanded(child: InkWell(onTap: onTapTitle, child: label))
+            Expanded(
+              child: InkWell(onTap: onTapTitle, child: label),
+            )
           else
             Expanded(child: label),
           const SizedBox(width: DsSpacing.chipIconGap),
@@ -291,7 +294,7 @@ class StickyCollapseBar extends StatelessWidget {
                   Icon(Icons.expand_less, size: 16, color: c.brand),
                   const SizedBox(width: DsSpacing.chipIconGap),
                   Text(
-                    '收起',
+                    L10n.tr('chatui.s88'),
                     style: DsTypography.small.copyWith(color: c.brand),
                   ),
                 ],

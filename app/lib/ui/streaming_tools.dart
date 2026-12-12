@@ -8,6 +8,7 @@
 library;
 
 import '../bridge/models.dart';
+import '../design/l10n.dart';
 
 /// 单个流式工具行（mutable，仅缓冲内部使用）。
 class _StreamingToolRow {
@@ -120,7 +121,7 @@ class StreamingToolBuffer {
     for (final row in _rows.values)
       ToolCallInfo(
         callId: row.callId.isEmpty ? row.key : row.callId,
-        name: row.name.isEmpty ? '工具调用' : row.name,
+        name: row.name.isEmpty ? L10n.tr('chatrender.s140') : row.name,
         phrases: const [],
         failed: row.failed,
         resultText: row.resultText,

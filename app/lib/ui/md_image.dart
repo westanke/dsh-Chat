@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../bridge/gateway_events.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'image_viewer.dart';
 
 /// 当作图片打开的扩展名。**必须**是图片：正文里 `.dart`、`.md` 这类路径
@@ -236,8 +237,8 @@ class _DsMarkdownImageState extends State<DsMarkdownImage> {
       // 桥的 404 是「不在授权根内」，其余都是网络/权限问题 —— 两者都只给卡片，
       // 不弹错（正文里一张图取不到不该打断阅读）。
       final message = e is RequestException && e.code == 'FILE_404'
-          ? '不在授权目录内'
-          : '取图失败';
+          ? L10n.tr('chatrender.s72')
+          : L10n.tr('chatrender.s73');
       setState(() {
         _error = message;
         _loading = false;
@@ -275,7 +276,8 @@ class _DsMarkdownImageState extends State<DsMarkdownImage> {
             width: w,
             height: h,
             fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => _fallback(colors, '格式不支持'),
+            errorBuilder: (_, _, _) =>
+                _fallback(colors, L10n.tr('chatrender.s74')),
           ),
         ),
       );
@@ -288,16 +290,23 @@ class _DsMarkdownImageState extends State<DsMarkdownImage> {
           width: w,
           height: h,
           fit: BoxFit.contain,
-          errorBuilder: (_, _, _) => _fallback(colors, '网络图加载失败'),
-          loadingBuilder: (ctx, child, progress) =>
-              progress == null ? child : _placeholder(colors, '加载中…'),
+          errorBuilder: (_, _, _) =>
+              _fallback(colors, L10n.tr('chatrender.s75')),
+          loadingBuilder: (ctx, child, progress) => progress == null
+              ? child
+              : _placeholder(colors, L10n.tr('chatrender.s76')),
         ),
       );
     }
 
     final pending = _path == null && !_isNetwork && !_isData;
     final label =
-        _error ?? (_loading ? '取图中…' : (pending ? '待定位工作目录' : '无法预览'));
+        _error ??
+        (_loading
+            ? L10n.tr('chatrender.s77')
+            : (pending
+                  ? L10n.tr('chatrender.s78')
+                  : L10n.tr('chatrender.s79')));
     // 路径未知也能点：多半是会话工作目录还没到，点一下重算再取。
     final canRetry =
         widget.loadBytes != null &&

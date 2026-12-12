@@ -16,6 +16,7 @@ import 'package:material_ui/material_ui.dart';
 import '../bridge/context_usage.dart';
 import '../bridge/gateway.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'context_usage_bar.dart';
 
 /// 模型 chip：一个安静胶囊，显示当前模型名，点击交给上层打开模型选择。
@@ -46,35 +47,35 @@ class ComposerModelChip extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(left: DsSpacing.composerButtonGap),
       child: Semantics(
-      button: true,
-      label: '模型 $name',
-      excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: enabled ? onTap : null,
-          borderRadius: BorderRadius.circular(DsSpacing.chipRadius),
-          child: Container(
-            height: DsSpacing.chipHeight,
-            padding: const EdgeInsets.symmetric(
-              horizontal: DsSpacing.chipPadH,
-            ),
-            decoration: BoxDecoration(
-              color: c.inputFill,
-              borderRadius: BorderRadius.circular(DsSpacing.chipRadius),
-              border: Border.all(color: c.inputBorder),
-            ),
-            child: Center(
-              child: Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: DsTypography.chipLabel.copyWith(color: c.labelPrimary),
+        button: true,
+        label: L10n.tr('composer.s1', {'name': name}),
+        excludeSemantics: true,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: enabled ? onTap : null,
+            borderRadius: BorderRadius.circular(DsSpacing.chipRadius),
+            child: Container(
+              height: DsSpacing.chipHeight,
+              padding: const EdgeInsets.symmetric(
+                horizontal: DsSpacing.chipPadH,
+              ),
+              decoration: BoxDecoration(
+                color: c.inputFill,
+                borderRadius: BorderRadius.circular(DsSpacing.chipRadius),
+                border: Border.all(color: c.inputBorder),
+              ),
+              child: Center(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: DsTypography.chipLabel.copyWith(color: c.labelPrimary),
+                ),
               ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -142,13 +143,17 @@ class _ComposerUsageRingState extends State<ComposerUsageRing> {
   Widget build(BuildContext context) {
     final c = widget.colors;
     final usage = _value;
-    if (usage == null || usage.contextWindow <= 0) return const SizedBox.shrink();
+    if (usage == null || usage.contextWindow <= 0) {
+      return const SizedBox.shrink();
+    }
     final fraction = usage.fraction ?? 0;
     final percent = usage.percent;
     final ringColor = fraction >= 0.8 ? c.chatStatusWarn : c.brand;
     return Semantics(
       button: true,
-      label: percent == null ? '上下文用量' : '上下文 $percent%',
+      label: percent == null
+          ? L10n.tr('composer.s2')
+          : L10n.tr('composer.s3', {'percent': percent}),
       excludeSemantics: true,
       child: InkWell(
         borderRadius: BorderRadius.circular(DsSpacing.composerButtonSize / 2),

@@ -7,6 +7,7 @@
 /// 会话建好后由 [applyChatSetup] 补发那两帧。
 library;
 
+import '../design/l10n.dart';
 import '../bridge/gateway.dart';
 import '../bridge/models_view.dart';
 
@@ -79,14 +80,14 @@ Future<void> applyChatSetup(
         reasoningEffort: model.reasoningEffort,
       );
     } on RequestException catch (e) {
-      onError?.call('模型切换失败：${e.message}');
+      onError?.call(L10n.tr('chatui.s60', {'error': e.message}));
     }
   }
   if (permission != null) {
     try {
       await gateway.setPermission(sessionId, permission);
     } on RequestException catch (e) {
-      onError?.call('权限档位切换失败：${e.message}');
+      onError?.call(L10n.tr('chatui.s61', {'error': e.message}));
     }
   }
   if (plan != null) {
@@ -101,11 +102,11 @@ Future<void> applyChatSetup(
       if (kind == 'error') {
         final text = result is Map && result['text'] is String
             ? result['text'] as String
-            : '命令执行失败';
-        onError?.call('计划模式设置失败：$text');
+            : L10n.tr('chatui.s62');
+        onError?.call(L10n.tr('chatui.s63', {'text': text}));
       }
     } on RequestException catch (e) {
-      onError?.call('计划模式设置失败：${e.message}');
+      onError?.call(L10n.tr('chatui.s64', {'error': e.message}));
     }
   }
 }

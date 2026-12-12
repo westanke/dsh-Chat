@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../bridge/models.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'session_groups.dart';
 import 'sessions_drawer_item.dart';
 
@@ -51,7 +52,7 @@ class DrawerOrgHeader extends StatelessWidget {
             ),
           ),
           Text(
-            '$count 条',
+            L10n.tr('sessions.s86', {'count': count}),
             style: DsTypography.caption.copyWith(color: colors.labelTertiary),
           ),
         ],
@@ -88,7 +89,12 @@ class DrawerGroupHeader extends StatelessWidget {
         ),
         if (group.collapsible)
           Text(
-            '${group.count} 条 · ${expanded ? '收起' : '展开'}',
+            L10n.tr('sessions.s87', {
+              'count': group.count,
+              'action': expanded
+                  ? L10n.tr('chatui.s88')
+                  : L10n.tr('sessions.s87b'),
+            }),
             style: DsTypography.caption.copyWith(color: colors.labelTertiary),
           )
         else
@@ -159,7 +165,7 @@ class SessionOrgRow extends StatelessWidget {
             bottom: 0,
             child: Center(
               child: Semantics(
-                label: '未读',
+                label: L10n.tr('sessions.s88'),
                 child: Container(
                   width: DsSpacing.drawerStatusDot,
                   height: DsSpacing.drawerStatusDot,
@@ -221,14 +227,14 @@ class DrawerSelectionBar extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              '已选 $count 项',
+              L10n.tr('sessions.s89', {'count': count}),
               style: DsTypography.small.copyWith(color: colors.labelSecondary),
             ),
           ),
           TextButton(
             onPressed: busy ? null : onCancel,
             child: Text(
-              '取消',
+              L10n.tr('sessions.s15'),
               style: DsTypography.small.copyWith(color: colors.labelSecondary),
             ),
           ),
@@ -239,7 +245,11 @@ class DrawerSelectionBar extends StatelessWidget {
               foregroundColor: colors.onBrand,
             ),
             onPressed: count == 0 || busy ? null : onArchive,
-            child: Text(busy ? '归档中…' : '归档 $count 项'),
+            child: Text(
+              busy
+                  ? L10n.tr('sessions.s90')
+                  : L10n.tr('sessions.s91', {'count': count}),
+            ),
           ),
         ],
       ),

@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/app_settings.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'chat_state.dart';
 import 'projection_sheets.dart';
 import 'session_info_sheet.dart';
@@ -35,29 +36,26 @@ class SessionTab {
 List<SessionTab> sessionTabsOf({Future<void> Function()? onShare}) {
   return <SessionTab>[
     SessionTab(
-      label: '信息',
+      label: L10n.tr('sessions.s74'),
       icon: Icons.info_outline,
-      builder: (context, state, colors) => SessionInfoContent(
-        state: state,
-        colors: colors,
-        onShare: onShare,
-      ),
+      builder: (context, state, colors) =>
+          SessionInfoContent(state: state, colors: colors, onShare: onShare),
     ),
     SessionTab(
-      label: '统计',
+      label: L10n.tr('sessions.s75'),
       icon: Icons.bar_chart,
       builder: (context, state, colors) =>
           StatsBody(state: state, colors: colors),
     ),
     SessionTab(
-      label: '轨迹',
+      label: L10n.tr('sessions.s76'),
       icon: Icons.timeline,
       builder: (context, state, colors) =>
           TrajectoryBody(state: state, colors: colors),
     ),
     if (appSettings.codeWorkView)
       SessionTab(
-        label: '代码',
+        label: L10n.tr('sessions.s77'),
         icon: Icons.difference_outlined,
         builder: (context, state, colors) =>
             WorkViewContent(state: state, colors: colors),
@@ -191,11 +189,7 @@ class _SessionTabsSheetState extends State<SessionTabsSheet> {
                     DsSpacing.screenPad,
                     DsSpacing.screenPad,
                   ),
-                  child: widget.tabs[i].builder(
-                    context,
-                    widget.state,
-                    c,
-                  ),
+                  child: widget.tabs[i].builder(context, widget.state, c),
                 ),
               ),
             ),
@@ -366,8 +360,7 @@ class _TabBarState extends State<_TabBar> {
                               maxLines: 1,
                               overflow: TextOverflow.clip,
                               style: DsTypography.smallStrong.copyWith(
-                                color:
-                                    on ? c.chipSelectedFg : c.labelSecondary,
+                                color: on ? c.chipSelectedFg : c.labelSecondary,
                               ),
                             ),
                           ),
@@ -384,7 +377,6 @@ class _TabBarState extends State<_TabBar> {
     );
   }
 }
-
 
 /// 底部弹层的右滑关闭兜底：PageView 会吃掉横向手势，这里用原始指针
 /// 判断「向右滑超过 100px」后直接 pop。

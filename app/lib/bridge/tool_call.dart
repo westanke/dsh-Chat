@@ -8,6 +8,8 @@ library;
 
 import 'dart:convert';
 
+import '../design/l10n.dart';
+
 /// 一次工具调用（`tool/call` + `tool/result` 按 callId 合并后的展示形态）。
 class ToolCallInfo {
   const ToolCallInfo({
@@ -68,55 +70,55 @@ class ToolCallInfo {
 /// 内核的 `tool/call` 没有结构化 summary 字段（已逐条核实），只能按工具名与
 /// 参数近似还原；`run_code` 的 arguments 里会内嵌 `tools.bash` 等名字，扫一遍即可
 /// 得到「运行了代码，执行了命令」这类组合。
-const List<(String, String)> innerToolActions = [
-  ('tools.edit', '修改了文件'),
-  ('tools.write', '已写入文件'),
-  ('tools.read', '读取了文件'),
-  ('tools.bash', '执行了命令'),
-  ('tools.grep', '搜索了内容'),
-  ('tools.glob', '搜索了文件'),
+final List<(String, String)> innerToolActions = [
+  ('tools.edit', L10n.tr('bridge-core.s204')),
+  ('tools.write', L10n.tr('bridge-core.s205')),
+  ('tools.read', L10n.tr('bridge-core.s206')),
+  ('tools.bash', L10n.tr('bridge-core.s207')),
+  ('tools.grep', L10n.tr('bridge-core.s208')),
+  ('tools.glob', L10n.tr('bridge-core.s209')),
 ];
 
-const Map<String, String> toolPhraseByName = {
-  'bash': '执行了命令',
-  'pwsh': '执行了命令',
-  'read': '读取了文件',
-  'read_image': '读取了图片',
-  'write': '已写入文件',
-  'edit': '修改了文件',
-  'grep': '搜索了内容',
-  'glob': '搜索了文件',
-  'web_fetch': '已访问网页',
-  'web_search': '已搜索网页',
-  'memory': '记录了记忆',
-  'job_output': '查看了任务输出',
-  'job_kill': '停止了任务',
-  'adb_ui': '检查了手机界面',
-  'working_directory': '切换了工作目录',
-  'todo_write': '更新了任务清单',
-  'wait_agent': '等待了子任务',
-  'update_goal': '更新了目标',
-  'compress': '压缩了上下文',
-  'workflow': '编排了子任务',
-  'send_message': '发送了消息',
-  'lead': '调度了团队',
-  'skill': '调用了技能',
-  'schedule_create': '创建了定时任务',
-  'schedule_list': '查看了定时任务',
-  'schedule_delete': '删除了定时任务',
-  'schedule_update': '修改了定时任务',
-  'team_task_create': '创建了团队任务',
-  'team_task_list': '查看了团队任务',
-  'team_task_get': '查看了任务详情',
-  'team_task_update': '更新了团队任务',
-  'subagent': '派出了子任务',
-  'ask_user_question': '向用户提问',
+final Map<String, String> toolPhraseByName = {
+  'bash': L10n.tr('bridge-core.s207'),
+  'pwsh': L10n.tr('bridge-core.s207'),
+  'read': L10n.tr('bridge-core.s206'),
+  'read_image': L10n.tr('bridge-core.s210'),
+  'write': L10n.tr('bridge-core.s205'),
+  'edit': L10n.tr('bridge-core.s204'),
+  'grep': L10n.tr('bridge-core.s208'),
+  'glob': L10n.tr('bridge-core.s209'),
+  'web_fetch': L10n.tr('bridge-core.s211'),
+  'web_search': L10n.tr('bridge-core.s212'),
+  'memory': L10n.tr('bridge-core.s213'),
+  'job_output': L10n.tr('bridge-core.s214'),
+  'job_kill': L10n.tr('bridge-core.s215'),
+  'adb_ui': L10n.tr('bridge-core.s216'),
+  'working_directory': L10n.tr('bridge-core.s217'),
+  'todo_write': L10n.tr('bridge-core.s218'),
+  'wait_agent': L10n.tr('bridge-core.s219'),
+  'update_goal': L10n.tr('bridge-core.s220'),
+  'compress': L10n.tr('bridge-core.s221'),
+  'workflow': L10n.tr('bridge-core.s222'),
+  'send_message': L10n.tr('bridge-core.s223'),
+  'lead': L10n.tr('bridge-core.s224'),
+  'skill': L10n.tr('bridge-core.s225'),
+  'schedule_create': L10n.tr('bridge-core.s226'),
+  'schedule_list': L10n.tr('bridge-core.s227'),
+  'schedule_delete': L10n.tr('bridge-core.s228'),
+  'schedule_update': L10n.tr('bridge-core.s229'),
+  'team_task_create': L10n.tr('bridge-core.s230'),
+  'team_task_list': L10n.tr('bridge-core.s231'),
+  'team_task_get': L10n.tr('bridge-core.s232'),
+  'team_task_update': L10n.tr('bridge-core.s233'),
+  'subagent': L10n.tr('bridge-core.s234'),
+  'ask_user_question': L10n.tr('bridge-core.s235'),
 };
 
 List<String> toolPhrases(String name, String? arguments) {
   final raw = arguments ?? '';
   if (name == 'run_code') {
-    final out = <String>['运行了代码'];
+    final out = <String>[L10n.tr('bridge-core.s236')];
     for (final (needle, phrase) in innerToolActions) {
       if (raw.contains(needle) && !out.contains(phrase)) out.add(phrase);
     }
@@ -125,9 +127,13 @@ List<String> toolPhrases(String name, String? arguments) {
   final byName = toolPhraseByName[name];
   if (byName != null) return [byName];
   if (name.startsWith('mcp__')) {
-    return ['调用了 ${name.substring(5).replaceAll('__', ' · ')}'];
+    return [
+      L10n.tr('bridge-core.s237', {
+        'name': name.substring(5).replaceAll('__', ' · '),
+      }),
+    ];
   }
-  return [name.isEmpty ? '工具' : name];
+  return [name.isEmpty ? L10n.tr('bridge-core.s238') : name];
 }
 
 /// 从 arguments JSON 里挑一个最能说明「在干什么」的字段首行。
@@ -183,7 +189,7 @@ String? toolResultText(dynamic content) {
     }
   }
   var out = buf.toString().trim();
-  if (out.isEmpty && hasImage) out = '[图片]';
+  if (out.isEmpty && hasImage) out = L10n.tr('bridge-core.s239');
   return out.isEmpty ? null : out;
 }
 

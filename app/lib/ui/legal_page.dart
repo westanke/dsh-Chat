@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'legal_docs.dart';
 import 'window_class.dart';
 
@@ -22,16 +23,16 @@ class LegalPage extends StatelessWidget {
   final DsColors colors;
 
   String get _title => switch (kind) {
-        LegalDocKind.privacy => '隐私政策',
-        LegalDocKind.agreement => '用户协议',
-        LegalDocKind.report => '投诉与举报',
-      };
+    LegalDocKind.privacy => L10n.tr('settings.s165'),
+    LegalDocKind.agreement => L10n.tr('settings.s166'),
+    LegalDocKind.report => L10n.tr('settings.s167'),
+  };
 
   String get _body => switch (kind) {
-        LegalDocKind.privacy => kPrivacyPolicy,
-        LegalDocKind.agreement => kUserAgreement,
-        LegalDocKind.report => kReportGuide,
-      };
+    LegalDocKind.privacy => kPrivacyPolicy,
+    LegalDocKind.agreement => kUserAgreement,
+    LegalDocKind.report => kReportGuide,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -76,14 +77,14 @@ class LegalPage extends StatelessWidget {
                         _linkButton(
                           context,
                           c,
-                          label: '打开举报受理页',
+                          label: L10n.tr('settings.s168'),
                           icon: Icons.open_in_new,
                           uri: kIssuesUrl,
                         ),
                         _linkButton(
                           context,
                           c,
-                          label: '发送举报邮件',
+                          label: L10n.tr('settings.s169'),
                           icon: Icons.mail_outline,
                           uri: _reportMailUri(),
                         ),
@@ -92,7 +93,7 @@ class LegalPage extends StatelessWidget {
                   ],
                   const SizedBox(height: 28),
                   Text(
-                    '版本 $kLegalVersion',
+                    L10n.tr('settings.s170', {'version': kLegalVersion}),
                     style: DsTypography.caption.copyWith(
                       color: c.labelTertiary,
                     ),
@@ -107,12 +108,11 @@ class LegalPage extends StatelessWidget {
   }
 
   /// mailto 里的中文主题要让 Uri 自己编码，手拼字符串可能带非法字符。
-  static String _reportMailUri() =>
-      Uri(
-        scheme: 'mailto',
-        path: kContactEmail,
-        queryParameters: const {'subject': '举报'},
-      ).toString();
+  static String _reportMailUri() => Uri(
+    scheme: 'mailto',
+    path: kContactEmail,
+    queryParameters: {'subject': L10n.tr('settings.s171')},
+  ).toString();
 
   /// 举报页的直达按钮：审核员/用户不用手抄链接；打不开就退回剪贴板。
   Widget _linkButton(
@@ -131,15 +131,11 @@ class LegalPage extends StatelessWidget {
         if (ok || !context.mounted) return;
         await Clipboard.setData(ClipboardData(text: uri));
         if (!context.mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('已复制地址，请用浏览器或邮件应用打开')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(L10n.tr('settings.s172'))));
       },
       icon: Icon(icon, size: 18, color: c.brand),
-      label: Text(
-        label,
-        style: DsTypography.small.copyWith(color: c.brand),
-      ),
+      label: Text(label, style: DsTypography.small.copyWith(color: c.brand)),
     );
   }
 }

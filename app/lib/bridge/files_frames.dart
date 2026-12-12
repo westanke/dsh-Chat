@@ -35,6 +35,7 @@ library;
 
 import 'dart:convert';
 
+import '../design/l10n.dart';
 import 'capabilities.dart';
 import 'files_models.dart';
 import 'files_transfer.dart';
@@ -61,14 +62,10 @@ extension FileFrames on GatewayClient {
     String? expectedSha256,
     bool createParents = false,
   }) async {
-    _requireCapability(DsCapabilities.fileWrite, '写文件');
-    _requireFrame('file-write', '写文件');
+    _requireCapability(DsCapabilities.fileWrite, L10n.tr('bridge-core.s78'));
+    _requireFrame('file-write', L10n.tr('bridge-core.s78'));
     final encoded = base64.encode(bytes);
-    _checkBase64Frame(
-      encoded.length,
-      'file-write',
-      '协议没有分块根写帧：大文件请改用会话附件分块上传（openUpload）',
-    );
+    _checkBase64Frame(encoded.length, 'file-write', L10n.tr('bridge-core.s79'));
     final r = await request('file-write', {
       'rootId': ?rootId,
       'path': path,
@@ -85,8 +82,8 @@ extension FileFrames on GatewayClient {
     required String from,
     required String to,
   }) async {
-    _requireCapability(DsCapabilities.fileWrite, '文件改名');
-    _requireFrame('file-rename', '文件改名');
+    _requireCapability(DsCapabilities.fileWrite, L10n.tr('bridge-core.s80'));
+    _requireFrame('file-rename', L10n.tr('bridge-core.s80'));
     final r = await request('file-rename', {
       'rootId': ?rootId,
       'from': from,
@@ -100,22 +97,17 @@ extension FileFrames on GatewayClient {
     String? rootId,
     required String path,
   }) async {
-    _requireCapability(DsCapabilities.fileWrite, '删除文件');
-    _requireFrame('file-delete', '删除文件');
-    final r = await request('file-delete', {
-      'rootId': ?rootId,
-      'path': path,
-    });
+    _requireCapability(DsCapabilities.fileWrite, L10n.tr('bridge-core.s81'));
+    _requireFrame('file-delete', L10n.tr('bridge-core.s81'));
+    final r = await request('file-delete', {'rootId': ?rootId, 'path': path});
     return FileDeleteResult.fromJson(r);
   }
 
   /// 列回收站（`ws-files.ts:340-366`）；[limit] 缺省 200，桥上限 500。
   Future<TrashList> listTrash({int? limit}) async {
-    _requireCapability(DsCapabilities.fileTrash, '回收站');
-    _requireFrame('trash-list', '回收站');
-    return TrashList.fromJson(
-      await request('trash-list', {'limit': ?limit}),
-    );
+    _requireCapability(DsCapabilities.fileTrash, L10n.tr('bridge-core.s82'));
+    _requireFrame('trash-list', L10n.tr('bridge-core.s82'));
+    return TrashList.fromJson(await request('trash-list', {'limit': ?limit}));
   }
 
   /// 恢复（`ws-files.ts:368-410`）；[overwrite] false 且目标已存在 → 409。
@@ -123,8 +115,8 @@ extension FileFrames on GatewayClient {
     String trashId, {
     bool overwrite = false,
   }) async {
-    _requireCapability(DsCapabilities.fileTrash, '恢复回收站文件');
-    _requireFrame('trash-restore', '恢复回收站文件');
+    _requireCapability(DsCapabilities.fileTrash, L10n.tr('bridge-core.s83'));
+    _requireFrame('trash-restore', L10n.tr('bridge-core.s83'));
     return TrashRestoreResult.fromJson(
       await request('trash-restore', {
         'trashId': trashId,
@@ -138,8 +130,8 @@ extension FileFrames on GatewayClient {
     required String sessionId,
     required String path,
   }) async {
-    _requireCapability(DsCapabilities.fileBrowse, '读取会话文件');
-    _requireFrame('file-resolve', '读取会话文件');
+    _requireCapability(DsCapabilities.fileBrowse, L10n.tr('bridge-core.s84'));
+    _requireFrame('file-resolve', L10n.tr('bridge-core.s84'));
     return FileResolveResult.fromJson(
       await request('file-resolve', {'sessionId': sessionId, 'path': path}),
     );
@@ -150,8 +142,8 @@ extension FileFrames on GatewayClient {
     required String sessionId,
     required String path,
   }) async {
-    _requireCapability(DsCapabilities.fileBrowse, '下载文件');
-    _requireFrame('file-download-open', '下载文件');
+    _requireCapability(DsCapabilities.fileBrowse, L10n.tr('bridge-core.s85'));
+    _requireFrame('file-download-open', L10n.tr('bridge-core.s85'));
     return DownloadOpenResult.fromJson(
       await request('file-download-open', {
         'sessionId': sessionId,
@@ -176,10 +168,10 @@ extension FileFrames on GatewayClient {
     required int offset,
     bool? binary,
   }) async {
-    _requireCapability(DsCapabilities.fileBrowse, '下载文件');
-    _requireFrame('file-download-read', '下载文件');
+    _requireCapability(DsCapabilities.fileBrowse, L10n.tr('bridge-core.s85'));
+    _requireFrame('file-download-read', L10n.tr('bridge-core.s85'));
     if (offset < 0) {
-      throw ArgumentError.value(offset, 'offset', '下载偏移不能为负');
+      throw ArgumentError.value(offset, 'offset', L10n.tr('bridge-core.s86'));
     }
     final useBinary = binary ?? hasCapability(DsCapabilities.binaryFraming);
     final chunk = fileFrames.expectDownloadChunk(transferId, offset);
@@ -197,15 +189,15 @@ extension FileFrames on GatewayClient {
     }
     if (!sent) {
       fileFrames.abandonDownload(transferId);
-      throw RequestException('NOT_CONNECTED', '连接未建立，file-download-read 发送失败');
+      throw RequestException('NOT_CONNECTED', L10n.tr('bridge-core.s87'));
     }
     return chunk;
   }
 
   /// 取消下载（`ws-file-transfer.ts:560-590`）；幂等，作废同 transfer 的等待。
   Future<void> cancelDownload(String transferId) async {
-    _requireCapability(DsCapabilities.fileBrowse, '取消下载');
-    _requireFrame('file-download-cancel', '取消下载');
+    _requireCapability(DsCapabilities.fileBrowse, L10n.tr('bridge-core.s88'));
+    _requireFrame('file-download-cancel', L10n.tr('bridge-core.s88'));
     fileFrames.abandonDownload(transferId);
     await request('file-download-cancel', {'transferId': transferId});
   }
@@ -222,10 +214,13 @@ extension FileFrames on GatewayClient {
     required int size,
     required String sha256,
   }) async {
-    _requireCapability(DsCapabilities.attachmentChunkedUpload, '附件上传');
-    _requireFrame('file-upload-open', '附件上传');
+    _requireCapability(
+      DsCapabilities.attachmentChunkedUpload,
+      L10n.tr('bridge-core.s89'),
+    );
+    _requireFrame('file-upload-open', L10n.tr('bridge-core.s89'));
     if (size < 0) {
-      throw ArgumentError.value(size, 'size', '上传大小不能为负');
+      throw ArgumentError.value(size, 'size', L10n.tr('bridge-core.s90'));
     }
     return UploadOpenResult.fromJson(
       await request('file-upload-open', {
@@ -252,25 +247,31 @@ extension FileFrames on GatewayClient {
     required List<int> bytes,
     int? chunkBytes,
   }) async {
-    _requireCapability(DsCapabilities.attachmentChunkedUpload, '附件上传');
-    _requireFrame('file-upload-chunk', '附件上传');
+    _requireCapability(
+      DsCapabilities.attachmentChunkedUpload,
+      L10n.tr('bridge-core.s89'),
+    );
+    _requireFrame('file-upload-chunk', L10n.tr('bridge-core.s89'));
     if (bytes.isEmpty) {
-      throw ArgumentError('上传块不能为空');
+      throw ArgumentError(L10n.tr('bridge-core.s91'));
     }
     if (offset < 0) {
-      throw ArgumentError.value(offset, 'offset', '上传偏移不能为负');
+      throw ArgumentError.value(offset, 'offset', L10n.tr('bridge-core.s92'));
     }
     if (chunkBytes != null && bytes.length > chunkBytes) {
       throw RequestException(
         'PAYLOAD_TOO_LARGE',
-        '单块 ${bytes.length} 字节超过桥声明的 chunkBytes=$chunkBytes',
+        L10n.tr('bridge-core.s93', {
+          'bytes': bytes.length,
+          'chunk': chunkBytes,
+        }),
       );
     }
     final encoded = base64.encode(bytes);
     _checkBase64Frame(
       encoded.length,
       'file-upload-chunk',
-      '请按桥下发的 chunkBytes 切块；二进制上传块等待 GatewayClient 暴露发送 API',
+      L10n.tr('bridge-core.s94'),
     );
     final ack = fileFrames.expectUploadAccepted(uploadId);
     bool sent;
@@ -287,15 +288,18 @@ extension FileFrames on GatewayClient {
     }
     if (!sent) {
       fileFrames.abandonUpload(uploadId);
-      throw RequestException('NOT_CONNECTED', '连接未建立，file-upload-chunk 发送失败');
+      throw RequestException('NOT_CONNECTED', L10n.tr('bridge-core.s95'));
     }
     return ack;
   }
 
   /// 完成上传（`ws-file-transfer.ts:728-815`），返回附件回执。
   Future<UploadCompleted> finishUpload(String uploadId) async {
-    _requireCapability(DsCapabilities.attachmentChunkedUpload, '附件上传');
-    _requireFrame('file-upload-finish', '附件上传');
+    _requireCapability(
+      DsCapabilities.attachmentChunkedUpload,
+      L10n.tr('bridge-core.s89'),
+    );
+    _requireFrame('file-upload-finish', L10n.tr('bridge-core.s89'));
     return UploadCompleted.fromJson(
       await request('file-upload-finish', {'uploadId': uploadId}),
     );
@@ -303,8 +307,11 @@ extension FileFrames on GatewayClient {
 
   /// 取消上传（`ws-file-transfer.ts:817-840`）；幂等。
   Future<void> cancelUpload(String uploadId) async {
-    _requireCapability(DsCapabilities.attachmentChunkedUpload, '取消上传');
-    _requireFrame('file-upload-cancel', '取消上传');
+    _requireCapability(
+      DsCapabilities.attachmentChunkedUpload,
+      L10n.tr('bridge-core.s96'),
+    );
+    _requireFrame('file-upload-cancel', L10n.tr('bridge-core.s96'));
     fileFrames.abandonUpload(uploadId);
     await request('file-upload-cancel', {'uploadId': uploadId});
   }
@@ -314,8 +321,11 @@ extension FileFrames on GatewayClient {
   /// 已结束结果保留 2 分钟且按设备归属（重连可查）；未知/过期 →
   /// `file-upload-not-found`。`state:'uploading'` 只可能出现在原连接上。
   Future<UploadStatus> uploadStatus(String uploadId) async {
-    _requireCapability(DsCapabilities.attachmentChunkedUpload, '查询上传状态');
-    _requireFrame('file-upload-status', '查询上传状态');
+    _requireCapability(
+      DsCapabilities.attachmentChunkedUpload,
+      L10n.tr('bridge-core.s97'),
+    );
+    _requireFrame('file-upload-status', L10n.tr('bridge-core.s97'));
     return UploadStatus.fromJson(
       await request('file-upload-status', {'uploadId': uploadId}),
     );
@@ -334,9 +344,9 @@ extension FileFrames on GatewayClient {
     required List<int> bytes,
     String? name,
   }) async {
-    _requireFrame('attachment', '发送附件');
+    _requireFrame('attachment', L10n.tr('bridge-core.s98'));
     final encoded = base64.encode(bytes);
-    _checkBase64Frame(encoded.length, 'attachment', '大文件请改用 openUpload 分块上传');
+    _checkBase64Frame(encoded.length, 'attachment', L10n.tr('bridge-core.s99'));
     final r = await request('attachment', {
       'sessionId': sessionId,
       'data': encoded,
@@ -351,14 +361,20 @@ extension FileFrames on GatewayClient {
 
   void _requireCapability(String bit, String feature) {
     if (!hasCapability(bit)) {
-      throw RequestException('NOT_SUPPORTED', '$feature需要更新主机');
+      throw RequestException(
+        'NOT_SUPPORTED',
+        L10n.tr('bridge-core.s100', {'feature': feature}),
+      );
     }
   }
 
   /// hello 的 `frames` 表为空 = 老桥没声明帧面，不能据此判死；非空才校验。
   void _requireFrame(String type, String feature) {
     if (supportedFrames.isNotEmpty && !hasFrame(type)) {
-      throw RequestException('NOT_SUPPORTED', '$feature需要更新主机');
+      throw RequestException(
+        'NOT_SUPPORTED',
+        L10n.tr('bridge-core.s100', {'feature': feature}),
+      );
     }
   }
 
@@ -369,8 +385,12 @@ extension FileFrames on GatewayClient {
     if (projected > frameLimitBytes) {
       throw RequestException(
         'PAYLOAD_TOO_LARGE',
-        '$feature 载荷 base64 后约 $projected 字节，超过本连接单帧上限 '
-            '${frameLimitText(frameLimitBytes)}；$hint',
+        L10n.tr('bridge-core.s101', {
+          'feature': feature,
+          'projected': projected,
+          'limit': frameLimitText(frameLimitBytes),
+          'hint': hint,
+        }),
       );
     }
   }

@@ -22,6 +22,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 
 /// 官方表格块：banner（表格 + 复制/下载/展开）+ 表头 + 数据行。
 class DsTable extends StatelessWidget {
@@ -174,7 +175,7 @@ class _Banner extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              '表格',
+              L10n.tr('chatrender.s4'),
               style: DsTypography.codeBlockLabel.copyWith(color: color),
             ),
           ),

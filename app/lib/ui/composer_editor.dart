@@ -77,19 +77,24 @@ class _LongEditorSheetState extends State<_LongEditorSheet> {
               child: Row(
                 children: [
                   Text(
-                    '编辑消息',
+                    L10n.tr('composer.s20'),
                     style: DsTypography.baseStrong.copyWith(
                       color: c.labelPrimary,
                     ),
                   ),
                   const Spacer(),
                   Text(
-                    '${_controller.text.runes.length} 字',
+                    L10n.tr('composer.s21', {
+                      'count': _controller.text.runes.length,
+                    }),
                     style: DsTypography.caption.copyWith(
                       color: c.labelTertiary,
                     ),
                   ),
-                  TextButton(onPressed: _done, child: const Text('完成')),
+                  TextButton(
+                    onPressed: _done,
+                    child: Text(L10n.tr('composer.s22')),
+                  ),
                 ],
               ),
             ),
@@ -112,7 +117,7 @@ class _LongEditorSheetState extends State<_LongEditorSheet> {
                   ),
                   cursorColor: c.brand,
                   decoration: InputDecoration(
-                    hintText: '编辑消息…',
+                    hintText: L10n.tr('composer.s23'),
                     hintStyle: DsTypography.inputPlaceholder.copyWith(
                       color: c.inputHintText,
                     ),

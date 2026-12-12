@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../bridge/models.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'chat_state.dart';
 import 'session_search.dart';
 import 'sessions_drawer_item.dart';
@@ -22,7 +23,9 @@ List<Widget> buildContentSearchSection({
   required ChatState state,
   required VoidCallback onOpen,
 }) {
-  final titleStyle = DsTypography.caption.copyWith(color: colors.drawerGroupLabel);
+  final titleStyle = DsTypography.caption.copyWith(
+    color: colors.drawerGroupLabel,
+  );
 
   Widget note(String text) => Padding(
     padding: const EdgeInsets.fromLTRB(
@@ -49,7 +52,9 @@ List<Widget> buildContentSearchSection({
       SessionsDrawerItem(
         session: session ?? _placeholderSession(hit),
         selected: hit.sessionId == state.sessionId,
-        badge: session == null ? '已归档' : '正文',
+        badge: session == null
+            ? L10n.tr('sessions.s78')
+            : L10n.tr('sessions.s79'),
         colors: colors,
         onTap: session == null
             ? null
@@ -63,10 +68,12 @@ List<Widget> buildContentSearchSection({
   }
 
   final status = switch (content) {
-    _ when content.busy => '搜索中…',
-    _ when content.error != null => '搜索不可用：${content.error}',
-    _ when content.hits.isEmpty => '没有匹配',
-    _ => '${seen.length} 个会话',
+    _ when content.busy => L10n.tr('sessions.s80'),
+    _ when content.error != null => L10n.tr('sessions.s81', {
+      'error': content.error,
+    }),
+    _ when content.hits.isEmpty => L10n.tr('sessions.s82'),
+    _ => L10n.tr('sessions.s83', {'count': seen.length}),
   };
 
   return [
@@ -79,7 +86,7 @@ List<Widget> buildContentSearchSection({
       ),
       child: Row(
         children: [
-          Text('对话内容', style: titleStyle),
+          Text(L10n.tr('sessions.s84'), style: titleStyle),
           const SizedBox(width: DsSpacing.drawerSearchIconGap),
           Expanded(
             child: Text(
@@ -95,7 +102,7 @@ List<Widget> buildContentSearchSection({
     if (!content.busy && content.error == null) ...rows,
     // 空结果时的额外说明：本机部署关掉内核索引的话，这里永远是空的。
     if (!content.busy && content.error == null && content.hits.isEmpty)
-      note('只搜到正文里的词，标题匹配见下方分组。'),
+      note(L10n.tr('sessions.s85')),
   ];
 }
 

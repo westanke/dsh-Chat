@@ -19,6 +19,7 @@ import '../bridge/dlog.dart';
 import '../bridge/gateway.dart';
 import '../bridge/media.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'file_actions.dart';
 import 'media_player.dart';
 
@@ -104,7 +105,7 @@ class _FullscreenAudioPageState extends State<FullscreenAudioPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = '音频打不开';
+        _error = L10n.tr('chatrender.s1');
       });
     }
   }
@@ -168,12 +169,15 @@ class _FullscreenAudioPageState extends State<FullscreenAudioPage> {
                     ),
                     const SizedBox(height: DsSpacing.mediaGap),
                     Text(
-                      _error ?? '音频打不开',
+                      _error ?? L10n.tr('chatrender.s1'),
                       textAlign: TextAlign.center,
                       style: DsTypography.base.copyWith(color: colors.link),
                     ),
                     const SizedBox(height: DsSpacing.mediaGap),
-                    TextButton(onPressed: _start, child: const Text('重试')),
+                    TextButton(
+                      onPressed: _start,
+                      child: Text(L10n.tr('chatrender.s2')),
+                    ),
                   ],
                 )
               else ...[
@@ -202,7 +206,8 @@ class _FullscreenAudioPageState extends State<FullscreenAudioPage> {
                 ),
                 const SizedBox(height: DsSpacing.mediaGap),
                 Text(
-                  '音频 · ${controller.value.isPlaying ? '正在播放' : '已暂停'}',
+                  '${L10n.tr('chatrender.s3')}'
+                  '${controller.value.isPlaying ? '正在播放' : '已暂停'}',
                   style: DsTypography.caption.copyWith(
                     color: colors.labelTertiary,
                   ),

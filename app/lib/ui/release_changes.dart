@@ -7,6 +7,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 
 /// 变更清单区块：标题 + 逐条要点（最多 [maxItems] 条）。
 class ReleaseChangesSection extends StatelessWidget {
@@ -31,7 +32,7 @@ class ReleaseChangesSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '本次更新',
+          L10n.tr('settings.s59'),
           style: DsTypography.smallStrong.copyWith(color: c.labelSecondary),
         ),
         const SizedBox(height: 6),
@@ -55,7 +56,9 @@ class ReleaseChangesSection extends StatelessWidget {
                 Expanded(
                   child: Text(
                     item,
-                    style: DsTypography.caption.copyWith(color: c.labelTertiary),
+                    style: DsTypography.caption.copyWith(
+                      color: c.labelTertiary,
+                    ),
                   ),
                 ),
               ],

@@ -110,7 +110,7 @@ class _ComposerSpeechKeysState extends State<_ComposerSpeechKeys> {
         return;
       }
       if (text.isEmpty) {
-        _snack(speech.error ?? '没有识别到语音');
+        _snack(speech.error ?? L10n.tr('composer.s72'));
         return;
       }
       widget.onInsert(text);
@@ -142,7 +142,9 @@ class _ComposerSpeechKeysState extends State<_ComposerSpeechKeys> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Tooltip(
-          message: speech.recording ? '结束录音并转写' : '语音输入',
+          message: speech.recording
+              ? L10n.tr('composer.s73')
+              : L10n.tr('composer.s74'),
           child: _RoundIconButton(
             colors: colors,
             filled: speech.recording,
@@ -159,7 +161,7 @@ class _ComposerSpeechKeysState extends State<_ComposerSpeechKeys> {
         if (speech.recording || speech.busy) ...[
           const SizedBox(width: 2),
           Tooltip(
-            message: '取消语音输入',
+            message: L10n.tr('composer.s75'),
             child: _RoundIconButton(
               colors: colors,
               filled: false,

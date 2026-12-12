@@ -62,18 +62,18 @@ class _BridgeVersionRowState extends State<_BridgeVersionRow> {
   @override
   Widget build(BuildContext context) {
     final c = widget.colors;
-    final running = _running ?? '未知';
-    final latest = _latest ?? '未知';
+    final running = _running ?? L10n.tr('settings.s207');
+    final latest = _latest ?? L10n.tr('settings.s207');
     final subtitle = _outdated
-        ? '运行 $running · 已发布 $latest（主机上的桥可更新）'
-        : '运行 $running · 已发布 $latest';
+        ? L10n.tr('settings.s208', {'running': running, 'latest': latest})
+        : L10n.tr('settings.s209', {'running': running, 'latest': latest});
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _InfoRow(
           colors: c,
           icon: Icons.cable_outlined,
-          title: '桥版本',
+          title: L10n.tr('settings.s210'),
           subtitle: subtitle,
         ),
         if (_outdated)
@@ -84,8 +84,12 @@ class _BridgeVersionRowState extends State<_BridgeVersionRow> {
             ),
             child: _WarningBanner(
               colors: c,
-              text: '主机上的桥已发布 $latest，当前运行 $running，'
-                  '建议在主机端更新 dsh-remote-bridge 后再使用。',
+              text:
+                  L10n.tr('settings.s211', {
+                    'latest': latest,
+                    'running': running,
+                  }) +
+                  L10n.tr('settings.s212'),
             ),
           ),
         Padding(
@@ -96,8 +100,10 @@ class _BridgeVersionRowState extends State<_BridgeVersionRow> {
           child: _ActionRow(
             colors: c,
             icon: Icons.refresh_outlined,
-            title: _loading ? '检查中…' : '重新检查桥版本',
-            subtitle: '读取 healthz 与发布渠道的最新版本',
+            title: _loading
+                ? L10n.tr('settings.s213')
+                : L10n.tr('settings.s214'),
+            subtitle: L10n.tr('settings.s215'),
             onTap: _loading ? () {} : _load,
           ),
         ),

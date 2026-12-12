@@ -5,6 +5,7 @@
 /// ChatMessage（聊天 UI 消息）/ HistoryPage（历史响应 + fromEvents 装配器）。
 library;
 
+import '../design/l10n.dart';
 import 'content.dart';
 import 'media.dart';
 import 'tool_call.dart';
@@ -98,9 +99,9 @@ class ModelRetryInfo {
 
   /// 状态标签（对应内核 message.retry.* 的 label 选词）。
   String get label {
-    if (started) return '已重试模型请求';
-    if (cancelled) return '模型请求重试已取消';
-    return '正在重试模型请求';
+    if (started) return L10n.tr('bridge-core.s178');
+    if (cancelled) return L10n.tr('bridge-core.s179');
+    return L10n.tr('bridge-core.s180');
   }
 
   /// 分母：内核给了最大次数就用，否则用当前次数（always 模式无上限）。
@@ -201,7 +202,7 @@ class ChatMessage {
     return span > 0 ? span : null;
   }
 
-  /// 组头短语：去重后按出现顺序取前三个，用「，」连接。
+  /// 组头短语：去重后按出现顺序取前三个，用逗号连接（跟随界面语言）。
   String get phraseText {
     final out = <String>[];
     for (final t in toolCalls) {
@@ -209,9 +210,11 @@ class ChatMessage {
         if (!out.contains(p)) out.add(p);
       }
     }
-    if (out.isEmpty) return '思考中';
-    final head = out.take(3).join('，');
-    return out.length > 3 ? '$head 等' : head;
+    if (out.isEmpty) return L10n.tr('bridge-core.s181');
+    final head = out
+        .take(3)
+        .join(LocaleController.instance.isEnglish ? ', ' : '，');
+    return out.length > 3 ? L10n.tr('bridge-core.s182', {'head': head}) : head;
   }
 }
 
@@ -424,7 +427,7 @@ class HistoryPage {
                   ToolCallInfo(
                     callId: key,
                     name: 'thinking',
-                    phrases: const ['思考'],
+                    phrases: [L10n.tr('bridge-core.s183')],
                     summary: _thoughtSummary(thought),
                     resultText: thought,
                   ),

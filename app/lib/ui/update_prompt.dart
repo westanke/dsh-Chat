@@ -17,6 +17,7 @@ import '../bridge/platform.dart';
 import '../bridge/release_check.dart';
 import '../bridge/release_notes.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'release_changes.dart';
 
 /// 用户点过「稍后」的版本 tag；同 tag 不再打扰。
@@ -118,12 +119,14 @@ class UpdatePromptDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = colors;
     final size = latest.size;
-    final sizeText = size == null ? '' : ' · ${(size / 1048576).toStringAsFixed(1)}MB';
+    final sizeText = size == null
+        ? ''
+        : ' · ${(size / 1048576).toStringAsFixed(1)}MB';
     final notes = _shortNotes(latest.notes);
     return AlertDialog(
       backgroundColor: c.settingsSurface,
       title: Text(
-        '发现新版本 ${latest.tag}',
+        L10n.tr('ui-misc.s1', {'tag': latest.tag}),
         style: DsTypography.h4.copyWith(color: c.labelPrimary),
       ),
       content: SingleChildScrollView(
@@ -132,7 +135,11 @@ class UpdatePromptDialog extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '当前 ${localVersion.split('+').first} → ${latest.tag}$sizeText',
+              L10n.tr('ui-misc.s2', {
+                'version': localVersion.split('+').first,
+                'tag': latest.tag,
+                'size': sizeText,
+              }),
               style: DsTypography.small.copyWith(color: c.labelSecondary),
             ),
             if (notes.isNotEmpty) ...[
@@ -148,7 +155,7 @@ class UpdatePromptDialog extends StatelessWidget {
             ],
             const SizedBox(height: 10),
             Text(
-              '下载后会自动拉起安装；也可以稍后到「设置 → 检查更新」里再来一次。',
+              L10n.tr('ui-misc.s3'),
               style: DsTypography.caption.copyWith(color: c.labelTertiary),
             ),
           ],
@@ -158,14 +165,14 @@ class UpdatePromptDialog extends StatelessWidget {
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
           child: Text(
-            '稍后',
+            L10n.tr('ui-misc.s4'),
             style: DsTypography.small.copyWith(color: c.labelSecondary),
           ),
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(true),
           child: Text(
-            '下载更新',
+            L10n.tr('ui-misc.s5'),
             style: DsTypography.smallStrong.copyWith(color: c.brand),
           ),
         ),
@@ -202,7 +209,7 @@ class UpdateDownloadDialog extends StatefulWidget {
 
 class _UpdateDownloadDialogState extends State<UpdateDownloadDialog> {
   double? _pct;
-  String _status = '正在创建下载任务…';
+  String _status = L10n.tr('ui-misc.s6');
   bool _finished = false;
   bool _failed = false;
 
@@ -220,12 +227,12 @@ class _UpdateDownloadDialogState extends State<UpdateDownloadDialog> {
     if (!mounted) return;
     if (id <= 0) {
       setState(() {
-        _status = '下载任务创建失败，可稍后到设置页重试';
+        _status = L10n.tr('ui-misc.s7');
         _failed = true;
       });
       return;
     }
-    setState(() => _status = '下载中… 0%');
+    setState(() => _status = L10n.tr('ui-misc.s8'));
     while (mounted) {
       await Future<void>.delayed(const Duration(seconds: 1));
       if (!mounted) return;
@@ -233,7 +240,7 @@ class _UpdateDownloadDialogState extends State<UpdateDownloadDialog> {
       if (!mounted) return;
       if (st == null) {
         setState(() {
-          _status = '下载状态不可用（可在系统通知栏查看进度）';
+          _status = L10n.tr('ui-misc.s9');
           _failed = true;
         });
         return;
@@ -243,9 +250,7 @@ class _UpdateDownloadDialogState extends State<UpdateDownloadDialog> {
         final launched = await DshPlatform.installApk(id);
         if (!mounted) return;
         setState(() {
-          _status = launched
-              ? '下载完成，已拉起安装；若没弹出请点系统通知安装'
-              : '下载完成：可点系统通知安装';
+          _status = launched ? L10n.tr('ui-misc.s10') : L10n.tr('ui-misc.s11');
           _pct = 1;
           _finished = true;
         });
@@ -253,7 +258,7 @@ class _UpdateDownloadDialogState extends State<UpdateDownloadDialog> {
       }
       if (status == 16) {
         setState(() {
-          _status = '下载失败（网络或存储），可稍后重试';
+          _status = L10n.tr('ui-misc.s12');
           _failed = true;
         });
         return;
@@ -263,8 +268,8 @@ class _UpdateDownloadDialogState extends State<UpdateDownloadDialog> {
       setState(() {
         _pct = total > 0 ? (done / total).clamp(0.0, 1.0) : null;
         _status = total > 0
-            ? '下载中… ${(done * 100 ~/ total)}%'
-            : '下载中… ${done ~/ 1024}KB';
+            ? L10n.tr('ui-misc.s13', {'percent': done * 100 ~/ total})
+            : L10n.tr('ui-misc.s14', {'kb': done ~/ 1024});
       });
     }
   }
@@ -275,7 +280,9 @@ class _UpdateDownloadDialogState extends State<UpdateDownloadDialog> {
     return AlertDialog(
       backgroundColor: c.settingsSurface,
       title: Text(
-        _finished ? '下载完成' : '下载 ${widget.release.tag}',
+        _finished
+            ? L10n.tr('ui-misc.s15')
+            : L10n.tr('ui-misc.s16', {'tag': widget.release.tag}),
         style: DsTypography.h4.copyWith(color: c.labelPrimary),
       ),
       content: Column(
@@ -303,7 +310,9 @@ class _UpdateDownloadDialogState extends State<UpdateDownloadDialog> {
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: Text(
-            _finished || _failed ? '关闭' : '后台下载',
+            _finished || _failed
+                ? L10n.tr('ui-misc.s17')
+                : L10n.tr('ui-misc.s18'),
             style: DsTypography.smallStrong.copyWith(color: c.labelPrimary),
           ),
         ),

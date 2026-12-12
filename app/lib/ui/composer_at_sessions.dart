@@ -44,7 +44,7 @@ class _AtSessionPanel extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  '对话',
+                  L10n.tr('composer.s68'),
                   style: DsTypography.caption.copyWith(
                     color: colors.labelTertiary,
                   ),

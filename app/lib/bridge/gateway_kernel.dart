@@ -29,6 +29,7 @@ import 'package:flutter/foundation.dart';
 
 import 'dlog.dart';
 import 'gateway.dart';
+import '../design/l10n.dart';
 
 /// `kernel-endpoints` 里的一条：能调什么、要什么权限、接受哪些 wire 键。
 ///
@@ -75,7 +76,8 @@ class KernelEndpoint {
   final List<String> wires;
 
   @override
-  String toString() => 'KernelEndpoint($endpoint, $scope${stream ? ', stream' : ''})';
+  String toString() =>
+      'KernelEndpoint($endpoint, $scope${stream ? ', stream' : ''})';
 }
 
 /// `kernel-call-result` 的内容：成功带 `value`，失败带 `error{code,message}`。
@@ -83,7 +85,10 @@ class KernelEndpoint {
 /// `value` 形状由端点决定、**不做保证**（客户端必须容忍未知字段）；唯一的保留形状
 /// 是流式端点返回 `{frames: [...], truncated?}`。
 class KernelCallResult {
-  const KernelCallResult.ok(this.value) : ok = true, code = null, message = null;
+  const KernelCallResult.ok(this.value)
+    : ok = true,
+      code = null,
+      message = null;
 
   const KernelCallResult.failed(this.code, this.message)
     : ok = false,
@@ -113,7 +118,8 @@ class KernelCallResult {
   }
 
   @override
-  String toString() => ok ? 'KernelCallResult.ok($value)' : 'KernelCallResult($code: $message)';
+  String toString() =>
+      ok ? 'KernelCallResult.ok($value)' : 'KernelCallResult($code: $message)';
 }
 
 /// 在飞调用登记表（`callId` → 结算器）。
@@ -156,7 +162,9 @@ class KernelCallRegistry {
       if (completer.isCompleted) continue;
       // 先挂吞异常监听：没人 await 的 fire-and-forget 调用直接 completeError 会冒成
       // 未捕获异步异常（与 PendingRegistry.fail 同款处理）。
-      completer.future.catchError((Object _) => const KernelCallResult.failed('X', ''));
+      completer.future.catchError(
+        (Object _) => const KernelCallResult.failed('X', ''),
+      );
       completer.completeError(RequestException('NOT_CONNECTED', message));
     }
   }
@@ -196,9 +204,9 @@ extension GatewayKernel on GatewayClient {
   }) async {
     final id = callId ?? _newKernelCallId();
     if (kernelCallRegistry.contains(id)) {
-      return const KernelCallResult.failed(
+      return KernelCallResult.failed(
         'call/in-flight',
-        '同一个 callId 已有调用在飞行中',
+        L10n.tr('bridge-net.s67'),
       );
     }
     final completer = Completer<KernelCallResult>();
@@ -211,16 +219,19 @@ extension GatewayKernel on GatewayClient {
     });
     if (!sent) {
       kernelCallRegistry.take(id);
-      return const KernelCallResult.failed(
+      return KernelCallResult.failed(
         'NOT_CONNECTED',
-        '连接未建立，内核调用未发出',
+        L10n.tr('bridge-net.s68'),
       );
     }
     return completer.future.timeout(
       timeout,
       onTimeout: () {
         kernelCallRegistry.take(id);
-        return const KernelCallResult.failed('call/timeout', '内核调用超时');
+        return KernelCallResult.failed(
+          'call/timeout',
+          L10n.tr('bridge-net.s69'),
+        );
       },
     );
   }
@@ -261,15 +272,14 @@ KernelCallResult parseKernelCallResult(Map<String, dynamic> data) {
     final message = error['message'];
     return KernelCallResult.failed(
       code is String && code.isNotEmpty ? code : 'KERNEL_FAILED',
-      message is String ? message : '内核调用失败',
+      message is String ? message : L10n.tr('bridge-net.s70'),
     );
   }
-  return const KernelCallResult.failed('KERNEL_FAILED', '内核调用失败（无错误详情）');
+  return KernelCallResult.failed('KERNEL_FAILED', L10n.tr('bridge-net.s71'));
 }
 
 /// 日志用：端点目录摘要（逐条打会刷屏）。
-String describeKernelCatalog(List<KernelEndpoint> catalog) =>
-    catalog.isEmpty
+String describeKernelCatalog(List<KernelEndpoint> catalog) => catalog.isEmpty
     ? '空（桥未提供 dshrb-v1，或目录帧未到）'
     : '${catalog.length} 条：${catalog.map((e) => e.endpoint).join('、')}';
 

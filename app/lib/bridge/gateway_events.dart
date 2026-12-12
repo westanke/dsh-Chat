@@ -7,6 +7,7 @@
 /// 透出来，让上层决定「值得重拉」的类型（tool/call 等）。
 library;
 
+import '../design/l10n.dart';
 import 'mobile_frames.dart';
 import 'models.dart';
 import 'questions.dart';
@@ -106,7 +107,7 @@ String frameLimitText(int bytes) => '${(bytes / 1024).ceil()} KiB';
 
 /// 超限提示：图片/大文件走附件，而不是让用户猜为什么发不出去。
 String frameLimitHint(int bytes) =>
-    '请求内容超过连接上限 ${frameLimitText(bytes)}，图片/大文件请走附件';
+    L10n.tr('bridge-net.s3', {'limit': frameLimitText(bytes)});
 
 class SessionEventReceived extends GatewayEvent {
   SessionEventReceived(this.sessionId, this.eventType);

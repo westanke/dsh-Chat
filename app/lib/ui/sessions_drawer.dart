@@ -16,6 +16,7 @@ import '../bridge/capability_gate.dart';
 import '../bridge/gateway.dart';
 import '../bridge/models.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'chat_state.dart';
 import 'drawer_filter_bar.dart';
 import 'drawer_org.dart';
@@ -172,7 +173,7 @@ class SessionsDrawerState extends State<SessionsDrawer> {
                         ),
                         cursorColor: c.brand,
                         decoration: InputDecoration(
-                          hintText: '搜索对话',
+                          hintText: L10n.tr('sessions.s124'),
                           hintStyle: DsTypography.small.copyWith(
                             color: c.drawerGroupLabel,
                           ),
@@ -200,7 +201,7 @@ class SessionsDrawerState extends State<SessionsDrawer> {
                 groups,
                 (s) => state.unreadSessionIds.contains(s.id),
               ),
-              scopeLabel: _scope ?? '全部对话',
+              scopeLabel: _scope ?? L10n.tr('sessions.s125'),
               onScopeTap: () => _pickScope(context, c),
             ),
             // 归档会话开关：桥只提供 `sessions{archived:true}`（只列归档，
@@ -224,7 +225,7 @@ class SessionsDrawerState extends State<SessionsDrawer> {
                       const SizedBox(width: DsSpacing.drawerSearchIconGap),
                       Expanded(
                         child: Text(
-                          '显示已归档',
+                          L10n.tr('sessions.s126'),
                           style: DsTypography.small.copyWith(
                             color: c.labelSecondary,
                           ),
@@ -236,11 +237,11 @@ class SessionsDrawerState extends State<SessionsDrawer> {
                       TextButton(
                         onPressed: _toggleSelecting,
                         child: Text(
-                          _selecting ? '完成' : '多选',
+                          _selecting
+                              ? L10n.tr('sessions.s127')
+                              : L10n.tr('sessions.s128'),
                           style: DsTypography.small.copyWith(
-                            color: _selecting
-                                ? c.brand
-                                : c.labelSecondary,
+                            color: _selecting ? c.brand : c.labelSecondary,
                           ),
                         ),
                       ),
@@ -259,7 +260,7 @@ class SessionsDrawerState extends State<SessionsDrawer> {
               child: groups.isEmpty && !state.showArchived && !showContent
                   ? Center(
                       child: Text(
-                        '暂无会话',
+                        L10n.tr('sessions.s129'),
                         style: DsTypography.small.copyWith(
                           color: c.drawerGroupLabel,
                         ),
@@ -305,12 +306,13 @@ class SessionsDrawerState extends State<SessionsDrawer> {
                   )
                 : SessionsDrawerFooter(
                     colors: c,
-                    label: state.hostLabel.isNotEmpty ? state.hostLabel : state.deviceLabel,
+                    label: state.hostLabel.isNotEmpty
+                        ? state.hostLabel
+                        : state.deviceLabel,
                     connectionLabel: state.connectionLabel,
                     connected: state.connectionState == GatewayState.ready,
                     onOpenSettings: widget.onOpenSettings,
-                    onSwitchHost:
-                        widget.onSwitchHost ?? widget.onOpenSettings,
+                    onSwitchHost: widget.onSwitchHost ?? widget.onOpenSettings,
                     onClose: widget.onClose,
                   ),
           ],
@@ -375,11 +377,14 @@ class SessionsDrawerState extends State<SessionsDrawer> {
     final String text;
     if (failure != null) {
       final reason = failure is RequestException ? failure.message : '$failure';
-      text = '归档失败：$reason';
+      text = L10n.tr('sessions.s130', {'reason': reason});
     } else if (result!.failed == 0) {
-      text = '已归档 ${result.archived} 项';
+      text = L10n.tr('sessions.s131', {'archived': result.archived});
     } else {
-      text = '已归档 ${result.archived} 项，${result.failed} 项失败';
+      text = L10n.tr('sessions.s132', {
+        'archived': result.archived,
+        'failed': result.failed,
+      });
     }
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
@@ -407,14 +412,14 @@ class SessionsDrawerState extends State<SessionsDrawer> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
               child: Text(
-                '选择范围',
+                L10n.tr('sessions.s133'),
                 style: DsTypography.baseStrong.copyWith(color: c.labelPrimary),
               ),
             ),
             for (final w in [null, ...names])
               ListTile(
                 title: Text(
-                  w ?? '全部对话',
+                  w ?? L10n.tr('sessions.s125'),
                   style: DsTypography.base.copyWith(color: c.labelPrimary),
                 ),
                 trailing: (w == _scope)

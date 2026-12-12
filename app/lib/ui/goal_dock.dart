@@ -8,6 +8,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../design/l10n.dart';
 import '../bridge/gateway.dart';
 import '../bridge/goal.dart';
 import '../design/tokens.dart';
@@ -59,11 +60,17 @@ class GoalDockBar extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Icon(Icons.flag_outlined, size: DsSpacing.chipIconSize, color: iconColor),
+                Icon(
+                  Icons.flag_outlined,
+                  size: DsSpacing.chipIconSize,
+                  color: iconColor,
+                ),
                 const SizedBox(width: 8),
                 Text(
-                  '目标',
-                  style: DsTypography.smallStrong.copyWith(color: c.labelSecondary),
+                  L10n.tr('ui-schedule.s68'),
+                  style: DsTypography.smallStrong.copyWith(
+                    color: c.labelSecondary,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -86,7 +93,11 @@ class GoalDockBar extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(width: 4),
-                Icon(Icons.more_horiz, size: DsSpacing.chipIconSize, color: c.labelTertiary),
+                Icon(
+                  Icons.more_horiz,
+                  size: DsSpacing.chipIconSize,
+                  color: c.labelTertiary,
+                ),
               ],
             ),
           ),
@@ -129,23 +140,23 @@ Future<void> runGoalActions(
       if (text == null || !context.mounted) return;
       problem = await _mutate(
         () => state.gateway.editGoal(id, goal.ref, objective: text),
-        '修改目标失败',
+        L10n.tr('ui-schedule.s69'),
       );
     case GoalAction.pause:
       problem = await _mutate(
         () => state.gateway.pauseGoal(id, goal.ref),
-        '暂停目标失败',
+        L10n.tr('ui-schedule.s70'),
       );
     case GoalAction.resume:
       problem = await _mutate(
         () => state.gateway.resumeGoal(id, goal.ref),
-        '恢复目标失败',
+        L10n.tr('ui-schedule.s71'),
       );
     case GoalAction.clear:
       if (!await _confirmClear(context, goal, colors)) return;
       problem = await _mutate(
         () => state.gateway.clearGoal(id, goal.ref),
-        '清除目标失败',
+        L10n.tr('ui-schedule.s72'),
       );
   }
   if (problem != null && context.mounted) {
@@ -172,11 +183,11 @@ Future<String?> _mutate(Future<Object?> Function() call, String action) async {
 
 /// 目标写操作的内核错误 → 人话（对照 dsh-go `goalErrorText`）。
 String goalErrorText(RequestException e) => switch (e.code) {
-  'GOAL_STALE_REVISION' => '目标刚被改过，请重新打开面板',
-  'GOAL_NOT_FOUND' => '目标不存在',
-  'GOAL_AGENT_NOT_LIVE' => '这个会话当前不可改目标',
-  'GOAL_INVALID_OBJECTIVE' || 'GOAL_INVALID_EDIT' => '目标内容不能为空',
-  'unsupported' => '当前网关版本不支持改目标',
+  'GOAL_STALE_REVISION' => L10n.tr('ui-schedule.s73'),
+  'GOAL_NOT_FOUND' => L10n.tr('ui-schedule.s74'),
+  'GOAL_AGENT_NOT_LIVE' => L10n.tr('ui-schedule.s75'),
+  'GOAL_INVALID_OBJECTIVE' || 'GOAL_INVALID_EDIT' => L10n.tr('ui-schedule.s76'),
+  'unsupported' => L10n.tr('ui-schedule.s77'),
   _ => e.message,
 };
 
@@ -240,14 +251,14 @@ class _GoalSheetState extends State<_GoalSheet> {
               child: Row(
                 children: [
                   Text(
-                    '目标',
+                    L10n.tr('ui-schedule.s68'),
                     style: DsTypography.h4.copyWith(color: c.labelPrimary),
                   ),
                   const Spacer(),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
                     icon: Icon(Icons.close, size: 20, color: c.labelTertiary),
-                    tooltip: '关闭',
+                    tooltip: L10n.tr('ui-schedule.s78'),
                   ),
                 ],
               ),
@@ -286,15 +297,21 @@ class _GoalSheetState extends State<_GoalSheet> {
                   if (_activation != null) ...[
                     const SizedBox(height: 4),
                     Text(
-                      _activation == 'armed' ? '自动续跑：已启用' : '自动续跑：未启用',
-                      style: DsTypography.caption.copyWith(color: c.labelTertiary),
+                      _activation == 'armed'
+                          ? L10n.tr('ui-schedule.s79')
+                          : L10n.tr('ui-schedule.s80'),
+                      style: DsTypography.caption.copyWith(
+                        color: c.labelTertiary,
+                      ),
                     ),
                   ],
                   if (goal.goal.blockedReason case final reason?) ...[
                     const SizedBox(height: 4),
                     Text(
                       reason.message,
-                      style: DsTypography.caption.copyWith(color: c.labelTertiary),
+                      style: DsTypography.caption.copyWith(
+                        color: c.labelTertiary,
+                      ),
                     ),
                   ],
                 ],
@@ -302,29 +319,29 @@ class _GoalSheetState extends State<_GoalSheet> {
             ),
             _GoalActionTile(
               icon: Icons.edit_outlined,
-              title: '编辑目标',
+              title: L10n.tr('ui-schedule.s81'),
               colors: c,
               onTap: () => Navigator.of(context).pop(GoalAction.edit),
             ),
             if (canPause)
               _GoalActionTile(
                 icon: Icons.pause_outlined,
-                title: '暂停目标',
-                subtitle: '暂停后模型不再自动续跑',
+                title: L10n.tr('ui-schedule.s82'),
+                subtitle: L10n.tr('ui-schedule.s83'),
                 colors: c,
                 onTap: () => Navigator.of(context).pop(GoalAction.pause),
               ),
             if (canResume)
               _GoalActionTile(
                 icon: Icons.play_arrow_outlined,
-                title: '继续目标',
-                subtitle: '让模型接着自动往下做',
+                title: L10n.tr('ui-schedule.s84'),
+                subtitle: L10n.tr('ui-schedule.s85'),
                 colors: c,
                 onTap: () => Navigator.of(context).pop(GoalAction.resume),
               ),
             _GoalActionTile(
               icon: Icons.delete_outline,
-              title: '清除目标',
+              title: L10n.tr('ui-schedule.s86'),
               colors: c,
               danger: true,
               onTap: () => Navigator.of(context).pop(GoalAction.clear),
@@ -363,10 +380,7 @@ class _GoalActionTile extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 20,
-            vertical: 12,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           child: Row(
             children: [
               Icon(icon, size: 20, color: fg),
@@ -406,9 +420,9 @@ class _GoalEditor extends StatefulWidget {
 }
 
 class _GoalEditorState extends State<_GoalEditor> {
-  late final TextEditingController _controller =
-      TextEditingController(text: widget.initial)
-        ..selection = TextSelection.collapsed(offset: widget.initial.length);
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initial,
+  )..selection = TextSelection.collapsed(offset: widget.initial.length);
 
   @override
   void dispose() {
@@ -424,7 +438,7 @@ class _GoalEditorState extends State<_GoalEditor> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('编辑目标'),
+      title: Text(L10n.tr('ui-schedule.s81')),
       content: TextField(
         controller: _controller,
         autofocus: true,
@@ -432,19 +446,19 @@ class _GoalEditorState extends State<_GoalEditor> {
         maxLines: 8,
         keyboardType: TextInputType.multiline,
         textInputAction: TextInputAction.newline,
-        decoration: const InputDecoration(hintText: '这个会话要完成什么？'),
+        decoration: InputDecoration(hintText: L10n.tr('ui-schedule.s87')),
         onChanged: (_) => setState(() {}),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
+          child: Text(L10n.tr('ui-schedule.s55')),
         ),
         FilledButton(
           onPressed: _canSave
               ? () => Navigator.of(context).pop(_controller.text.trim())
               : null,
-          child: const Text('保存'),
+          child: Text(L10n.tr('ui-schedule.s88')),
         ),
       ],
     );
@@ -459,7 +473,7 @@ Future<bool> _confirmClear(
   final ok = await showDialog<bool>(
     context: context,
     builder: (dialog) => AlertDialog(
-      title: const Text('清除目标？'),
+      title: Text(L10n.tr('ui-schedule.s89')),
       content: Text(
         goal.goal.objective,
         maxLines: 4,
@@ -468,7 +482,7 @@ Future<bool> _confirmClear(
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialog).pop(false),
-          child: const Text('取消'),
+          child: Text(L10n.tr('ui-schedule.s55')),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -476,7 +490,7 @@ Future<bool> _confirmClear(
             foregroundColor: colors.onBrand,
           ),
           onPressed: () => Navigator.of(dialog).pop(true),
-          child: const Text('清除'),
+          child: Text(L10n.tr('ui-schedule.s90')),
         ),
       ],
     ),

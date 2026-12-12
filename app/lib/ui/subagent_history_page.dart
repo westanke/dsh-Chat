@@ -10,6 +10,7 @@ import '../bridge/gateway.dart';
 import '../bridge/models.dart';
 import '../bridge/projections.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'md_view.dart';
 import 'window_class.dart';
 
@@ -73,7 +74,7 @@ class _SubagentHistoryPageState extends State<SubagentHistoryPage> {
     } on Exception catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = '加载失败：$e';
+        _error = L10n.tr('ui-misc.s194', {'error': e});
         _loading = false;
       });
     }
@@ -121,7 +122,9 @@ class _SubagentHistoryPageState extends State<SubagentHistoryPage> {
         elevation: 0,
         title: Text(
           widget.subagent.label.isEmpty
-              ? '子会话 ${widget.subagent.id.substring(0, 8)}'
+              ? L10n.tr('ui-misc.s195', {
+                  'id': widget.subagent.id.substring(0, 8),
+                })
               : widget.subagent.label,
           style: DsTypography.pageTitle.copyWith(color: c.labelPrimary),
         ),
@@ -142,7 +145,10 @@ class _SubagentHistoryPageState extends State<SubagentHistoryPage> {
                         style: DsTypography.small.copyWith(color: c.danger),
                       ),
                       const SizedBox(height: 12),
-                      TextButton(onPressed: _load, child: const Text('重试')),
+                      TextButton(
+                        onPressed: _load,
+                        child: Text(L10n.tr('ui-misc.s68')),
+                      ),
                     ],
                   ),
                 ),
@@ -151,7 +157,9 @@ class _SubagentHistoryPageState extends State<SubagentHistoryPage> {
                 child: ConstrainedBox(
                   // 二级页可读列（§4.16）：手机上就是屏宽，宽窗按 0.9 缩放。
                   constraints: BoxConstraints(
-                    maxWidth: readableColumnWidth(MediaQuery.sizeOf(context).width),
+                    maxWidth: readableColumnWidth(
+                      MediaQuery.sizeOf(context).width,
+                    ),
                   ),
                   child: ListView.builder(
                     padding: EdgeInsets.symmetric(
@@ -183,7 +191,7 @@ class _SubagentHistoryPageState extends State<SubagentHistoryPage> {
                                       Icons.expand_less,
                                       size: 18,
                                     ),
-                                    label: const Text('加载更早消息'),
+                                    label: Text(L10n.tr('ui-misc.s196')),
                                   ),
                           ),
                         );

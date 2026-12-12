@@ -49,7 +49,7 @@ class _UpdateCheckRowState extends State<_UpdateCheckRow> {
       final changes = await fetchReleaseChanges(rel.tag);
       if (!mounted) return;
       setState(() {
-        _result = '发现新版本 ${rel.tag}';
+        _result = L10n.tr('settings.s137', {'tag': rel.tag});
         _changes = changes;
       });
     }
@@ -89,22 +89,22 @@ class _UpdateCheckRowState extends State<_UpdateCheckRow> {
       if (!mounted) return;
       final cur = _currentVersionParts;
       if (cur == null) {
-        setState(() => _result = '本机版本读取失败，无法比较');
+        setState(() => _result = L10n.tr('settings.s138'));
       } else if (isNewerVersion(rel.versionParts, cur)) {
         final changes = await fetchReleaseChanges(rel.tag);
         if (!mounted) return;
         setState(() {
           _latest = rel;
           _changes = changes;
-          _result = '发现新版本 ${rel.tag}，点此下载';
+          _result = L10n.tr('settings.s139', {'tag': rel.tag});
         });
         await _showChangesDialog(rel, changes);
       } else {
-        setState(() => _result = '已是最新版本（远端 ${rel.tag}）');
+        setState(() => _result = L10n.tr('settings.s140', {'tag': rel.tag}));
       }
     } on Exception {
       if (!mounted) return;
-      setState(() => _result = '检查失败：Gitee / GitHub 都连不上');
+      setState(() => _result = L10n.tr('settings.s141'));
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -118,7 +118,7 @@ class _UpdateCheckRowState extends State<_UpdateCheckRow> {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: c.settingsSurface,
         title: Text(
-          '发现新版本 ${rel.tag}',
+          L10n.tr('settings.s137', {'tag': rel.tag}),
           style: DsTypography.h4.copyWith(color: c.labelPrimary),
         ),
         content: SingleChildScrollView(
@@ -128,7 +128,7 @@ class _UpdateCheckRowState extends State<_UpdateCheckRow> {
             children: [
               if (changes.isEmpty)
                 Text(
-                  '本次更新的明细暂未取到，可在仓库提交记录里查看。',
+                  L10n.tr('settings.s142'),
                   style: DsTypography.caption.copyWith(color: c.labelTertiary),
                 )
               else
@@ -140,14 +140,14 @@ class _UpdateCheckRowState extends State<_UpdateCheckRow> {
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: Text(
-              '稍后',
+              L10n.tr('settings.s143'),
               style: DsTypography.small.copyWith(color: c.labelSecondary),
             ),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: Text(
-              '下载更新',
+              L10n.tr('settings.s144'),
               style: DsTypography.smallStrong.copyWith(color: c.brand),
             ),
           ),
@@ -168,17 +168,19 @@ class _UpdateCheckRowState extends State<_UpdateCheckRow> {
   Future<void> _download(ReleaseInfo rel) async {
     if (!DshPlatform.supportsInAppUpdate) {
       setState(
-        () => _result = '请到${DshPlatform.updateStoreName}搜索「DSH Chat」升级',
+        () => _result = L10n.tr('settings.s145', {
+          'store': DshPlatform.updateStoreName,
+        }),
       );
       return;
     }
     final id = await DshPlatform.downloadApk(rel.apkUrl, rel.apkName);
     if (!mounted) return;
     if (id <= 0) {
-      setState(() => _result = '下载任务创建失败');
+      setState(() => _result = L10n.tr('settings.s146'));
       return;
     }
-    setState(() => _result = '下载中… 0%');
+    setState(() => _result = L10n.tr('settings.s147'));
     // 轮询 DownloadManager 状态：1s 间隔，进度更新 subtitle；完成后自动安装。
     // 不用 Timer.periodic 挂 dispose（测试断言无 pending timer），每轮 await
     // 后检查 mounted，页面关掉轮询自然停止。
@@ -188,7 +190,7 @@ class _UpdateCheckRowState extends State<_UpdateCheckRow> {
       final st = await DshPlatform.downloadStatus(id);
       if (!mounted) return;
       if (st == null) {
-        setState(() => _result = '下载状态不可用（可在系统通知栏查看）');
+        setState(() => _result = L10n.tr('settings.s148'));
         return;
       }
       final status = st['status'] ?? 0;
@@ -198,20 +200,22 @@ class _UpdateCheckRowState extends State<_UpdateCheckRow> {
         if (!mounted) return;
         setState(() {
           _result = launched
-              ? '下载完成，已拉起安装；若未弹出，点系统通知安装'
-              : '下载完成：${rel.apkName}（点系统通知安装）';
+              ? L10n.tr('settings.s149')
+              : L10n.tr('settings.s150', {'apk': rel.apkName});
         });
         return;
       }
       if (status == 16) {
-        setState(() => _result = '下载失败（网络或存储）；可回设置重试');
+        setState(() => _result = L10n.tr('settings.s151'));
         return;
       }
       final total = st['total'] ?? 0;
       final done = st['bytes'] ?? 0;
       final pct = total > 0 ? (done * 100 ~/ total) : null;
       setState(() {
-        _result = pct != null ? '下载中… $pct%' : '下载中… ${done ~/ 1024}KB';
+        _result = pct != null
+            ? L10n.tr('settings.s152', {'pct': pct})
+            : L10n.tr('settings.s153', {'done': done ~/ 1024});
       });
     }
   }
@@ -220,13 +224,19 @@ class _UpdateCheckRowState extends State<_UpdateCheckRow> {
   Widget build(BuildContext context) {
     final c = widget.colors;
     final result = _result;
-    final hasNew = result != null && result.startsWith('发现新版本');
+    final hasNew =
+        result != null && result.startsWith(L10n.tr('settings.s154'));
     final latest = _latest;
     // 鸿蒙/iOS 不能自更新：标题不写「点此下载」（点了也只能提示去商店）。
     final canDownload = DshPlatform.supportsInAppUpdate;
     final title = hasNew
-        ? (canDownload ? result : '$result（请到${DshPlatform.updateStoreName}升级）')
-        : '检查更新';
+        ? (canDownload
+              ? result
+              : L10n.tr('settings.s155', {
+                  'result': result,
+                  'store': DshPlatform.updateStoreName,
+                }))
+        : L10n.tr('settings.s156');
     return _ActionRow(
       colors: c,
       icon: _checking
@@ -236,8 +246,10 @@ class _UpdateCheckRowState extends State<_UpdateCheckRow> {
           : Icons.update_outlined,
       title: title,
       subtitle: _checking
-          ? '正在检查（Gitee → GitHub）…'
-          : result ?? '当前 ${_version ?? '…'} · 国内走 Gitee / AtomGit、国外走 GitHub',
+          ? L10n.tr('settings.s157')
+          : result ??
+                (L10n.tr('settings.s158', {'version': _version ?? '…'}) +
+                    L10n.tr('settings.s159')),
       onTap: _checking
           ? () {}
           : hasNew && latest != null
@@ -275,13 +287,13 @@ class _DisconnectSection extends StatelessWidget {
               shape: const StadiumBorder(),
             ),
             child: Text(
-              '断开连接',
+              L10n.tr('settings.s160'),
               style: DsTypography.baseStrong.copyWith(color: c.danger),
             ),
           ),
           const SizedBox(height: 8),
           Text(
-            '将断开当前连接、清除本机配对并回到连接页；下次启动需重新输入配对码。',
+            L10n.tr('settings.s161'),
             style: DsTypography.caption.copyWith(color: c.labelTertiary),
             textAlign: TextAlign.center,
           ),
@@ -297,25 +309,25 @@ class _DisconnectSection extends StatelessWidget {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: c.settingsSurface,
         title: Text(
-          '断开连接？',
+          L10n.tr('settings.s162'),
           style: DsTypography.h4.copyWith(color: c.labelPrimary),
         ),
         content: Text(
-          '本机配对信息会被清除，需要重新输入配对码才能再次连接。',
+          L10n.tr('settings.s163'),
           style: DsTypography.small.copyWith(color: c.labelSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: Text(
-              '取消',
+              L10n.tr('settings.s76'),
               style: DsTypography.small.copyWith(color: c.labelPrimary),
             ),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: Text(
-              '断开',
+              L10n.tr('settings.s164'),
               style: DsTypography.smallStrong.copyWith(color: c.danger),
             ),
           ),

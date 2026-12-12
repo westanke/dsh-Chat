@@ -10,6 +10,8 @@
 /// 不自己维护轮次。
 library;
 
+import '../design/l10n.dart';
+
 /// 目标的持久阶段（wire 值与内核一致）。
 enum GoalPhase {
   active('active'),
@@ -69,10 +71,7 @@ class GoalBlockReason {
     final message = json['message'];
     if (message is! String || message.trim().isEmpty) return null;
     final code = json['code'];
-    return GoalBlockReason(
-      code: code is String ? code : '',
-      message: message,
-    );
+    return GoalBlockReason(code: code is String ? code : '', message: message);
   }
 }
 
@@ -159,18 +158,18 @@ String goalHeadline(String objective) {
 
 /// 状态词的统一口径（目标条与操作面板共用）。
 String goalPhaseLabel(GoalPhase phase) => switch (phase) {
-  GoalPhase.active => '进行中',
-  GoalPhase.paused => '已暂停',
-  GoalPhase.blocked => '受阻',
-  GoalPhase.complete => '已完成',
+  GoalPhase.active => L10n.tr('bridge-core.s114'),
+  GoalPhase.paused => L10n.tr('bridge-core.s115'),
+  GoalPhase.blocked => L10n.tr('bridge-core.s116'),
+  GoalPhase.complete => L10n.tr('bridge-core.s117'),
 };
 
 /// 目标条右侧的状态词：正常进行不写（只留目标），异常/暂停才显式标注。
 String? goalStateLabel(GoalProjection goal) => switch (goal.goal.phase) {
   GoalPhase.active => null,
-  GoalPhase.paused => '已暂停',
-  GoalPhase.blocked => '受阻',
-  GoalPhase.complete => '已完成',
+  GoalPhase.paused => L10n.tr('bridge-core.s115'),
+  GoalPhase.blocked => L10n.tr('bridge-core.s116'),
+  GoalPhase.complete => L10n.tr('bridge-core.s117'),
 };
 
 /// 面板状态行：`已暂停 · 第 3 / 256 轮`（轮次为 0 时不带轮次段）。
@@ -179,7 +178,13 @@ String goalStatusLine(GoalProjection goal) {
   final max = goal.goal.maxGoalRounds;
   final status = goalPhaseLabel(goal.goal.phase);
   if (rounds <= 0) return status;
-  return max > 0 ? '$status · 第 $rounds / $max 轮' : '$status · 第 $rounds 轮';
+  return max > 0
+      ? L10n.tr('bridge-core.s118', {
+          'status': status,
+          'rounds': rounds,
+          'max': max,
+        })
+      : L10n.tr('bridge-core.s119', {'status': status, 'rounds': rounds});
 }
 
 /// 现在能不能暂停：只有进行中的目标可以暂停（已暂停/受阻/完成都不行）。

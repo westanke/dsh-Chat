@@ -28,6 +28,7 @@
 library;
 
 import '../bridge/gateway.dart';
+import '../design/l10n.dart';
 import 'dlog.dart';
 
 /// 内核端点名（白名单里那两条，`kernel-endpoints` 目录用它做键）。
@@ -64,11 +65,13 @@ class CotTranslationSnapshot {
     final prefs = json['preferences'];
     final providers = json['availableProviders'];
     return CotTranslationSnapshot(
-      maxTextChars: (json['maxTextChars'] as num?)?.toInt() ??
+      maxTextChars:
+          (json['maxTextChars'] as num?)?.toInt() ??
           kCotTranslationDefaultMaxTextChars,
       provider: prefs is Map ? (prefs['provider'] ?? '') as String : '',
-      targetLanguage:
-          prefs is Map ? (prefs['targetLanguage'] ?? 'auto') as String : 'auto',
+      targetLanguage: prefs is Map
+          ? (prefs['targetLanguage'] ?? 'auto') as String
+          : 'auto',
       availableProviders: [
         if (providers is List)
           for (final p in providers)
@@ -193,23 +196,23 @@ class CotTranslator {
   }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) {
-      return const CotTranslationResult.failed('这段没有可翻译的文字');
+      return CotTranslationResult.failed(L10n.tr('bridge-core.s45'));
     }
     if (!supported) {
-      return const CotTranslationResult.failed('这台主机没有开启翻译');
+      return CotTranslationResult.failed(L10n.tr('bridge-core.s46'));
     }
     if (sessionId == null || sessionId.isEmpty) {
       // 桥的白名单要求 sessions 维度，没有会话 id 一定被拒 —— 早点说清楚，
       // 别让用户等一次往返才看到 chat/session-not-found。
-      return const CotTranslationResult.failed('当前没有可翻译的会话');
+      return CotTranslationResult.failed(L10n.tr('bridge-core.s47'));
     }
     final snap = await loadSnapshot();
     if (snap == null) {
-      return const CotTranslationResult.failed('读不到主机翻译设置');
+      return CotTranslationResult.failed(L10n.tr('bridge-core.s48'));
     }
     if (trimmed.runes.length > snap.maxTextChars) {
       return CotTranslationResult.failed(
-        '这段太长（上限 ${snap.maxTextChars} 字）',
+        L10n.tr('bridge-core.s49', {'max': snap.maxTextChars}),
       );
     }
     final prefix = snap.cacheKeyPrefix;
@@ -237,7 +240,7 @@ class CotTranslator {
     }
     final value = res.value;
     if (value is! String || value.trim().isEmpty) {
-      return const CotTranslationResult.failed('内核没有返回译文');
+      return CotTranslationResult.failed(L10n.tr('bridge-core.s50'));
     }
     _cache.store(prefix, trimmed, value);
     return CotTranslationResult.ok(value);
@@ -247,23 +250,27 @@ class CotTranslator {
   static String _humanizeError(String? code, String? message) {
     switch (code) {
       case 'kernel/endpoint-unknown':
-        return '内核没装翻译插件';
+        return L10n.tr('bridge-core.s51');
       case 'METHOD_NOT_ALLOWED':
-        return '桥没有放行翻译端点';
+        return L10n.tr('bridge-core.s52');
       case 'chat/session-not-found':
-        return '这个会话不在这台设备的授权范围内';
+        return L10n.tr('bridge-core.s53');
       case 'call/timeout':
-        return '翻译超时，稍后再试';
+        return L10n.tr('bridge-core.s54');
       case 'cotTranslation/failed':
         // 内核把所有失败都收成一个码，真正原因在 message 里。
         final m = message ?? '';
-        if (m.contains('provider')) return '主机没有选中这个翻译源';
-        if (m.contains('language')) return '主机没有选中这个目标语言';
-        if (m.contains('SESSION_REQUIRED')) return '这个翻译源需要登录会话';
-        if (m.contains('TOO_LONG')) return '这段太长，换短一点';
-        return '翻译失败';
+        if (m.contains('provider')) return L10n.tr('bridge-core.s56');
+        if (m.contains('language')) return L10n.tr('bridge-core.s55');
+        if (m.contains('SESSION_REQUIRED')) return L10n.tr('bridge-core.s57');
+        if (m.contains('TOO_LONG')) return L10n.tr('bridge-core.s58');
+        return L10n.tr('bridge-core.s59');
       default:
-        return message?.isNotEmpty == true ? message! : '翻译失败（${code ?? '未知错误'}）';
+        return message?.isNotEmpty == true
+            ? message!
+            : L10n.tr('bridge-core.s60', {
+                'code': code ?? L10n.tr('bridge-core.s73'),
+              });
     }
   }
 

@@ -8,6 +8,7 @@ import '../bridge/capability_gate.dart';
 import '../bridge/gateway.dart';
 import '../bridge/models.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'chat_state.dart';
 import 'composer_drafts.dart';
 
@@ -44,11 +45,11 @@ Future<void> openSessionMenu(
               color: c.labelPrimary,
             ),
             title: Text(
-              pinned ? '取消置顶' : '置顶',
+              pinned ? L10n.tr('sessions.s1') : L10n.tr('sessions.s2'),
               style: DsTypography.base.copyWith(color: c.labelPrimary),
             ),
             subtitle: Text(
-              pinned ? '移回时间分组' : '固定在抽屉顶部',
+              pinned ? L10n.tr('sessions.s3') : L10n.tr('sessions.s4'),
               style: DsTypography.caption.copyWith(color: c.labelTertiary),
             ),
             onTap: () => Navigator.of(sheet).pop('pin'),
@@ -60,23 +61,20 @@ Future<void> openSessionMenu(
             ListTile(
               leading: Icon(Icons.edit_outlined, color: c.labelPrimary),
               title: Text(
-                '重命名',
+                L10n.tr('sessions.s5'),
                 style: DsTypography.base.copyWith(color: c.labelPrimary),
               ),
               onTap: () => Navigator.of(sheet).pop('rename'),
             ),
-          if (CapabilityGate.enabled(
-            state.gateway,
-            DsCapabilities.sessionFork,
-          ))
+          if (CapabilityGate.enabled(state.gateway, DsCapabilities.sessionFork))
             ListTile(
               leading: Icon(Icons.call_split, color: c.labelPrimary),
               title: Text(
-                '分叉到新会话',
+                L10n.tr('sessions.s6'),
                 style: DsTypography.base.copyWith(color: c.labelPrimary),
               ),
               subtitle: Text(
-                '带上当前对话，分叉后各自继续',
+                L10n.tr('sessions.s7'),
                 style: DsTypography.caption.copyWith(color: c.labelTertiary),
               ),
               onTap: () => Navigator.of(sheet).pop('fork'),
@@ -88,11 +86,11 @@ Future<void> openSessionMenu(
             ListTile(
               leading: Icon(Icons.archive_outlined, color: c.danger),
               title: Text(
-                '归档会话',
+                L10n.tr('sessions.s8'),
                 style: DsTypography.base.copyWith(color: c.danger),
               ),
               subtitle: Text(
-                '从列表隐藏，记录仍保留',
+                L10n.tr('sessions.s9'),
                 style: DsTypography.caption.copyWith(color: c.labelTertiary),
               ),
               onTap: () => Navigator.of(sheet).pop('archive'),
@@ -111,7 +109,9 @@ Future<void> openSessionMenu(
       if (context.mounted) {
         await _alert(
           context,
-          '${pinned ? '取消置顶' : '置顶'}失败',
+          L10n.tr('sessions.s10', {
+            'action': L10n.tr(pinned ? 'sessions.s1' : 'sessions.s2'),
+          }),
           e.message,
           c,
         );
@@ -130,7 +130,9 @@ Future<void> openSessionMenu(
       await state.gateway.renameSession(session.id, title);
       await state.loadSessions();
     } on RequestException catch (e) {
-      if (context.mounted) _toast(context, '重命名失败：${e.message}');
+      if (context.mounted) {
+        _toast(context, L10n.tr('sessions.s11', {'message': e.message}));
+      }
     }
     return;
   }
@@ -143,10 +145,12 @@ Future<void> openSessionMenu(
       if (created != null) {
         await state.openSession(created);
       } else if (context.mounted) {
-        _toast(context, '已分叉，但新会话还没出现在清单里');
+        _toast(context, L10n.tr('sessions.s12'));
       }
     } on RequestException catch (e) {
-      if (context.mounted) _toast(context, '分叉失败：${e.message}');
+      if (context.mounted) {
+        _toast(context, L10n.tr('sessions.s13', {'message': e.message}));
+      }
     }
     return;
   }
@@ -154,7 +158,7 @@ Future<void> openSessionMenu(
   final ok = await showDialog<bool>(
     context: context,
     builder: (dialog) => AlertDialog(
-      title: const Text('归档会话？'),
+      title: Text(L10n.tr('sessions.s14')),
       content: Text(
         session.displayTitle,
         maxLines: 3,
@@ -163,7 +167,7 @@ Future<void> openSessionMenu(
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialog).pop(false),
-          child: const Text('取消'),
+          child: Text(L10n.tr('sessions.s15')),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -171,7 +175,7 @@ Future<void> openSessionMenu(
             foregroundColor: c.onBrand,
           ),
           onPressed: () => Navigator.of(dialog).pop(true),
-          child: const Text('归档'),
+          child: Text(L10n.tr('sessions.s16')),
         ),
       ],
     ),
@@ -184,7 +188,9 @@ Future<void> openSessionMenu(
     if (state.sessionId == session.id) await state.newChat();
     await state.loadSessions();
   } on RequestException catch (e) {
-    if (context.mounted) _toast(context, '归档失败：${e.message}');
+    if (context.mounted) {
+      _toast(context, L10n.tr('sessions.s17', {'message': e.message}));
+    }
   }
 }
 
@@ -218,7 +224,7 @@ Future<void> _alert(
         TextButton(
           onPressed: () => Navigator.of(dialog).pop(),
           child: Text(
-            '知道了',
+            L10n.tr('sessions.s18'),
             style: DsTypography.base.copyWith(color: c.brand),
           ),
         ),
@@ -260,7 +266,7 @@ class _RenameDialogState extends State<_RenameDialog> {
   Widget build(BuildContext context) {
     final title = normalizeSessionTitle(_controller.text);
     return AlertDialog(
-      title: const Text('重命名会话'),
+      title: Text(L10n.tr('sessions.s19')),
       content: TextField(
         controller: _controller,
         autofocus: true,
@@ -271,18 +277,18 @@ class _RenameDialogState extends State<_RenameDialog> {
           final t = normalizeSessionTitle(v);
           if (t != null) Navigator.of(context).pop(t);
         },
-        decoration: const InputDecoration(hintText: '会话标题'),
+        decoration: InputDecoration(hintText: L10n.tr('sessions.s20')),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
+          child: Text(L10n.tr('sessions.s15')),
         ),
         FilledButton(
           onPressed: title == null
               ? null
               : () => Navigator.of(context).pop(title),
-          child: const Text('保存'),
+          child: Text(L10n.tr('sessions.s21')),
         ),
       ],
     );

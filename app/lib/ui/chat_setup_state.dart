@@ -11,6 +11,7 @@ library;
 
 import 'package:flutter/foundation.dart';
 
+import '../design/l10n.dart';
 import '../bridge/gateway.dart';
 import '../bridge/models.dart';
 import '../bridge/models_view.dart';
@@ -106,7 +107,7 @@ mixin ChatSetupState on ChangeNotifier {
       notifyListeners();
       return list;
     } on RequestException catch (e) {
-      lastError = '模式清单获取失败：${e.message}';
+      lastError = L10n.tr('chatui.s45', {'error': e.message});
       notifyListeners();
       return null;
     }

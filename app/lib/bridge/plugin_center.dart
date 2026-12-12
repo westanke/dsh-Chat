@@ -19,6 +19,7 @@
 /// 面板每次需要最新数据时重新拉取。
 library;
 
+import '../design/l10n.dart';
 import 'gateway.dart';
 import 'plugin_frames.dart';
 import 'plugin_catalog.dart'
@@ -85,10 +86,10 @@ class PluginCenter {
     _ensureAvailable();
     if (_viaFrames) return _listPluginsViaFrames();
     final result = await _invoke(listBundlesEndpoint, null);
-    if (!result.ok) throw _failure(result, '读取插件列表');
+    if (!result.ok) throw _failure(result, L10n.tr('bridge-feat.s44'));
     final raw = _pluginArray(result.value);
     if (raw == null) {
-      throw RequestException('BAD_REPLY', '插件列表应答格式不正确：缺少 bundles/items 数组');
+      throw RequestException('BAD_REPLY', L10n.tr('bridge-feat.s45'));
     }
     final bundles = <PluginBundle>[];
     for (final item in raw) {
@@ -98,7 +99,7 @@ class PluginCenter {
       if (bundle.id.isNotEmpty) bundles.add(bundle);
     }
     if (raw.isNotEmpty && bundles.isEmpty) {
-      throw RequestException('BAD_REPLY', '插件列表应答里没有可识别的插件');
+      throw RequestException('BAD_REPLY', L10n.tr('bridge-feat.s46'));
     }
     return bundles;
   }
@@ -114,7 +115,7 @@ class PluginCenter {
       if (bundle.id.isNotEmpty) bundles.add(bundle);
     }
     if (catalog.bundles.isNotEmpty && bundles.isEmpty) {
-      throw RequestException('BAD_REPLY', '插件列表应答里没有可识别的插件');
+      throw RequestException('BAD_REPLY', L10n.tr('bridge-feat.s46'));
     }
     return bundles;
   }
@@ -127,7 +128,7 @@ class PluginCenter {
     _ensureAvailable();
     final name = id.trim();
     if (name.isEmpty) {
-      throw RequestException('BAD_REQUEST', '插件标识为空，无法读取详情');
+      throw RequestException('BAD_REQUEST', L10n.tr('bridge-feat.s47'));
     }
     if (_viaFrames) {
       final detail = await _gateway.pluginDetail(name, language: language);
@@ -137,9 +138,9 @@ class PluginCenter {
       'name': name,
       'language': language,
     });
-    if (!result.ok) throw _failure(result, '读取插件详情');
+    if (!result.ok) throw _failure(result, L10n.tr('bridge-feat.s48'));
     if (result.value == null) {
-      throw RequestException('BAD_REPLY', '插件详情应答为空');
+      throw RequestException('BAD_REPLY', L10n.tr('bridge-feat.s49'));
     }
     return PluginDetail.fromJson(result.value);
   }
@@ -152,7 +153,7 @@ class PluginCenter {
     _ensureAvailable();
     final name = id.trim();
     if (name.isEmpty) {
-      throw RequestException('BAD_REQUEST', '插件标识为空，无法切换开关');
+      throw RequestException('BAD_REQUEST', L10n.tr('bridge-feat.s50'));
     }
     if (_viaFrames) {
       return _applyChange(
@@ -165,7 +166,12 @@ class PluginCenter {
       'name': name,
       'enabled': enabled,
     });
-    if (!result.ok) throw _failure(result, enabled ? '启用插件' : '停用插件');
+    if (!result.ok) {
+      throw _failure(
+        result,
+        enabled ? L10n.tr('bridge-feat.s51') : L10n.tr('bridge-feat.s52'),
+      );
+    }
 
     if (result.value is bool) return result.value! as bool;
     final change = result.object;
@@ -180,10 +186,16 @@ class PluginCenter {
                 ? _stringValue(error['diagnostic'])
                 : _stringValue(error['code']));
       final reason = detail.isEmpty ? '' : '：$detail';
-      throw RequestException('PLUGIN_APPLY_FAILED', '插件「$name」开关未生效$reason');
+      throw RequestException(
+        'PLUGIN_APPLY_FAILED',
+        L10n.tr('bridge-feat.s53', {'name': name, 'reason': reason}),
+      );
     }
     if (application == 'cancelled') {
-      throw RequestException('PLUGIN_CANCELLED', '插件「$name」的开关操作被取消');
+      throw RequestException(
+        'PLUGIN_CANCELLED',
+        L10n.tr('bridge-feat.s54', {'name': name}),
+      );
     }
     return _boolValue(change['enabled']) ?? enabled;
   }
@@ -196,12 +208,12 @@ class PluginCenter {
     _ensureAvailable();
     final target = spec.trim();
     if (target.isEmpty) {
-      throw RequestException('BAD_REQUEST', '请填写插件包名或地址');
+      throw RequestException('BAD_REQUEST', L10n.tr('bridge-feat.s55'));
     }
     try {
       return await _gateway.pluginInspect(target);
     } on RequestException catch (error) {
-      throw _frameFailure(error, '解析插件');
+      throw _frameFailure(error, L10n.tr('bridge-feat.s56'));
     }
   }
 
@@ -209,19 +221,16 @@ class PluginCenter {
   ///
   /// [installId] 由调用方生成（建议 UUID），后续 [installStatus] /
   /// [cancelInstall] 必须带同一个 id；不传则由内核自铸，此时可能查不到进度。
-  Future<PluginInstallResult> install(
-    String spec, {
-    String? installId,
-  }) async {
+  Future<PluginInstallResult> install(String spec, {String? installId}) async {
     _ensureAvailable();
     final target = spec.trim();
     if (target.isEmpty) {
-      throw RequestException('BAD_REQUEST', '请填写插件包名或地址');
+      throw RequestException('BAD_REQUEST', L10n.tr('bridge-feat.s55'));
     }
     try {
       return await _gateway.pluginInstall(target, installId: installId);
     } on RequestException catch (error) {
-      throw _frameFailure(error, '安装插件');
+      throw _frameFailure(error, L10n.tr('bridge-feat.s57'));
     }
   }
 
@@ -232,12 +241,12 @@ class PluginCenter {
     _ensureAvailable();
     final id = installId.trim();
     if (id.isEmpty) {
-      throw RequestException('BAD_REQUEST', '安装 id 为空，无法查询进度');
+      throw RequestException('BAD_REQUEST', L10n.tr('bridge-feat.s58'));
     }
     try {
       return await _gateway.pluginInstallStatus(id);
     } on RequestException catch (error) {
-      throw _frameFailure(error, '查询安装进度');
+      throw _frameFailure(error, L10n.tr('bridge-feat.s59'));
     }
   }
 
@@ -246,12 +255,12 @@ class PluginCenter {
     _ensureAvailable();
     final id = installId.trim();
     if (id.isEmpty) {
-      throw RequestException('BAD_REQUEST', '安装 id 为空，无法取消');
+      throw RequestException('BAD_REQUEST', L10n.tr('bridge-feat.s60'));
     }
     try {
       return await _gateway.pluginInstallCancel(id);
     } on RequestException catch (error) {
-      throw _frameFailure(error, '取消安装');
+      throw _frameFailure(error, L10n.tr('bridge-feat.s61'));
     }
   }
 
@@ -260,12 +269,16 @@ class PluginCenter {
     _ensureAvailable();
     final target = name.trim();
     if (target.isEmpty) {
-      throw RequestException('BAD_REQUEST', '插件标识为空，无法卸载');
+      throw RequestException('BAD_REQUEST', L10n.tr('bridge-feat.s62'));
     }
     try {
-      return _checkChange(target, '卸载', await _gateway.pluginRemove(target));
+      return _checkChange(
+        target,
+        L10n.tr('bridge-feat.s63'),
+        await _gateway.pluginRemove(target),
+      );
     } on RequestException catch (error) {
-      throw _frameFailure(error, '卸载插件');
+      throw _frameFailure(error, L10n.tr('bridge-feat.s64'));
     }
   }
 
@@ -282,12 +295,12 @@ class PluginCenter {
     final target = name.trim();
     final next = version.trim();
     if (target.isEmpty || next.isEmpty) {
-      throw RequestException('BAD_REQUEST', '插件标识与目标版本都不能为空');
+      throw RequestException('BAD_REQUEST', L10n.tr('bridge-feat.s65'));
     }
     try {
       return await _gateway.pluginUpdate(name: target, version: next);
     } on RequestException catch (error) {
-      throw _frameFailure(error, '更新插件');
+      throw _frameFailure(error, L10n.tr('bridge-feat.s66'));
     }
   }
 
@@ -296,12 +309,12 @@ class PluginCenter {
     _ensureAvailable();
     final target = name.trim();
     if (target.isEmpty) {
-      throw RequestException('BAD_REQUEST', '插件标识为空，无法读取版本');
+      throw RequestException('BAD_REQUEST', L10n.tr('bridge-feat.s67'));
     }
     try {
       return await _gateway.pluginVersions(target);
     } on RequestException catch (error) {
-      throw _frameFailure(error, '读取插件版本');
+      throw _frameFailure(error, L10n.tr('bridge-feat.s68'));
     }
   }
 
@@ -311,7 +324,7 @@ class PluginCenter {
     try {
       return await _gateway.pluginRegistries();
     } on RequestException catch (error) {
-      throw _frameFailure(error, '读取插件源');
+      throw _frameFailure(error, L10n.tr('bridge-feat.s69'));
     }
   }
 
@@ -320,34 +333,43 @@ class PluginCenter {
     _ensureAvailable();
     final target = id.trim();
     if (target.isEmpty) {
-      throw RequestException('BAD_REQUEST', '组件标识为空，无法切换开关');
+      throw RequestException('BAD_REQUEST', L10n.tr('bridge-feat.s70'));
     }
     try {
       return _checkChange(
         target,
-        enabled ? '启用组件' : '停用组件',
+        enabled ? L10n.tr('bridge-feat.s71') : L10n.tr('bridge-feat.s72'),
         await _gateway.pluginEntrySetEnabled(target, enabled),
       );
     } on RequestException catch (error) {
-      throw _frameFailure(error, enabled ? '启用组件' : '停用组件');
+      throw _frameFailure(
+        error,
+        enabled ? L10n.tr('bridge-feat.s71') : L10n.tr('bridge-feat.s72'),
+      );
     }
   }
 
   /// 写操作结果的统一判据：`failed` / `cancelled` 抛错，其余（含
   /// `restart-required`）算成功。
-  ChangeResult _checkChange(
-    String name,
-    String action,
-    ChangeResult change,
-  ) {
+  ChangeResult _checkChange(String name, String action, ChangeResult change) {
     if (change.application == PluginApplication.failed ||
         change.error != null) {
       final detail = change.error?.displayText ?? '';
       final reason = detail.isEmpty ? '' : '：$detail';
-      throw RequestException('PLUGIN_APPLY_FAILED', '插件「$name」$action失败$reason');
+      throw RequestException(
+        'PLUGIN_APPLY_FAILED',
+        L10n.tr('bridge-feat.s73', {
+          'name': name,
+          'action': action,
+          'reason': reason,
+        }),
+      );
     }
     if (change.application == PluginApplication.cancelled) {
-      throw RequestException('PLUGIN_CANCELLED', '插件「$name」的$action操作被取消');
+      throw RequestException(
+        'PLUGIN_CANCELLED',
+        L10n.tr('bridge-feat.s74', {'name': name, 'action': action}),
+      );
     }
     return change;
   }
@@ -355,11 +377,11 @@ class PluginCenter {
   /// 帧路径的错误翻译。帧的错误码与内核端点不是同一套，这里统一成中文。
   RequestException _frameFailure(RequestException error, String action) {
     final reason = switch (error.code) {
-      'PLUGIN_RESULT_PENDING' => '$action的结果无法确认，请刷新插件列表核实',
-      'PLUGIN_APPLY_FAILED' => '$action失败',
-      'NOT_SUPPORTED' => '当前连接不支持$action',
-      'TIMEOUT' => '$action超时，请重试',
-      'NOT_CONNECTED' => '连接已断开，无法$action',
+      'PLUGIN_RESULT_PENDING' => L10n.tr('bridge-feat.s75', {'action': action}),
+      'PLUGIN_APPLY_FAILED' => L10n.tr('bridge-feat.s76', {'action': action}),
+      'NOT_SUPPORTED' => L10n.tr('bridge-feat.s77', {'action': action}),
+      'TIMEOUT' => L10n.tr('bridge-feat.s78', {'action': action}),
+      'NOT_CONNECTED' => L10n.tr('bridge-feat.s79', {'action': action}),
       _ => '',
     };
     if (reason.isEmpty) return error;
@@ -368,7 +390,7 @@ class PluginCenter {
 
   void _ensureAvailable() {
     if (!available) {
-      throw RequestException('NOT_SUPPORTED', '当前连接不支持插件管理');
+      throw RequestException('NOT_SUPPORTED', L10n.tr('bridge-feat.s80'));
     }
   }
 
@@ -381,10 +403,16 @@ class PluginCenter {
         change.error != null) {
       final detail = change.error?.displayText ?? '';
       final reason = detail.isEmpty ? '' : '：$detail';
-      throw RequestException('PLUGIN_APPLY_FAILED', '插件「$name」开关未生效$reason');
+      throw RequestException(
+        'PLUGIN_APPLY_FAILED',
+        L10n.tr('bridge-feat.s53', {'name': name, 'reason': reason}),
+      );
     }
     if (change.application == PluginApplication.cancelled) {
-      throw RequestException('PLUGIN_CANCELLED', '插件「$name」的开关操作被取消');
+      throw RequestException(
+        'PLUGIN_CANCELLED',
+        L10n.tr('bridge-feat.s54', {'name': name}),
+      );
     }
     return change.enabled ?? enabled;
   }
@@ -398,7 +426,7 @@ class PluginCenter {
     } on RequestException {
       rethrow;
     } catch (_) {
-      throw RequestException('PLUGIN_CALL_FAILED', '插件管理请求失败，请检查连接后重试');
+      throw RequestException('PLUGIN_CALL_FAILED', L10n.tr('bridge-feat.s81'));
     }
   }
 
@@ -408,16 +436,19 @@ class PluginCenter {
     final reason = switch (code) {
       'gateway/endpoint-unknown' ||
       'kernel/endpoint-unknown' ||
-      'ENDPOINT_NOT_FOUND' => '当前主机的内核没有提供「$action」能力',
+      'ENDPOINT_NOT_FOUND' => L10n.tr('bridge-feat.s82', {'action': action}),
       'gateway/capability-missing' ||
-      'CAPABILITY_MISSING' => '当前连接没有内核调用能力，无法$action',
+      'CAPABILITY_MISSING' => L10n.tr('bridge-feat.s83', {'action': action}),
       'gateway/arguments-invalid' ||
-      'ARGS_INVALID' => '插件管理参数与主机版本不匹配，无法$action',
+      'ARGS_INVALID' => L10n.tr('bridge-feat.s84', {'action': action}),
       'gateway/access-denied' ||
       'gateway/scope-denied' ||
-      'PERMISSION_DENIED' => '当前主机没有授权$action',
-      'gateway/timeout' || 'kernel/timeout' || 'TIMEOUT' => '$action超时，请重试',
-      'NOT_CONNECTED' || 'gateway/not-connected' => '连接已断开，无法$action',
+      'PERMISSION_DENIED' => L10n.tr('bridge-feat.s85', {'action': action}),
+      'gateway/timeout' ||
+      'kernel/timeout' ||
+      'TIMEOUT' => L10n.tr('bridge-feat.s78', {'action': action}),
+      'NOT_CONNECTED' ||
+      'gateway/not-connected' => L10n.tr('bridge-feat.s79', {'action': action}),
       _ => '',
     };
     if (reason.isNotEmpty) {
@@ -427,9 +458,12 @@ class PluginCenter {
       );
     }
     if (detail.isNotEmpty) {
-      return RequestException(code, '插件管理失败：$detail');
+      return RequestException(
+        code,
+        L10n.tr('bridge-feat.s86', {'detail': detail}),
+      );
     }
-    return RequestException(code, '插件管理失败（$code）');
+    return RequestException(code, L10n.tr('bridge-feat.s87', {'code': code}));
   }
 
   /// 列版本豁免（内核 `listVersionExemptions`）。
@@ -453,10 +487,7 @@ class PluginCenter {
   }) async {
     if (enabled && !acceptRisk) {
       // 提前拦下：让内核回 NOT_ACCEPTED 再去解释，用户会以为是自己点错了。
-      throw RequestException(
-        'RISK_NOT_ACCEPTED',
-        '授予豁免需要先确认风险（可能崩溃与数据丢失）',
-      );
+      throw RequestException('RISK_NOT_ACCEPTED', L10n.tr('bridge-feat.s88'));
     }
     final ChangeResult change;
     try {
@@ -475,12 +506,16 @@ class PluginCenter {
       if (actual == null) rethrow;
       throw RequestException(
         'RUNTIME_VERSION_MISMATCH',
-        '运行时版本不对：应该是 $actual',
+        L10n.tr('bridge-feat.s89', {'actual': actual}),
         actualRuntimeVersion: actual,
       );
     }
     try {
-      _checkChange(packageVersion, enabled ? '授予豁免' : '撤销豁免', change);
+      _checkChange(
+        packageVersion,
+        enabled ? L10n.tr('bridge-feat.s90') : L10n.tr('bridge-feat.s91'),
+        change,
+      );
     } on RequestException catch (e) {
       // 内核拒绝时桥不一定抛异常，而是把内核错误包成 ChangeResult.error，
       // `_checkChange` 再译成 PLUGIN_APPLY_FAILED 的中文消息。所以两个分支都要认。
@@ -488,7 +523,7 @@ class PluginCenter {
       if (actual == null) rethrow;
       throw RequestException(
         'RUNTIME_VERSION_MISMATCH',
-        '运行时版本不对：应该是 $actual',
+        L10n.tr('bridge-feat.s89', {'actual': actual}),
         actualRuntimeVersion: actual,
       );
     }

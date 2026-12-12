@@ -8,6 +8,7 @@ import '../bridge/gateway.dart';
 import '../bridge/projections.dart';
 import '../bridge/team_frames.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'chat_state.dart';
 import 'subagent_history_page.dart';
 import 'team_view.dart';
@@ -15,41 +16,49 @@ import 'window_class.dart';
 
 /// 谱系节点的四种活动态（真实投影未必有活动信息，缺省归 idle）。
 enum AgentLineageStatus {
-  running('运行中'),
-  completed('完成'),
-  failed('失败'),
-  idle('空闲');
+  running,
+  completed,
+  failed,
+  idle;
 
-  const AgentLineageStatus(this.label);
-
-  final String label;
+  String get label => switch (this) {
+    AgentLineageStatus.running => L10n.tr('ui-plugins.s1'),
+    AgentLineageStatus.completed => L10n.tr('ui-plugins.s2'),
+    AgentLineageStatus.failed => L10n.tr('ui-plugins.s3'),
+    AgentLineageStatus.idle => L10n.tr('ui-plugins.s4'),
+  };
 }
 
 /// 谱系中的一个子代理节点；[children] 只读。
 class AgentLineageNode {
   AgentLineageNode._(this.parentId, this.rootId, this.depth, _LineageDraft d)
-      : id = d.id,
-        status = d.status,
-        title = d.title,
-        agentName = d.agentName,
-        mode = d.mode.isEmpty ? 'unknown' : d.mode,
-        createdAt = d.createdAt,
-        lastActivity = d.lastActivity,
-        lastActiveAt = d.lastActiveAt,
-        durationMs = d.durationMs;
+    : id = d.id,
+      status = d.status,
+      title = d.title,
+      agentName = d.agentName,
+      mode = d.mode.isEmpty ? 'unknown' : d.mode,
+      createdAt = d.createdAt,
+      lastActivity = d.lastActivity,
+      lastActiveAt = d.lastActiveAt,
+      durationMs = d.durationMs;
 
   /// 子会话 id（投影兼容旧键 sessionId 后统一到这里）。
   final String id;
+
   /// 解析成功且未成环的父 id；被当作 root 时为空串。
   final String parentId;
+
   /// 所属树的根 id（由父子链重算）。
   final String rootId;
+
   /// 树深度，root 为 0；UI 每层缩进 16dp。
   final int depth;
 
   final AgentLineageStatus status;
+
   /// 优先投影 title，其次 label。
   final String title;
+
   /// 投影 agentName，其次 name。
   final String agentName;
 
@@ -62,33 +71,40 @@ class AgentLineageNode {
   final String? lastActivity;
   final int? lastActiveAt;
   final int? durationMs;
+
   /// 直接子代理（按投影顺序）。
   final List<AgentLineageNode> children = [];
+
   /// 名称：title → agentName → `子会话 <短 id>`。
   String get displayName {
     if (title.isNotEmpty) return title;
     if (agentName.isNotEmpty) return agentName;
-    return '子会话 ${id.length <= 8 ? id : id.substring(0, 8)}';
+    return L10n.tr('ui-plugins.s5', {
+      'id': id.length <= 8 ? id : id.substring(0, 8),
+    });
   }
 
   /// 打开历史页所需的最小协议模型。
   SubagentRow toSubagentRow() => SubagentRow(
-        id: id,
-        mode: mode,
-        label: title.isNotEmpty ? title : agentName,
-        createdAt: createdAt,
-      );
+    id: id,
+    mode: mode,
+    label: title.isNotEmpty ? title : agentName,
+    createdAt: createdAt,
+  );
 }
 
 /// 一棵或多棵子代理谱系。
 class AgentLineage {
   const AgentLineage._(this.roots, this.total);
+
   /// 空谱系（无投影 / 无子代理 / 数据不可解析）。
   static const AgentLineage empty = AgentLineage._(<AgentLineageNode>[], 0);
+
   /// 全部 root，按投影目录顺序；[total] 为去重后的节点总数。
   final List<AgentLineageNode> roots;
   final int total;
   bool get isEmpty => total == 0;
+
   /// 先序遍历：父节点一定排在子节点之前，UI 直接按此顺序铺行。
   Iterable<AgentLineageNode> get nodes sync* {
     final stack = <AgentLineageNode>[...roots.reversed];
@@ -122,31 +138,45 @@ class AgentLineage {
     for (final entry in entries) {
       final id = _firstString(entry, const ['id', 'sessionId']);
       if (id.isEmpty || !seen.add(id)) continue;
-      final parent =
-          _firstString(entry, const ['parentId', 'parent', 'parentSessionId']);
+      final parent = _firstString(entry, const [
+        'parentId',
+        'parent',
+        'parentSessionId',
+      ]);
       final startedAt = _firstInt(entry, const ['startedAt']);
       final finishedAt = _firstInt(entry, const ['finishedAt']);
-      drafts.add(_LineageDraft(
-        id,
-        parent,
-        _firstString(entry, const ['title', 'label', 'subject']),
-        _firstString(entry, const ['agentName', 'name']),
-        _firstString(entry, const ['mode']),
-        _firstInt(entry, const ['createdAt']),
-        _statusOf(_firstString(entry, const ['status', 'phase', 'state'])),
-        _firstString(
-            entry, const ['lastActivity', 'activity', 'currentActivity']),
-        _epochMillis(_firstInt(
-            entry, const ['lastActiveAt', 'lastActivityAt', 'updatedAt'])),
-        _durationOf(entry, startedAt, finishedAt),
-      ));
+      drafts.add(
+        _LineageDraft(
+          id,
+          parent,
+          _firstString(entry, const ['title', 'label', 'subject']),
+          _firstString(entry, const ['agentName', 'name']),
+          _firstString(entry, const ['mode']),
+          _firstInt(entry, const ['createdAt']),
+          _statusOf(_firstString(entry, const ['status', 'phase', 'state'])),
+          _firstString(entry, const [
+            'lastActivity',
+            'activity',
+            'currentActivity',
+          ]),
+          _epochMillis(
+            _firstInt(entry, const [
+              'lastActiveAt',
+              'lastActivityAt',
+              'updatedAt',
+            ]),
+          ),
+          _durationOf(entry, startedAt, finishedAt),
+        ),
+      );
     }
     if (drafts.isEmpty) return empty;
 
     final byId = {for (final d in drafts) d.id: d};
     final parentOf = <String, String?>{};
     for (final d in drafts) {
-      parentOf[d.id] = d.rawParent.isNotEmpty &&
+      parentOf[d.id] =
+          d.rawParent.isNotEmpty &&
               d.rawParent != d.id &&
               byId.containsKey(d.rawParent)
           ? d.rawParent
@@ -196,9 +226,18 @@ class AgentLineage {
 }
 
 class _LineageDraft {
-  _LineageDraft(this.id, this.rawParent, this.title, this.agentName,
-      this.mode, this.createdAt, this.status, this.lastActivity,
-      this.lastActiveAt, this.durationMs);
+  _LineageDraft(
+    this.id,
+    this.rawParent,
+    this.title,
+    this.agentName,
+    this.mode,
+    this.createdAt,
+    this.status,
+    this.lastActivity,
+    this.lastActiveAt,
+    this.durationMs,
+  );
   final String id, rawParent, title, agentName, mode;
   final int? createdAt;
   final AgentLineageStatus status;
@@ -244,12 +283,33 @@ int? _durationOf(Map<String, dynamic> map, int? startedAt, int? finishedAt) {
 
 AgentLineageStatus _statusOf(String raw) {
   final s = raw.toLowerCase();
-  const running = {'running', 'active', 'in_progress', 'in-progress',
-      'working', 'busy', 'streaming'};
-  const completed = {'completed', 'complete', 'done', 'success', 'succeeded',
-      'finished', 'ok'};
-  const failed = {'failed', 'failure', 'error', 'errored', 'aborted',
-      'cancelled', 'canceled'};
+  const running = {
+    'running',
+    'active',
+    'in_progress',
+    'in-progress',
+    'working',
+    'busy',
+    'streaming',
+  };
+  const completed = {
+    'completed',
+    'complete',
+    'done',
+    'success',
+    'succeeded',
+    'finished',
+    'ok',
+  };
+  const failed = {
+    'failed',
+    'failure',
+    'error',
+    'errored',
+    'aborted',
+    'cancelled',
+    'canceled',
+  };
   if (running.contains(s)) return AgentLineageStatus.running;
   if (completed.contains(s)) return AgentLineageStatus.completed;
   if (failed.contains(s)) return AgentLineageStatus.failed;
@@ -259,33 +319,50 @@ AgentLineageStatus _statusOf(String raw) {
 // ---------- 展示格式化 ----------
 /// 耗时展示：`500 毫秒` / `4 秒` / `1 分 5 秒` / `1 小时 2 分`。
 String formatAgentLineageDuration(int milliseconds) {
-  if (milliseconds <= 0) return '0 秒';
-  if (milliseconds < 1000) return '$milliseconds 毫秒';
+  if (milliseconds <= 0) return L10n.tr('ui-plugins.s6');
+  if (milliseconds < 1000) {
+    return L10n.tr('ui-plugins.s7', {'milliseconds': milliseconds});
+  }
   final seconds = (milliseconds / 1000).round();
-  if (seconds < 60) return '$seconds 秒';
+  if (seconds < 60) {
+    return L10n.tr('ui-plugins.s8', {'seconds': seconds});
+  }
   final minutes = seconds ~/ 60, restSeconds = seconds % 60;
   if (minutes < 60) {
-    return restSeconds == 0 ? '$minutes 分' : '$minutes 分 $restSeconds 秒';
+    return restSeconds == 0
+        ? L10n.tr('ui-plugins.s9', {'minutes': minutes})
+        : L10n.tr('ui-plugins.s10', {
+            'minutes': minutes,
+            'seconds': restSeconds,
+          });
   }
   final hours = minutes ~/ 60, restMinutes = minutes % 60;
-  return restMinutes == 0 ? '$hours 小时' : '$hours 小时 $restMinutes 分';
+  return restMinutes == 0
+      ? L10n.tr('ui-plugins.s11', {'hours': hours})
+      : L10n.tr('ui-plugins.s12', {'hours': hours, 'minutes': restMinutes});
 }
 
 /// 最近活动展示：`刚刚` / `2 分钟前` / `3 小时前` / `5 天前`。
 String formatAgentLineageAgo(int epochMillis, {DateTime? now}) {
   final diff = (now ?? DateTime.now()).millisecondsSinceEpoch - epochMillis;
-  if (diff <= 0) return '刚刚';
+  if (diff <= 0) return L10n.tr('ui-plugins.s13');
   final minutes = diff ~/ 60000;
-  if (minutes < 1) return '刚刚';
-  if (minutes < 60) return '$minutes 分钟前';
+  if (minutes < 1) return L10n.tr('ui-plugins.s13');
+  if (minutes < 60) {
+    return L10n.tr('ui-plugins.s14', {'minutes': minutes});
+  }
   final hours = minutes ~/ 60;
-  return hours < 24 ? '$hours 小时前' : '${hours ~/ 24} 天前';
+  return hours < 24
+      ? L10n.tr('ui-plugins.s15', {'hours': hours})
+      : L10n.tr('ui-plugins.s16', {'days': hours ~/ 24});
 }
+
 /// `supportsSubagents` 为真时优先独立 `subagents` 帧，缺失/失败回退投影。
 Future<AgentLineage> loadAgentLineageCatalog(
-    GatewayClient gateway,
-    String? sessionId,
-    Map<String, dynamic>? projections) async {
+  GatewayClient gateway,
+  String? sessionId,
+  Map<String, dynamic>? projections,
+) async {
   final fallback = AgentLineage.fromProjections(projections);
   if (sessionId == null || sessionId.isEmpty) return fallback;
   if (!gateway.supportsSubagents) return fallback;
@@ -302,11 +379,7 @@ Future<AgentLineage> loadAgentLineageCatalog(
 
 // ---------- 底部 Sheet ----------
 /// 打开谱系底部面板；点节点先收起面板，再进只读历史页。
-void showAgentLineage(
-  BuildContext context,
-  ChatState state,
-  DsColors colors,
-) {
+void showAgentLineage(BuildContext context, ChatState state, DsColors colors) {
   final gateway = state.gateway;
   final leadId = state.sessionId ?? '';
   final request = loadAgentLineageCatalog(gateway, leadId, state.projections);
@@ -327,20 +400,26 @@ void showAgentLineage(
         lineage: snapshot.data!,
         colors: colors,
         onViewTeam: gateway.supportsAgentTeam && leadId.isNotEmpty
-            ? () => showTeamView(sheetContext,
-                gateway: gateway, sessionId: leadId, colors: colors)
+            ? () => showTeamView(
+                sheetContext,
+                gateway: gateway,
+                sessionId: leadId,
+                colors: colors,
+              )
             : null,
         onOpen: (node) {
           if (leadId.isEmpty) return;
           Navigator.of(sheetContext).pop();
-          Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => SubagentHistoryPage(
-              gateway: gateway,
-              leadSessionId: leadId,
-              subagent: node.toSubagentRow(),
-              colors: colors,
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => SubagentHistoryPage(
+                gateway: gateway,
+                leadSessionId: leadId,
+                subagent: node.toSubagentRow(),
+                colors: colors,
+              ),
             ),
-          ));
+          );
         },
       ),
     ),
@@ -372,38 +451,56 @@ class AgentLineageSheet extends StatelessWidget {
     final viewTeam = onViewTeam;
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(DsSpacing.screenPad,
-            DsSpacing.blockGap, DsSpacing.screenPad, DsSpacing.blockGap),
+        padding: const EdgeInsets.fromLTRB(
+          DsSpacing.screenPad,
+          DsSpacing.blockGap,
+          DsSpacing.screenPad,
+          DsSpacing.blockGap,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(children: [
-              Icon(Icons.account_tree_outlined,
-                  size: DsSpacing.fabIconSize, color: c.brand),
-              const SizedBox(width: DsSpacing.actionIconGap),
-              Text('子代理',
-                  style: DsTypography.h4.copyWith(color: c.labelPrimary)),
-              const SizedBox(width: DsSpacing.liGap),
-              Text('共 ${lineage.total} 个',
-                  style: DsTypography.caption.copyWith(color: c.labelTertiary)),
-              if (viewTeam != null) ...[
-                const Spacer(),
-                TextButton.icon(
-                  onPressed: viewTeam,
-                  style: TextButton.styleFrom(
+            Row(
+              children: [
+                Icon(
+                  Icons.account_tree_outlined,
+                  size: DsSpacing.fabIconSize,
+                  color: c.brand,
+                ),
+                const SizedBox(width: DsSpacing.actionIconGap),
+                Text(
+                  L10n.tr('ui-plugins.s17'),
+                  style: DsTypography.h4.copyWith(color: c.labelPrimary),
+                ),
+                const SizedBox(width: DsSpacing.liGap),
+                Text(
+                  L10n.tr('ui-plugins.s18', {'total': lineage.total}),
+                  style: DsTypography.caption.copyWith(color: c.labelTertiary),
+                ),
+                if (viewTeam != null) ...[
+                  const Spacer(),
+                  TextButton.icon(
+                    onPressed: viewTeam,
+                    style: TextButton.styleFrom(
                       foregroundColor: c.brand,
                       padding: EdgeInsets.zero,
-                      visualDensity: VisualDensity.compact),
-                  icon: const Icon(Icons.groups_outlined,
-                      size: DsSpacing.actionIconSize),
-                  label: const Text('查看团队'),
-                ),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    icon: const Icon(
+                      Icons.groups_outlined,
+                      size: DsSpacing.actionIconSize,
+                    ),
+                    label: Text(L10n.tr('ui-plugins.s19')),
+                  ),
+                ],
               ],
-            ]),
+            ),
             const SizedBox(height: DsSpacing.liGap),
-            Text('按父子关系缩进展示；点节点查看只读历史。',
-                style: DsTypography.small.copyWith(color: c.labelSecondary)),
+            Text(
+              L10n.tr('ui-plugins.s20'),
+              style: DsTypography.small.copyWith(color: c.labelSecondary),
+            ),
             const SizedBox(height: DsSpacing.blockGap),
             if (lineage.isEmpty)
               _empty(c)
@@ -424,77 +521,116 @@ class AgentLineageSheet extends StatelessWidget {
       ),
     );
   }
+
   Widget _empty(DsColors c) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: DsSpacing.blockGap),
-        child: Column(children: [
-          Icon(Icons.account_tree_outlined,
-              size: DsSpacing.fabSize, color: c.labelTertiary),
-          const SizedBox(height: DsSpacing.liGap),
-          Text('这个会话还没有子代理',
-              style: DsTypography.smallStrong.copyWith(color: c.labelSecondary)),
-          const SizedBox(height: DsSpacing.nestedListGap),
-          Text('子代理出现后，这里会按父子关系展示它们的谱系。',
-              textAlign: TextAlign.center,
-              style: DsTypography.caption.copyWith(color: c.labelTertiary)),
-        ]),
-      );
+    padding: const EdgeInsets.symmetric(vertical: DsSpacing.blockGap),
+    child: Column(
+      children: [
+        Icon(
+          Icons.account_tree_outlined,
+          size: DsSpacing.fabSize,
+          color: c.labelTertiary,
+        ),
+        const SizedBox(height: DsSpacing.liGap),
+        Text(
+          L10n.tr('ui-plugins.s21'),
+          style: DsTypography.smallStrong.copyWith(color: c.labelSecondary),
+        ),
+        const SizedBox(height: DsSpacing.nestedListGap),
+        Text(
+          L10n.tr('ui-plugins.s22'),
+          textAlign: TextAlign.center,
+          style: DsTypography.caption.copyWith(color: c.labelTertiary),
+        ),
+      ],
+    ),
+  );
   Widget _node(DsColors c, AgentLineageNode node) {
     final meta = [
       node.status.label,
       if ((node.lastActivity?.trim() ?? '').isNotEmpty)
-        '最近：${node.lastActivity!.trim()}',
+        L10n.tr('ui-plugins.s23', {'time': node.lastActivity!.trim()}),
       if (node.durationMs != null)
-        '耗时 ${formatAgentLineageDuration(node.durationMs!)}',
+        L10n.tr('ui-plugins.s24', {
+          'duration': formatAgentLineageDuration(node.durationMs!),
+        }),
       if (node.lastActiveAt != null)
-        '活跃于 ${formatAgentLineageAgo(node.lastActiveAt!)}',
+        L10n.tr('ui-plugins.s25', {
+          'time': formatAgentLineageAgo(node.lastActiveAt!),
+        }),
     ];
     final open = onOpen;
     return InkWell(
       onTap: open == null ? null : () => open(node),
       borderRadius: BorderRadius.circular(DsSpacing.settingsCardRadius),
       child: Padding(
-        padding: EdgeInsets.fromLTRB(node.depth * DsSpacing.blockGap,
-            DsSpacing.cellPadV, 0, DsSpacing.cellPadV),
-        child: Row(children: [
-          Container(
-            width: DsSpacing.drawerStatusDot,
-            height: DsSpacing.drawerStatusDot,
-            decoration: BoxDecoration(
-                color: _statusColor(c, node.status), shape: BoxShape.circle),
-          ),
-          const SizedBox(width: DsSpacing.actionIconGap),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(node.displayName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style:
-                      DsTypography.smallStrong.copyWith(color: c.labelPrimary)),
-              if (node.agentName.isNotEmpty &&
-                  node.agentName != node.displayName)
-                Text(node.agentName,
+        padding: EdgeInsets.fromLTRB(
+          node.depth * DsSpacing.blockGap,
+          DsSpacing.cellPadV,
+          0,
+          DsSpacing.cellPadV,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: DsSpacing.drawerStatusDot,
+              height: DsSpacing.drawerStatusDot,
+              decoration: BoxDecoration(
+                color: _statusColor(c, node.status),
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: DsSpacing.actionIconGap),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    node.displayName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: DsTypography.caption
-                        .copyWith(color: c.labelSecondary)),
-              const SizedBox(height: DsSpacing.nestedListGap),
-              Text(meta.join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: DsTypography.caption.copyWith(color: c.labelTertiary)),
-            ]),
-          ),
-          if (open != null)
-            Icon(Icons.chevron_right,
-                size: DsSpacing.actionIconSize, color: c.labelTertiary),
-        ]),
+                    style: DsTypography.smallStrong.copyWith(
+                      color: c.labelPrimary,
+                    ),
+                  ),
+                  if (node.agentName.isNotEmpty &&
+                      node.agentName != node.displayName)
+                    Text(
+                      node.agentName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: DsTypography.caption.copyWith(
+                        color: c.labelSecondary,
+                      ),
+                    ),
+                  const SizedBox(height: DsSpacing.nestedListGap),
+                  Text(
+                    meta.join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: DsTypography.caption.copyWith(
+                      color: c.labelTertiary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (open != null)
+              Icon(
+                Icons.chevron_right,
+                size: DsSpacing.actionIconSize,
+                color: c.labelTertiary,
+              ),
+          ],
+        ),
       ),
     );
   }
 }
+
 Color _statusColor(DsColors c, AgentLineageStatus status) => switch (status) {
-      AgentLineageStatus.running => c.brand,
-      AgentLineageStatus.completed => c.chatStatusOk,
-      AgentLineageStatus.failed => c.danger,
-      AgentLineageStatus.idle => c.labelTertiary,
-    };
+  AgentLineageStatus.running => c.brand,
+  AgentLineageStatus.completed => c.chatStatusOk,
+  AgentLineageStatus.failed => c.danger,
+  AgentLineageStatus.idle => c.labelTertiary,
+};

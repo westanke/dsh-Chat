@@ -3,9 +3,11 @@
 library;
 
 import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../design/l10n.dart';
 import '../bridge/asset_cache.dart';
 import '../bridge/capabilities.dart';
 import '../bridge/capability_gate.dart';
@@ -66,8 +68,7 @@ class ChatPage extends StatefulWidget {
   State<ChatPage> createState() => _ChatPageState();
 }
 
-class _ChatPageState extends State<ChatPage>
-    with TickerProviderStateMixin {
+class _ChatPageState extends State<ChatPage> with TickerProviderStateMixin {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   late final AnimationController _drawerCtrl;
   // 抽屉打开时，官方是把聊天页整体推出屏外（推挤式），不是 Scaffold.drawer
@@ -344,9 +345,7 @@ class _ChatPageState extends State<ChatPage>
       child: SessionTabsSheet(
         state: st,
         colors: c,
-        tabs: sessionTabsOf(
-          onShare: () async => _runAppCommand('export'),
-        ),
+        tabs: sessionTabsOf(onShare: () async => _runAppCommand('export')),
         embedded: true,
         onClose: _closePanels,
       ),
@@ -382,8 +381,8 @@ class _ChatPageState extends State<ChatPage>
         }
         _lastExitAt = now;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('再按一次退出 DSH'),
+          SnackBar(
+            content: Text(L10n.tr('chatui.s1')),
             duration: Duration(seconds: 2),
           ),
         );
@@ -510,28 +509,28 @@ class _ChatPageState extends State<ChatPage>
             ),
             Expanded(
               child: st.loadingHistory && st.messages.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           CircularProgressIndicator(strokeWidth: 2),
                           SizedBox(height: 12),
-                          Text('正在加载会话…'),
+                          Text(L10n.tr('chatui.s2')),
                         ],
                       ),
                     )
                   : st.isEmpty
-                      ? EmptyGreeting(
-                          colors: c,
-                          state: st,
-                          onPickSuggestion: (text) =>
-                              _composerKey.currentState?.fillDraft(text),
-                        )
-                      : ChatList(
-                          state: st,
-                          colors: c,
-                          onToggleTurn: (turn) => toggleTurn(st, turn),
-                        ),
+                  ? EmptyGreeting(
+                      colors: c,
+                      state: st,
+                      onPickSuggestion: (text) =>
+                          _composerKey.currentState?.fillDraft(text),
+                    )
+                  : ChatList(
+                      state: st,
+                      colors: c,
+                      onToggleTurn: (turn) => toggleTurn(st, turn),
+                    ),
             ),
           ],
         ),
@@ -592,19 +591,18 @@ class _ChatPageState extends State<ChatPage>
     required BuildContext context,
     Object? activity,
     Object? todoDock,
-  }) =>
-      buildChatComposer(
-        context: context,
-        state: st,
-        colors: c,
-        composerKey: _composerKey,
-        activity: activity,
-        todoDock: todoDock,
-        onAppCommand: _runAppCommand,
-        onPickModel: _pickModel,
-        showSchedule: scheduleEntryVisible(st),
-        onOpenSchedule: () => showScheduleSheet(context, st, c),
-      );
+  }) => buildChatComposer(
+    context: context,
+    state: st,
+    colors: c,
+    composerKey: _composerKey,
+    activity: activity,
+    todoDock: todoDock,
+    onAppCommand: _runAppCommand,
+    onPickModel: _pickModel,
+    showSchedule: scheduleEntryVisible(st),
+    onOpenSchedule: () => showScheduleSheet(context, st, c),
+  );
 
   /// 智能团队里有没有人正在跑：provisioning 或对应会话 running。
   bool get _teamWorking {
@@ -650,7 +648,7 @@ class _ChatPageState extends State<ChatPage>
         if (!mounted) return;
         ScaffoldMessenger.maybeOf(context)
           ?..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(content: Text('已复制 Markdown')));
+          ..showSnackBar(SnackBar(content: Text(L10n.tr('chatui.s3'))));
       case 'features':
         widget.onOpenSettings();
     }

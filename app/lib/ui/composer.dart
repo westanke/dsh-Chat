@@ -23,6 +23,7 @@ import '../bridge/platform.dart';
 import '../bridge/slash_commands.dart';
 import '../bridge/speech.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'composer_status.dart';
 import 'image_viewer.dart';
 import 'composer_drafts.dart';
@@ -197,6 +198,7 @@ class ComposerState extends State<Composer> {
     super.initState();
     _controller.addListener(_watchPaste);
   }
+
   final _focus = FocusNode();
   bool _loadingOptions = false;
 
@@ -272,7 +274,6 @@ class ComposerState extends State<Composer> {
   /// 每份粘贴附件上限（字节）；超过直接提示，不静默截断。
   static const _maxAttachmentBytes = 2 * 1024 * 1024;
 
-
   /// 供 part 文件的扩展刷新界面：setState 是 protected，扩展里不能直接调。
   void _refresh(VoidCallback fn) => setState(fn);
 
@@ -284,12 +285,13 @@ class ComposerState extends State<Composer> {
   /// 权限 chip 的显示标签：有当前值显示其本地化标签，否则「权限」。
   String get _permissionLabel {
     final v = widget.currentPermission;
-    if (v == null || v.isEmpty) return '权限';
+    if (v == null || v.isEmpty) return L10n.tr('composer.s37');
     return permissionLabelOf(v);
   }
 
   bool get _hasText => _controller.text.trim().isNotEmpty;
   bool get _hasImage => _pendingImages.isNotEmpty;
+
   /// 输入框 onChanged（_ComposerBar 回调）：刷新面板 + 按需拉命令/目录
   ///（m04149：失败不落缓存，下次输入自动重试）。
   void _onChanged(String _) {

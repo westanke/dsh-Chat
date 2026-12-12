@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../design/l10n.dart';
 import '../bridge/capabilities.dart';
 import '../bridge/capability_gate.dart';
 import '../bridge/gateway.dart';
@@ -104,22 +105,25 @@ class _JobsSheetState extends State<JobsSheet> {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: _c.bgLayer1,
         title: Text(
-          '停止后台任务？',
+          L10n.tr('ui-schedule.s119'),
           style: DsTypography.h4.copyWith(color: _c.labelPrimary),
         ),
         content: Text(
-          '「${job.label}」将被终止，已产生的输出会保留。',
+          L10n.tr('ui-schedule.s120', {'label': job.label}),
           style: DsTypography.small.copyWith(color: _c.labelSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
+            child: Text(L10n.tr('ui-schedule.s55')),
           ),
           TextButton(
             key: const ValueKey('job-confirm-stop'),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text('停止', style: TextStyle(color: _c.danger)),
+            child: Text(
+              L10n.tr('ui-schedule.s27'),
+              style: TextStyle(color: _c.danger),
+            ),
           ),
         ],
       ),
@@ -128,7 +132,9 @@ class _JobsSheetState extends State<JobsSheet> {
     setState(() => _busy = true);
     try {
       final killed = await _ctrl.kill(job.id);
-      _snack(killed ? '已发送停止请求' : '任务已经结束');
+      _snack(
+        killed ? L10n.tr('ui-schedule.s121') : L10n.tr('ui-schedule.s122'),
+      );
     } on RequestException catch (e) {
       _snack(jobErrorMessage(e));
     } finally {
@@ -184,21 +190,21 @@ class _JobsSheetState extends State<JobsSheet> {
           children: [
             if (detail != null)
               IconButton(
-                tooltip: '返回任务列表',
+                tooltip: L10n.tr('ui-schedule.s58'),
                 icon: const Icon(Icons.arrow_back),
                 color: c.labelPrimary,
                 onPressed: _closeDetail,
               ),
             Expanded(
               child: Text(
-                detail?.label ?? '后台任务',
+                detail?.label ?? L10n.tr('ui-schedule.s123'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: DsTypography.h4.copyWith(color: c.labelPrimary),
               ),
             ),
             IconButton(
-              tooltip: '刷新任务列表',
+              tooltip: L10n.tr('ui-schedule.s124'),
               icon: const Icon(Icons.refresh),
               color: c.labelSecondary,
               onPressed: _ctrl.loading
@@ -233,14 +239,16 @@ class _JobsSheetState extends State<JobsSheet> {
           Padding(
             padding: const EdgeInsets.only(bottom: DsSpacing.liGap),
             child: Text(
-              '刷新失败：$error',
+              L10n.tr('ui-schedule.s125', {'error': error}),
               style: DsTypography.small.copyWith(color: _c.settingsWarnFg),
             ),
           ),
-        if (running.isNotEmpty) _sectionTitle('运行中', running.length),
+        if (running.isNotEmpty)
+          _sectionTitle(L10n.tr('ui-schedule.s126'), running.length),
         for (final job in running)
           _row(job, onStop: () => unawaited(_stop(job))),
-        if (finished.isNotEmpty) _sectionTitle('已结束', finished.length),
+        if (finished.isNotEmpty)
+          _sectionTitle(L10n.tr('ui-schedule.s127'), finished.length),
         for (final job in finished) _row(job),
       ],
     );

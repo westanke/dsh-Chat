@@ -15,7 +15,7 @@ extension _ComposerPermission on ComposerState {
       permissionLabel: () => _plusPermissionValue,
       onPickPermission: _pickPermission,
       onPlanChanged: _setPlanMode,
-      modelLabel: widget.modelLabel ?? '默认',
+      modelLabel: widget.modelLabel ?? L10n.tr('composer.s31'),
       presetLabel: widget.presetLabel,
       onPickModel: widget.onPickModel == null
           ? null
@@ -45,9 +45,11 @@ extension _ComposerPermission on ComposerState {
     if ((widget.sessionId ?? '').isEmpty) {
       final pending = widget.pendingPermissionLabel;
       if (pending != null && pending.isNotEmpty) return pending;
-      return '默认';
+      return L10n.tr('composer.s31');
     }
-    return (widget.currentPermission ?? '').isEmpty ? '默认' : _permissionLabel;
+    return (widget.currentPermission ?? '').isEmpty
+        ? L10n.tr('composer.s31')
+        : _permissionLabel;
   }
 
   /// 面板「计划模式」开关：命令走 `ChatState.runCommand`（`/plan` / `/plan off`，
@@ -66,7 +68,9 @@ extension _ComposerPermission on ComposerState {
       if (onPending == null) return;
       onPending(on);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(on ? '已开启计划模式，创建会话后生效' : '已关闭计划模式，创建会话后生效')),
+        SnackBar(
+          content: Text(on ? L10n.tr('composer.s39') : L10n.tr('composer.s40')),
+        ),
       );
       return;
     }
@@ -79,7 +83,11 @@ extension _ComposerPermission on ComposerState {
     final remaining = ComposerState._maxImages - _pendingImages.length;
     if (remaining <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('一条消息最多带 ${ComposerState._maxImages} 张图片')),
+        SnackBar(
+          content: Text(
+            L10n.tr('composer.s41', {'count': ComposerState._maxImages}),
+          ),
+        ),
       );
       return;
     }
@@ -111,7 +119,11 @@ extension _ComposerPermission on ComposerState {
     });
     if (picked.length > added.length && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('一条消息最多带 ${ComposerState._maxImages} 张图片')),
+        SnackBar(
+          content: Text(
+            L10n.tr('composer.s41', {'count': ComposerState._maxImages}),
+          ),
+        ),
       );
     }
   }
@@ -127,8 +139,11 @@ extension _ComposerPermission on ComposerState {
       options = parsePermissionCatalog(raw).switchable;
     } on RequestException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('权限档位获取失败：${e.message}')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(L10n.tr('composer.s42', {'message': e.message})),
+          ),
+        );
       }
       return;
     } finally {
@@ -160,11 +175,13 @@ extension _ComposerPermission on ComposerState {
       if (onPending != null) {
         onPending(selected);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('已选择「${selected.label}」，创建会话后生效')),
+          SnackBar(
+            content: Text(L10n.tr('composer.s43', {'label': selected.label})),
+          ),
         );
       } else {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('请先打开一个会话再切换权限档位')));
+            .showSnackBar(SnackBar(content: Text(L10n.tr('composer.s44'))));
       }
       return;
     }
@@ -175,13 +192,19 @@ extension _ComposerPermission on ComposerState {
     try {
       await widget.gateway!.setPermission(sid, selected.value);
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('权限已切换为「${selected.label}」')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(L10n.tr('composer.s45', {'label': selected.label})),
+          ),
+        );
       }
     } on RequestException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('切换失败：${e.message}')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(L10n.tr('composer.s17', {'message': e.message})),
+          ),
+        );
       }
     }
   }
@@ -211,7 +234,7 @@ class _PermissionSheet extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(DsSpacing.settingsCardPadH),
             child: Text(
-              '会话权限档位',
+              L10n.tr('composer.s46'),
               style: DsTypography.baseStrong.copyWith(
                 color: colors.labelPrimary,
               ),

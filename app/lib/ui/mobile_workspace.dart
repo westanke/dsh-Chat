@@ -7,9 +7,10 @@ library;
 
 import '../bridge/dlog.dart';
 import '../bridge/gateway.dart';
+import '../design/l10n.dart';
 
 const mobileWorkspaceDir = '.dsh-mobile';
-const mobileWorkspaceTitle = '手机会话';
+String get mobileWorkspaceTitle => L10n.tr('shell.s34');
 
 /// 找到或创建「手机会话」工作区：
 /// 1) 已知（本连接内缓存）直接用；2) workspaces 里 title 含「手机」的；

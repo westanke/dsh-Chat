@@ -19,6 +19,7 @@ import '../bridge/gateway.dart';
 import '../bridge/plugin_catalog.dart' show PluginVersionExemptions;
 import '../bridge/plugin_center.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 
 /// 「豁免」页签：列当前生效的豁免，并允许新增/撤销。
 class PluginsExemptionsTab extends StatefulWidget {
@@ -87,7 +88,7 @@ class _PluginsExemptionsTabState extends State<PluginsExemptionsTab> {
     } on Object {
       if (!mounted) return;
       setState(() {
-        _error = '读取版本豁免失败';
+        _error = L10n.tr('ui-plugins.s138');
         _loading = false;
       });
     }
@@ -96,8 +97,7 @@ class _PluginsExemptionsTabState extends State<PluginsExemptionsTab> {
   /// 授予/撤销失败的文案：SCOPE_REQUIRED 译成可执行的指引，其余原样透传。
   String _grantErrorText(RequestException e) {
     if (e.code == 'SCOPE_REQUIRED') {
-      return '需要「设置写入」授权：请在电脑端 DSH 设置的手机设备里'
-          '给这台设备勾选授权后重试';
+      return L10n.tr('ui-plugins.s139') + L10n.tr('ui-plugins.s140');
     }
     return e.message;
   }
@@ -127,7 +127,7 @@ class _PluginsExemptionsTabState extends State<PluginsExemptionsTab> {
           // 对话框里已勾选风险确认，这里显式传，别指望默认值。
           acceptRisk: true,
         );
-        _toast('已放行 ${input.packageVersion}');
+        _toast(L10n.tr('ui-plugins.s141', {'version': input.packageVersion}));
         await _load();
         return;
       } on RequestException catch (e) {
@@ -138,9 +138,9 @@ class _PluginsExemptionsTabState extends State<PluginsExemptionsTab> {
         }
         // 内核把真实版本说了：换成它，把对话框原样再打开一次让用户确认。
         runtime = actual;
-        _toast('内核实际运行 DSH $actual，已更正，请再确认一次');
+        _toast(L10n.tr('ui-plugins.s142', {'actual': actual}));
       } on Object {
-        _toast('授予豁免失败，请重试');
+        _toast(L10n.tr('ui-plugins.s143'));
         return;
       }
     }
@@ -155,21 +155,20 @@ class _PluginsExemptionsTabState extends State<PluginsExemptionsTab> {
         runtimeVersion: runtimeVersion,
         enabled: false,
       );
-      _toast('已撤销 $packageVersion 的豁免');
+      _toast(L10n.tr('ui-plugins.s144', {'version': packageVersion}));
       await _load();
     } on RequestException catch (e) {
       _toast(_grantErrorText(e));
     } on Object {
-      _toast('撤销豁免失败，请重试');
+      _toast(L10n.tr('ui-plugins.s145'));
     } finally {
       if (mounted) setState(() => _busy.remove(key));
     }
   }
 
   void _toast(String message) {
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -227,13 +226,13 @@ class _PluginsExemptionsTabState extends State<PluginsExemptionsTab> {
         const SizedBox(height: DsSpacing.liGap),
         FilledButton(
           onPressed: _runtime.isEmpty ? null : () => unawaited(_grant()),
-          child: const Text('新增豁免'),
+          child: Text(L10n.tr('ui-plugins.s146')),
         ),
         if (_runtime.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: DsSpacing.settingsChipGap),
             child: Text(
-              '读不到主机运行时版本，暂时无法新增豁免',
+              L10n.tr('ui-plugins.s147'),
               style: DsTypography.caption.copyWith(color: c.labelTertiary),
             ),
           ),
@@ -259,8 +258,8 @@ class _PluginsExemptionsTabState extends State<PluginsExemptionsTab> {
           const SizedBox(width: DsSpacing.settingsIconGap),
           Expanded(
             child: Text(
-              '版本豁免会让不满足版本要求的插件照常加载，'
-              '可能导致宿主崩溃或数据丢失。只在确知安全时放行。',
+              '${L10n.tr('ui-plugins.s148')}'
+              '${L10n.tr('ui-plugins.s149')}',
               style: DsTypography.caption.copyWith(color: c.settingsWarnFg),
             ),
           ),
@@ -277,7 +276,7 @@ class _PluginsExemptionsTabState extends State<PluginsExemptionsTab> {
         borderRadius: BorderRadius.circular(DsSpacing.settingsCardRadius),
       ),
       child: Text(
-        '当前没有生效的版本豁免',
+        L10n.tr('ui-plugins.s150'),
         style: DsTypography.base.copyWith(color: c.labelTertiary),
       ),
     );
@@ -329,7 +328,7 @@ class _ExemptionRow extends StatelessWidget {
           ),
           TextButton(
             onPressed: busy ? null : onRevoke,
-            child: const Text('撤销'),
+            child: Text(L10n.tr('ui-plugins.s151')),
           ),
         ],
       ),
@@ -365,7 +364,10 @@ class _ExemptionError extends StatelessWidget {
               style: DsTypography.caption.copyWith(color: c.labelTertiary),
             ),
           ),
-          TextButton(onPressed: onRetry, child: const Text('重试')),
+          TextButton(
+            onPressed: onRetry,
+            child: Text(L10n.tr('ui-plugins.s55')),
+          ),
         ],
       ),
     );
@@ -434,7 +436,7 @@ class _GrantDialogState extends State<_GrantDialog> {
   Widget build(BuildContext context) {
     final c = widget.colors;
     return AlertDialog(
-      title: const Text('新增版本豁免'),
+      title: Text(L10n.tr('ui-plugins.s152')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -442,9 +444,9 @@ class _GrantDialogState extends State<_GrantDialog> {
           children: <Widget>[
             if (widget.scopeMissing) ...<Widget>[
               Text(
-                '这台设备没有「设置写入」授权：放行或撤销会改动主机的插件配置，'
-                '主机要求 settings.write。请在电脑端 DSH 设置的「手机设备」里'
-                '为这台设备勾选授权后再来。',
+                '${L10n.tr('ui-plugins.s153')}'
+                '${L10n.tr('ui-plugins.s154')}'
+                '${L10n.tr('ui-plugins.s155')}',
                 style: DsTypography.caption.copyWith(color: c.labelSecondary),
               ),
               const SizedBox(height: DsSpacing.liGap),
@@ -452,15 +454,17 @@ class _GrantDialogState extends State<_GrantDialog> {
             TextField(
               controller: _pkg,
               autofocus: true,
-              decoration: const InputDecoration(
-                labelText: '包名@版本',
-                hintText: '例如 @scope/plugin@1.2.3',
+              decoration: InputDecoration(
+                labelText: L10n.tr('ui-plugins.s156'),
+                hintText: L10n.tr('ui-plugins.s157'),
               ),
             ),
             const SizedBox(height: DsSpacing.liGap),
             TextField(
               controller: _runtime,
-              decoration: const InputDecoration(labelText: 'DSH 运行时版本'),
+              decoration: InputDecoration(
+                labelText: L10n.tr('ui-plugins.s158'),
+              ),
             ),
             const SizedBox(height: DsSpacing.liGap),
             CheckboxListTile(
@@ -469,7 +473,7 @@ class _GrantDialogState extends State<_GrantDialog> {
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
               title: Text(
-                '我知道这可能导致崩溃与数据丢失',
+                L10n.tr('ui-plugins.s159'),
                 style: DsTypography.caption.copyWith(color: c.labelPrimary),
               ),
             ),
@@ -479,18 +483,18 @@ class _GrantDialogState extends State<_GrantDialog> {
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
+          child: Text(L10n.tr('ui-plugins.s108')),
         ),
         FilledButton(
           onPressed: _canSubmit
               ? () => Navigator.of(context).pop(
-                    _ExemptionInput(
-                      packageVersion: _pkg.text.trim(),
-                      runtimeVersion: _runtime.text.trim(),
-                    ),
-                  )
+                  _ExemptionInput(
+                    packageVersion: _pkg.text.trim(),
+                    runtimeVersion: _runtime.text.trim(),
+                  ),
+                )
               : null,
-          child: const Text('放行'),
+          child: Text(L10n.tr('ui-plugins.s160')),
         ),
       ],
     );

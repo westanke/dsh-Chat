@@ -96,7 +96,7 @@ String _commandMenuErrorText(Object? error) {
     if (error.message.isNotEmpty) return error.message;
     if (error.code.isNotEmpty) return error.code;
   }
-  return '网络异常';
+  return L10n.tr('composer.s5');
 }
 
 extension _ComposerCommandMenu on ComposerState {
@@ -124,9 +124,7 @@ extension _ComposerCommandMenu on ComposerState {
     return (wire: wire, query: query);
   }
 
-  _CommandMenuState _commandMenuStateFor(
-    ({String wire, String query}) spec,
-  ) {
+  _CommandMenuState _commandMenuStateFor(({String wire, String query}) spec) {
     final sid = widget.sessionId!;
     final current = _commandMenuStates[this];
     if (current != null &&
@@ -161,13 +159,19 @@ extension _ComposerCommandMenu on ComposerState {
     return PaletteMatches(
       matches: [
         if (st.failed)
-          _commandMenuNotice(_kCommandMenuFailedMark, '拉取选项失败，继续输入可重试')
+          _commandMenuNotice(_kCommandMenuFailedMark, L10n.tr('composer.s6'))
         else if (st.options.isEmpty)
           st.loading
-              ? _commandMenuNotice(_kCommandMenuLoadingMark, '正在加载选项…')
-              : _commandMenuNotice(_kCommandMenuEmptyMark, '没有可选的值')
+              ? _commandMenuNotice(
+                  _kCommandMenuLoadingMark,
+                  L10n.tr('composer.s7'),
+                )
+              : _commandMenuNotice(
+                  _kCommandMenuEmptyMark,
+                  L10n.tr('composer.s8'),
+                )
         else if (visible.isEmpty)
-          _commandMenuNotice(_kCommandMenuNoMatchMark, '没有匹配的选项，换个词试试')
+          _commandMenuNotice(_kCommandMenuNoMatchMark, L10n.tr('composer.s9'))
         else
           for (final o in visible) _commandMenuOptionRow(o),
       ],
@@ -345,19 +349,20 @@ extension _ComposerCommandMenu on ComposerState {
     if (!mounted) return;
     if (option == null) {
       _refresh(() {});
-      _showCommandMenuToast('切换失败：${_commandMenuErrorText(error)}');
+      _showCommandMenuToast(
+        L10n.tr('composer.s10', {'reason': _commandMenuErrorText(error)}),
+      );
       return;
     }
     _commandMenuStates[this] = null;
     _controller.clear();
     _focus.requestFocus();
     _refresh(() => _panelHighlight = -1);
-    _showCommandMenuToast('已切到 ${option.label}');
+    _showCommandMenuToast(L10n.tr('composer.s11', {'label': option.label}));
   }
 
   void _showCommandMenuToast(String text) {
-    ScaffoldMessenger.maybeOf(
-      context,
-    )?.showSnackBar(SnackBar(content: Text(text)));
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(text)));
   }
 }

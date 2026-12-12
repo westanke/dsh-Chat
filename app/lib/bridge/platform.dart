@@ -3,6 +3,8 @@ import 'dart:io' show File, Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../design/l10n.dart';
+
 /// 原生平台能力通道：系统 TTS 朗读与系统分享（真机反馈 2026-11-04）。
 ///
 /// 调用系统资源、零第三方依赖：Android 走 TextToSpeech +
@@ -27,13 +29,13 @@ class DshPlatform {
   static String get updateStoreName {
     switch (defaultTargetPlatform) {
       case TargetPlatform.ohos:
-        return '华为应用市场（AppGallery）';
+        return L10n.tr('bridge-net.s1');
       case TargetPlatform.iOS:
         return 'App Store';
       case TargetPlatform.android:
-        return '应用商店';
+        return L10n.tr('bridge-net.s2');
       default:
-        return '应用商店';
+        return L10n.tr('bridge-net.s2');
     }
   }
 

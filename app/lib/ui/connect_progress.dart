@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../bridge/host_connect.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 
 /// 一条进度：`phase` 由 bridge 层在真实动作处推进。
 class ConnectProgress extends ChangeNotifier {
@@ -33,7 +34,8 @@ class ConnectProgress extends ChangeNotifier {
 
   bool isDone(ConnectPhase p) => finished || p.index < phase.index;
 
-  bool isCurrent(ConnectPhase p) => !finished && !failed && p.index == phase.index;
+  bool isCurrent(ConnectPhase p) =>
+      !finished && !failed && p.index == phase.index;
 
   void go(ConnectPhase p, [String? text]) {
     phase = p;
@@ -60,28 +62,29 @@ class ConnectProgress extends ChangeNotifier {
 }
 
 /// 四个阶段的文案（顺序 = 展示顺序）。
-const List<({ConnectPhase phase, String title, String hint})> connectStepSpecs = [
-  (
-    phase: ConnectPhase.verifyDevice,
-    title: '验证设备',
-    hint: '确认账号与设备访问权限',
-  ),
-  (
-    phase: ConnectPhase.pickRoute,
-    title: '选择连接路径',
-    hint: '局域网 > 公网 > iroh 隧道',
-  ),
-  (
-    phase: ConnectPhase.secureChannel,
-    title: '建立安全通道',
-    hint: '核对设备身份并完成握手',
-  ),
-  (
-    phase: ConnectPhase.loadWorkspace,
-    title: '读取工作区',
-    hint: '同步工作区和对话列表',
-  ),
-];
+final List<({ConnectPhase phase, String title, String hint})> connectStepSpecs =
+    [
+      (
+        phase: ConnectPhase.verifyDevice,
+        title: L10n.tr('sessions.s153'),
+        hint: L10n.tr('sessions.s154'),
+      ),
+      (
+        phase: ConnectPhase.pickRoute,
+        title: L10n.tr('sessions.s155'),
+        hint: L10n.tr('sessions.s156'),
+      ),
+      (
+        phase: ConnectPhase.secureChannel,
+        title: L10n.tr('sessions.s157'),
+        hint: L10n.tr('sessions.s158'),
+      ),
+      (
+        phase: ConnectPhase.loadWorkspace,
+        title: L10n.tr('sessions.s159'),
+        hint: L10n.tr('sessions.s160'),
+      ),
+    ];
 
 /// 面板：状态行 + 主机名 + 版本 + 步骤条。
 class ConnectProgressSheet extends StatelessWidget {
@@ -99,9 +102,9 @@ class ConnectProgressSheet extends StatelessWidget {
   final VoidCallback? onCancel;
 
   String get _statusText {
-    if (progress.failed) return '连接失败';
-    if (progress.finished) return '已连接';
-    return '正在连接…';
+    if (progress.failed) return L10n.tr('sessions.s161');
+    if (progress.finished) return L10n.tr('sessions.s162');
+    return L10n.tr('sessions.s163');
   }
 
   @override
@@ -125,7 +128,7 @@ class ConnectProgressSheet extends StatelessWidget {
                   children: [
                     const Spacer(),
                     Text(
-                      '切换主机',
+                      L10n.tr('sessions.s72'),
                       style: DsTypography.baseStrong.copyWith(
                         color: colors.labelPrimary,
                       ),
@@ -133,7 +136,7 @@ class ConnectProgressSheet extends StatelessWidget {
                     const Spacer(),
                     if (onCancel != null)
                       IconButton(
-                        tooltip: '关闭',
+                        tooltip: L10n.tr('sessions.s164'),
                         onPressed: onCancel,
                         icon: Icon(Icons.close, color: colors.labelSecondary),
                       )
@@ -170,9 +173,7 @@ class ConnectProgressSheet extends StatelessWidget {
                     maxLines: 2,
                     textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
-                    style: DsTypography.h1.copyWith(
-                      color: colors.labelPrimary,
-                    ),
+                    style: DsTypography.h1.copyWith(color: colors.labelPrimary),
                   ),
                 ),
                 if (progress.versionLine.isNotEmpty) ...[
@@ -189,7 +190,10 @@ class ConnectProgressSheet extends StatelessWidget {
                 ],
                 const SizedBox(height: 20),
                 for (var i = 0; i < connectStepSpecs.length; i++)
-                  _step(connectStepSpecs[i], last: i == connectStepSpecs.length - 1),
+                  _step(
+                    connectStepSpecs[i],
+                    last: i == connectStepSpecs.length - 1,
+                  ),
                 if (progress.failed) ...[
                   const SizedBox(height: 8),
                   Text(
@@ -227,7 +231,9 @@ class ConnectProgressSheet extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: done || current ? colors.brand : colors.chipSelectedBg,
+                    color: done || current
+                        ? colors.brand
+                        : colors.chipSelectedBg,
                   ),
                   child: Center(
                     child: done
@@ -280,7 +286,9 @@ class ConnectProgressSheet extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: DsTypography.caption.copyWith(
-                      color: current ? colors.labelSecondary : colors.labelTertiary,
+                      color: current
+                          ? colors.labelSecondary
+                          : colors.labelTertiary,
                     ),
                   ),
                 ],
@@ -295,11 +303,8 @@ class ConnectProgressSheet extends StatelessWidget {
 
 /// 打开进度面板并返回控制器；调用方在连接结束后 `close()`。
 class ConnectProgressHost {
-  ConnectProgressHost(
-    this._context,
-    this.colors, {
-    required String hostName,
-  }) : progress = ConnectProgress(hostName: hostName);
+  ConnectProgressHost(this._context, this.colors, {required String hostName})
+    : progress = ConnectProgress(hostName: hostName);
 
   final BuildContext _context;
   final DsColors colors;
@@ -347,10 +352,7 @@ class ConnectProgressHost {
     if (_closed) return;
     _closed = true;
     // 等面板真的建起来（最多 2s）：快连接下 pop 不会丢，慢连接不额外拖延。
-    await _opened.future.timeout(
-      const Duration(seconds: 2),
-      onTimeout: () {},
-    );
+    await _opened.future.timeout(const Duration(seconds: 2), onTimeout: () {});
     final sheet = _sheet;
     if (sheet != null && sheet.mounted) {
       Navigator.of(sheet).pop();

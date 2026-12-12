@@ -8,6 +8,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../design/l10n.dart';
 import '../bridge/models.dart';
 import '../design/app_settings.dart';
 import '../design/tokens.dart';
@@ -167,7 +168,7 @@ Widget chatRowView(
           TextButton(
             onPressed: r.onRetry,
             child: Text(
-              '重试',
+              L10n.tr('chatui.s85'),
               style: DsTypography.small.copyWith(color: colors.brand),
             ),
           ),
@@ -245,7 +246,7 @@ class _HistoryMoreButton extends StatelessWidget {
             : TextButton.icon(
                 onPressed: state.loadOlder,
                 icon: const Icon(Icons.expand_less, size: 18),
-                label: const Text('加载更早消息'),
+                label: Text(L10n.tr('chatui.s101')),
               ),
       ),
     );
@@ -270,7 +271,7 @@ class _HistoryTruncatedNotice extends StatelessWidget {
           const SizedBox(width: DsSpacing.liGap),
           Flexible(
             child: Text(
-              '会话过长，更早的部分未显示',
+              L10n.tr('chatui.s102'),
               style: DsTypography.small.copyWith(color: colors.labelSecondary),
             ),
           ),
@@ -421,13 +422,13 @@ class _RetryNoticeState extends State<_RetryNotice> {
             const SizedBox(height: DsSpacing.liGap),
             if (delay != null)
               Text(
-                '重试延迟：$delay毫秒',
+                L10n.tr('chatui.s103', {'delay': delay}),
                 style: DsTypography.small.copyWith(color: c.labelTertiary),
               ),
             if (failure != null && failure.isNotEmpty) ...[
               const SizedBox(height: 2),
               Text(
-                '失败原因：$failure',
+                L10n.tr('chatui.s104', {'reason': failure}),
                 style: DsTypography.small.copyWith(color: c.labelTertiary),
               ),
             ],
@@ -460,7 +461,7 @@ class _MaxTokensNotice extends StatelessWidget {
         borderRadius: BorderRadius.circular(DsSpacing.settingsCardRadius),
       ),
       child: Text(
-        '回答被截断，已有输出保留在对话中。发送“继续”可让模型接着输出。',
+        L10n.tr('chatui.s105'),
         style: DsTypography.small.copyWith(color: c.labelTertiary),
       ),
     );

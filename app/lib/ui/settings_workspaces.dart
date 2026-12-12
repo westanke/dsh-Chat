@@ -62,7 +62,7 @@ class _WorkspacesSectionState extends State<_WorkspacesSection> {
     } on Object {
       if (!mounted) return;
       setState(() {
-        _error = '读取工作区失败';
+        _error = L10n.tr('settings.s173');
         _loading = false;
       });
     }
@@ -75,21 +75,21 @@ class _WorkspacesSectionState extends State<_WorkspacesSection> {
     final name = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('重命名工作区'),
+        title: Text(L10n.tr('settings.s174')),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(hintText: '工作区名称'),
+          decoration: InputDecoration(hintText: L10n.tr('settings.s175')),
           onSubmitted: (v) => Navigator.of(dialogContext).pop(v),
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('取消'),
+            child: Text(L10n.tr('settings.s76')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(controller.text),
-            child: const Text('保存'),
+            child: Text(L10n.tr('settings.s77')),
           ),
         ],
       ),
@@ -109,11 +109,11 @@ class _WorkspacesSectionState extends State<_WorkspacesSection> {
           if (i >= 0) list[i] = updated;
         }
       });
-      _toast('已重命名为「${updated.title}」');
+      _toast(L10n.tr('settings.s176', {'title': updated.title}));
     } on RequestException catch (e) {
       if (mounted) _toast(e.message);
     } on Object {
-      if (mounted) _toast('重命名失败，请重试');
+      if (mounted) _toast(L10n.tr('settings.s177'));
     } finally {
       if (mounted) setState(() => _busy.remove(ws.id));
     }
@@ -125,23 +125,20 @@ class _WorkspacesSectionState extends State<_WorkspacesSection> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('注销「${ws.title}」？'),
+        title: Text(L10n.tr('settings.s178', {'title': ws.title})),
         // 这句话是这条功能的安全边界：不写清楚，用户会当成「删文件夹」。
-        content: const Text(
-          '只从列表里移除这个工作区，磁盘上的目录和文件不会删除。\n'
-          '该工作区下的会话会变成「未分组」。',
-        ),
+        content: Text(L10n.tr('settings.s179') + L10n.tr('settings.s180')),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
+            child: Text(L10n.tr('settings.s76')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: widget.colors.settingsWarnFg,
             ),
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('注销'),
+            child: Text(L10n.tr('settings.s181')),
           ),
         ],
       ),
@@ -154,11 +151,11 @@ class _WorkspacesSectionState extends State<_WorkspacesSection> {
       setState(() {
         _items?.removeWhere((w) => w.id == ws.id);
       });
-      _toast('已注销「${ws.title}」，磁盘目录保留');
+      _toast(L10n.tr('settings.s182', {'title': ws.title}));
     } on RequestException catch (e) {
       if (mounted) _toast(e.message);
     } on Object {
-      if (mounted) _toast('注销失败，请重试');
+      if (mounted) _toast(L10n.tr('settings.s183'));
     } finally {
       if (mounted) setState(() => _busy.remove(ws.id));
     }
@@ -183,27 +180,27 @@ class _WorkspacesSectionState extends State<_WorkspacesSection> {
 
     return _Section(
       colors: c,
-      title: '工作区',
+      title: L10n.tr('settings.s184'),
       children: <Widget>[
         if (gw == null)
           _InfoRow(
             colors: c,
             icon: Icons.workspaces_outline,
-            title: '未连接',
-            subtitle: '连接后此处列出桥上的工作区',
+            title: L10n.tr('settings.s2'),
+            subtitle: L10n.tr('settings.s185'),
           )
         else if (_loading && items == null)
           _InfoRow(
             colors: c,
             icon: Icons.workspaces_outline,
-            title: '正在读取…',
+            title: L10n.tr('settings.s186'),
             subtitle: '',
           )
         else if (_error != null)
           _ActionRow(
             colors: c,
             icon: Icons.error_outline,
-            title: '读取失败',
+            title: L10n.tr('settings.s187'),
             subtitle: _error!,
             onTap: () => unawaited(_load()),
           )
@@ -211,8 +208,8 @@ class _WorkspacesSectionState extends State<_WorkspacesSection> {
           _InfoRow(
             colors: c,
             icon: Icons.workspaces_outline,
-            title: '还没有工作区',
-            subtitle: '发第一条消息时会自动建一个手机工作区',
+            title: L10n.tr('settings.s188'),
+            subtitle: L10n.tr('settings.s189'),
           )
         else
           for (final ws in items)
@@ -250,7 +247,9 @@ class _WorkspaceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = colors;
-    final title = workspace.title.isEmpty ? '未命名工作区' : workspace.title;
+    final title = workspace.title.isEmpty
+        ? L10n.tr('settings.s190')
+        : workspace.title;
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: DsSpacing.nestedListGap,
@@ -288,7 +287,7 @@ class _WorkspaceRow extends StatelessWidget {
           ),
           if (manageable) ...<Widget>[
             IconButton(
-              tooltip: '重命名',
+              tooltip: L10n.tr('settings.s191'),
               onPressed: busy ? null : onRename,
               icon: Icon(
                 Icons.edit_outlined,
@@ -297,7 +296,7 @@ class _WorkspaceRow extends StatelessWidget {
               ),
             ),
             IconButton(
-              tooltip: '注销',
+              tooltip: L10n.tr('settings.s181'),
               onPressed: busy ? null : onDelete,
               icon: Icon(
                 Icons.delete_outline,

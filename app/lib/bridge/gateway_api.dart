@@ -9,6 +9,7 @@ import 'device.dart';
 import 'dlog.dart';
 import 'gateway.dart';
 import 'goal.dart';
+import '../design/l10n.dart';
 import 'mobile_frames.dart';
 import 'models.dart';
 import 'queue.dart';
@@ -80,7 +81,9 @@ extension GatewayApi on GatewayClient {
     String sessionId, {
     required bool pinned,
   }) async {
-    final action = pinned ? '置顶' : '取消置顶';
+    final action = pinned
+        ? L10n.tr('bridge-net.s136')
+        : L10n.tr('bridge-net.s137');
     // 桥 v2.19+ 的专用帧（能力位 session-pin-v1）：授权、幂等与错误码都在桥里，
     // 不依赖内核调用面。优先它，老桥再退回 kernel-call。
     if (hasCapability('session-pin-v1')) {
@@ -89,7 +92,10 @@ extension GatewayApi on GatewayClient {
       });
       final ids = r['pinnedSessionIds'];
       if (ids is! List) {
-        throw RequestException('BAD_REPLY', '$action应答缺少 pinnedSessionIds');
+        throw RequestException(
+          'BAD_REPLY',
+          L10n.tr('bridge-net.s138', {'action': action}),
+        );
       }
       return {
         for (final id in ids)
@@ -97,22 +103,31 @@ extension GatewayApi on GatewayClient {
       };
     }
     if (!kernelCallsEnabled) {
-      throw RequestException('NOT_SUPPORTED', '当前主机不支持$action（内核调用未启用）');
+      throw RequestException(
+        'NOT_SUPPORTED',
+        L10n.tr('bridge-net.s139', {'action': action}),
+      );
     }
     final endpoint = pinned ? 'workspace/pinSession' : 'workspace/unpinSession';
     if (kernelEndpoint(endpoint) == null) {
-      throw RequestException('NOT_SUPPORTED', '当前主机不支持$action');
+      throw RequestException(
+        'NOT_SUPPORTED',
+        L10n.tr('bridge-net.s140', {'action': action}),
+      );
     }
     final result = await kernelCall(endpoint, args: pinSessionArgs(sessionId));
     if (!result.ok) {
       throw RequestException(
         result.code ?? 'KERNEL_FAILED',
-        result.message ?? '$action失败',
+        result.message ?? L10n.tr('bridge-net.s141', {'action': action}),
       );
     }
     final ids = result.object?['pinnedSessionIds'];
     if (ids is! List) {
-      throw RequestException('BAD_REPLY', '$action应答缺少 pinnedSessionIds');
+      throw RequestException(
+        'BAD_REPLY',
+        L10n.tr('bridge-net.s138', {'action': action}),
+      );
     }
     return {
       for (final id in ids)
@@ -141,7 +156,7 @@ extension GatewayApi on GatewayClient {
       'title': title,
     });
     if (r['title'] != title) {
-      throw RequestException('BAD_REPLY', 'session-rename 应答标题不一致');
+      throw RequestException('BAD_REPLY', L10n.tr('bridge-net.s142'));
     }
   }
 
@@ -150,7 +165,7 @@ extension GatewayApi on GatewayClient {
   Future<void> archiveSession(String sessionId) async {
     final r = await request('session-archive', {'sessionId': sessionId});
     if (r['sessionId'] != sessionId) {
-      throw RequestException('BAD_REPLY', 'session-archive 应答缺 sessionId');
+      throw RequestException('BAD_REPLY', L10n.tr('bridge-net.s143'));
     }
   }
 
@@ -161,7 +176,7 @@ extension GatewayApi on GatewayClient {
     final r = await request('fork', {'sessionId': sessionId, 'atSeq': ?atSeq});
     final forked = r['sessionId'];
     if (forked is! String || forked.isEmpty) {
-      throw RequestException('BAD_REPLY', 'fork 应答缺 sessionId');
+      throw RequestException('BAD_REPLY', L10n.tr('bridge-net.s144'));
     }
     return forked;
   }
@@ -191,7 +206,7 @@ extension GatewayApi on GatewayClient {
     if (r['accepted'] == false) {
       throw RequestException(
         'QUEUE_REJECTED',
-        (r['reason'] ?? '队列操作未被接受') as String,
+        (r['reason'] ?? L10n.tr('bridge-net.s145')) as String,
       );
     }
     final queue = r['queue'];
@@ -216,7 +231,7 @@ extension GatewayApi on GatewayClient {
     });
     final sid = r['sessionId'];
     if (sid is! String || sid.isEmpty) {
-      throw RequestException('BAD_REPLY', 'session-create 应答缺 sessionId');
+      throw RequestException('BAD_REPLY', L10n.tr('bridge-net.s146'));
     }
     return sid;
   }
@@ -243,7 +258,7 @@ extension GatewayApi on GatewayClient {
     });
     final sid = r['sessionId'];
     if (sid is! String || sid.isEmpty) {
-      throw RequestException('BAD_REPLY', 'session-create 应答缺 sessionId');
+      throw RequestException('BAD_REPLY', L10n.tr('bridge-net.s146'));
     }
     return sid;
   }
@@ -287,16 +302,9 @@ extension GatewayApi on GatewayClient {
     required String to,
   }) async {
     if (!hasFrame('file-rename')) {
-      throw RequestException(
-        'NOT_SUPPORTED',
-        '当前主机不支持 file-rename 帧（hello.frames 里没有它）',
-      );
+      throw RequestException('NOT_SUPPORTED', L10n.tr('bridge-net.s147'));
     }
-    await request('file-rename', {
-      'rootId': ?rootId,
-      'from': from,
-      'to': to,
-    });
+    await request('file-rename', {'rootId': ?rootId, 'from': from, 'to': to});
   }
 
   /// 把文件 / 目录移进回收站（`file-delete` 帧，能力位 `file-trash-v1` /
@@ -310,15 +318,9 @@ extension GatewayApi on GatewayClient {
     required String path,
   }) async {
     if (!hasFrame('file-delete')) {
-      throw RequestException(
-        'NOT_SUPPORTED',
-        '当前主机不支持 file-delete 帧（hello.frames 里没有它）',
-      );
+      throw RequestException('NOT_SUPPORTED', L10n.tr('bridge-net.s148'));
     }
-    final r = await request('file-delete', {
-      'rootId': ?rootId,
-      'path': path,
-    });
+    final r = await request('file-delete', {'rootId': ?rootId, 'path': path});
     return r['trashId'] as String?;
   }
 
@@ -636,7 +638,7 @@ extension GatewayApi on GatewayClient {
     }, Duration(milliseconds: ms + 5000));
     final wait = r['wait'];
     if (wait is! Map) {
-      throw RequestException('BAD_REPLY', 'session-waited 应答缺 wait');
+      throw RequestException('BAD_REPLY', L10n.tr('bridge-net.s150'));
     }
     return SessionWaitResult.fromJson(Map<String, dynamic>.from(wait));
   }
@@ -660,7 +662,7 @@ extension GatewayApi on GatewayClient {
     });
     final result = r['result'];
     if (result is Map && result['kind'] == 'error') {
-      final text = (result['text'] ?? '切换失败') as String;
+      final text = (result['text'] ?? L10n.tr('bridge-net.s151')) as String;
       throw RequestException('PERMISSION', text);
     }
   }
@@ -739,7 +741,7 @@ extension GatewayApi on GatewayClient {
     if (r['accepted'] == false) {
       throw RequestException(
         'QUESTION_REJECTED',
-        (r['reason'] ?? '回答未被接受') as String,
+        (r['reason'] ?? L10n.tr('bridge-net.s152')) as String,
       );
     }
   }
@@ -773,7 +775,7 @@ extension GatewayApi on GatewayClient {
     if (r['accepted'] == false) {
       throw RequestException(
         'APPROVAL_REJECTED',
-        (r['reason'] ?? '审批未被接受') as String,
+        (r['reason'] ?? L10n.tr('bridge-net.s153')) as String,
       );
     }
   }
@@ -799,7 +801,7 @@ extension GatewayApi on GatewayClient {
     final r = await request('agent-presets', const <String, dynamic>{});
     final raw = r['presets'];
     if (raw is! List) {
-      throw RequestException('BAD_REPLY', 'agent-presets 应答缺 presets 数组');
+      throw RequestException('BAD_REPLY', L10n.tr('bridge-net.s155'));
     }
     return <GatewayAgentPreset>[
       for (final item in raw)
@@ -825,15 +827,12 @@ extension GatewayApi on GatewayClient {
         if (r['accepted'] == false) {
           throw RequestException(
             'PRESET_REJECTED',
-            (r['reason'] ?? '预设未被接受') as String,
+            (r['reason'] ?? L10n.tr('bridge-net.s156')) as String,
           );
         }
         final applied = r['agentPresetId'];
         if (applied is String && applied.isNotEmpty) return applied;
-        throw RequestException(
-          'BAD_REPLY',
-          'session-agent-preset 应答缺 agentPresetId',
-        );
+        throw RequestException('BAD_REPLY', L10n.tr('bridge-net.s157'));
       } on RequestException catch (e) {
         DshLog.w('gw session-agent-preset 帧失败 ${e.code}，回退 REST');
       }
@@ -848,10 +847,7 @@ extension GatewayApi on GatewayClient {
   /// 覆盖本地推导。
   Future<SessionTasks> sessionTasks(String sessionId) async {
     if (!hasFrame('tasks')) {
-      throw RequestException(
-        'NOT_SUPPORTED',
-        '当前主机不支持 tasks 帧（hello.frames 里没有 tasks）',
-      );
+      throw RequestException('NOT_SUPPORTED', L10n.tr('bridge-net.s159'));
     }
     final r = await request('tasks', {'sessionId': sessionId});
     return SessionTasks.fromJson(<String, dynamic>{

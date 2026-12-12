@@ -144,7 +144,7 @@ extension _ComposerBuild on ComposerState {
           // 把省下的高度让给会话列表的可视空间。
           if (!widget.streaming)
             Text(
-              '回答由 AI 生成，仅供参考',
+              L10n.tr('composer.s63'),
               style: DsTypography.caption.copyWith(color: c.inputHintText),
             ),
         ],

@@ -15,6 +15,7 @@
 /// 这里只做「调用 + 容错解析 + 中文错误」，不缓存、不持有 UI 状态。
 library;
 
+import '../design/l10n.dart';
 import 'gateway.dart';
 
 /// 一个市场索引源。
@@ -53,16 +54,19 @@ class MarketIndexSource {
 
 /// 安装状态（内核 `installationOf` 的五个取值）。
 enum MarketInstallState {
-  installed('installed', '已安装'),
-  updateAvailable('update-available', '可更新'),
-  notInstalled('not-installed', '未安装'),
-  provided('provided', '已内置'),
-  differentVersion('different-version', '版本不同'),
-  unknown('', '未知');
+  installed('installed', 'bridge-feat.s92'),
+  updateAvailable('update-available', 'bridge-feat.s93'),
+  notInstalled('not-installed', 'bridge-feat.s94'),
+  provided('provided', 'bridge-feat.s95'),
+  differentVersion('different-version', 'bridge-feat.s96'),
+  unknown('', 'bridge-feat.s25');
 
-  const MarketInstallState(this.wire, this.label);
+  const MarketInstallState(this.wire, this._labelKey);
   final String wire;
-  final String label;
+  final String _labelKey;
+
+  /// 本地化名称（列表行直接用）。
+  String get label => L10n.tr(_labelKey);
 
   static MarketInstallState fromWire(Object? raw) {
     if (raw is! String) return unknown;
@@ -221,13 +225,10 @@ class PluginMarketCenter {
       'limit': limit.clamp(1, maxLimit),
       if (text.trim().isNotEmpty) 'text': text.trim(),
     };
-    final result = await _invoke(searchEndpoint, {
-      'url': url,
-      'query': query,
-    });
+    final result = await _invoke(searchEndpoint, {'url': url, 'query': query});
     final object = result.object;
     if (object == null) {
-      throw RequestException('MARKET_BAD_RESPONSE', '插件市场返回的数据看不懂');
+      throw RequestException('MARKET_BAD_RESPONSE', L10n.tr('bridge-feat.s97'));
     }
     return MarketPage.fromJson(object);
   }
@@ -269,7 +270,7 @@ class PluginMarketCenter {
     } on RequestException {
       rethrow;
     } catch (_) {
-      throw RequestException('MARKET_CALL_FAILED', '插件市场请求失败，请检查连接后重试');
+      throw RequestException('MARKET_CALL_FAILED', L10n.tr('bridge-feat.s98'));
     }
   }
 
@@ -279,29 +280,39 @@ class PluginMarketCenter {
     final reason = switch (code) {
       'gateway/endpoint-unknown' ||
       'kernel/endpoint-unknown' ||
-      'ENDPOINT_NOT_FOUND' => '当前主机的内核没有提供插件市场',
+      'ENDPOINT_NOT_FOUND' => L10n.tr('bridge-feat.s99'),
       'gateway/capability-missing' ||
-      'CAPABILITY_MISSING' => '当前连接没有内核调用能力，无法读取插件市场',
+      'CAPABILITY_MISSING' => L10n.tr('bridge-feat.s100'),
       'gateway/arguments-invalid' ||
-      'ARGS_INVALID' => '插件市场参数与主机版本不匹配',
+      'ARGS_INVALID' => L10n.tr('bridge-feat.s101'),
       'gateway/access-denied' ||
       'gateway/scope-denied' ||
-      'PERMISSION_DENIED' => '当前主机没有授权读取插件市场',
-      'gateway/timeout' || 'kernel/timeout' || 'TIMEOUT' => '插件市场响应超时，请重试',
-      'NOT_CONNECTED' || 'gateway/not-connected' => '连接已断开，无法读取插件市场',
+      'PERMISSION_DENIED' => L10n.tr('bridge-feat.s102'),
+      'gateway/timeout' ||
+      'kernel/timeout' ||
+      'TIMEOUT' => L10n.tr('bridge-feat.s103'),
+      'NOT_CONNECTED' || 'gateway/not-connected' => L10n.tr('bridge-feat.s104'),
       // 内核侧的市场错误码（dsh-plugin-market）。
-      'plugin-market/unknown-index' => '这个索引源没有配置过',
-      'plugin-market/invalid-index-url' => '索引源地址不合法',
-      'plugin-market/fetch-failed' => '索引源拉取失败，检查网络或地址',
-      'plugin-market/invalid-index' => '索引源格式不对，主机读不了',
-      'plugin-market/invalid-query' => '查询条件不被接受',
+      'plugin-market/unknown-index' => L10n.tr('bridge-feat.s105'),
+      'plugin-market/invalid-index-url' => L10n.tr('bridge-feat.s106'),
+      'plugin-market/fetch-failed' => L10n.tr('bridge-feat.s107'),
+      'plugin-market/invalid-index' => L10n.tr('bridge-feat.s108'),
+      'plugin-market/invalid-query' => L10n.tr('bridge-feat.s109'),
       _ => '',
     };
     if (reason.isNotEmpty) {
-      return RequestException(code, detail.isEmpty ? reason : '$reason（$detail）');
+      return RequestException(
+        code,
+        detail.isEmpty ? reason : '$reason（$detail）',
+      );
     }
-    if (detail.isNotEmpty) return RequestException(code, '插件市场失败：$detail');
-    return RequestException(code, '插件市场失败（$code）');
+    if (detail.isNotEmpty) {
+      return RequestException(
+        code,
+        L10n.tr('bridge-feat.s110', {'detail': detail}),
+      );
+    }
+    return RequestException(code, L10n.tr('bridge-feat.s111', {'code': code}));
   }
 }
 
@@ -336,8 +347,7 @@ String _hostOf(String url) {
 }
 
 /// 内核调用的最小接口（测试注入用）。
-typedef PluginMarketKernelCall =
-    Future<KernelCallResult> Function(
-      String endpoint,
-      Map<String, dynamic>? args,
-    );
+typedef PluginMarketKernelCall = Future<KernelCallResult> Function(
+  String endpoint,
+  Map<String, dynamic>? args,
+);

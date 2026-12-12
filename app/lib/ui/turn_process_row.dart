@@ -19,6 +19,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../bridge/models.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'chat_expand_state.dart';
 import 'work_steps.dart';
 
@@ -36,9 +37,9 @@ String formatRunDuration(int ms) {
   if (total >= 60) parts.add(m);
   parts.add(s);
   final units = <String>[];
-  if (h > 0) units.add('小时');
-  if (total >= 60) units.add('分');
-  units.add('秒');
+  if (h > 0) units.add(L10n.tr('chatrender.s10'));
+  if (total >= 60) units.add(L10n.tr('chatrender.s11'));
+  units.add(L10n.tr('chatrender.s12'));
   final buffer = StringBuffer();
   for (var i = 0; i < parts.length; i++) {
     buffer.write('${parts[i]}${units[i]}');
@@ -83,13 +84,21 @@ class TurnEndInfo {
   /// 展示文案：`已完成 · N 次工具调用 · M 条消息`（2026-11-22 对齐 dsh-go
   /// 折叠行；用时移到会话信息面板，这一行只留行动量）。
   String get label {
-    if (error) return '处理失败';
-    final parts = <String>['已完成'];
-    if (toolCalls > 0) parts.add('$toolCalls 次工具调用');
-    if (messages > 0) parts.add('$messages 条消息');
+    if (error) return L10n.tr('chatrender.s13');
+    final parts = <String>[L10n.tr('chatrender.s14')];
+    if (toolCalls > 0) {
+      parts.add(L10n.tr('chatrender.s15', {'count': toolCalls}));
+    }
+    if (messages > 0) {
+      parts.add(L10n.tr('chatrender.s16', {'count': messages}));
+    }
     if (parts.length == 1) {
       final ms = durationMs;
-      if (ms != null) parts.add('用时 ${formatRunDuration(ms)}');
+      if (ms != null) {
+        parts.add(
+          L10n.tr('chatrender.s17', {'duration': formatRunDuration(ms)}),
+        );
+      }
     }
     return parts.join(' · ');
   }
@@ -201,9 +210,7 @@ class _TurnProcessRowState extends State<TurnProcessRow> {
               Padding(
                 padding: const EdgeInsets.only(right: DsSpacing.chipIconGap),
                 child: Icon(
-                  info.error
-                      ? Icons.error_outline
-                      : Icons.check_circle_outline,
+                  info.error ? Icons.error_outline : Icons.check_circle_outline,
                   size: 14,
                   color: info.error ? c.danger : color,
                 ),

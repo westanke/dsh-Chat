@@ -17,28 +17,29 @@ import '../bridge/device_tools.dart';
 import '../bridge/device_tools_binder.dart';
 import '../bridge/device_tools_native.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'window_class.dart';
 
 /// 模块的人话名称（登记用的 id 在 [DeviceToolModule.wire]）。
-const Map<DeviceToolModule, String> _moduleLabels = <DeviceToolModule, String>{
-  DeviceToolModule.calendar: '日历',
-  DeviceToolModule.reminders: '提醒事项',
-  DeviceToolModule.location: '位置',
-  DeviceToolModule.photos: '照片',
-  DeviceToolModule.music: '音乐',
-  DeviceToolModule.health: '健康',
-  DeviceToolModule.alarms: '闹钟',
+final Map<DeviceToolModule, String> _moduleLabels = <DeviceToolModule, String>{
+  DeviceToolModule.calendar: L10n.tr('ui-plugins.s76'),
+  DeviceToolModule.reminders: L10n.tr('ui-plugins.s77'),
+  DeviceToolModule.location: L10n.tr('ui-plugins.s78'),
+  DeviceToolModule.photos: L10n.tr('ui-plugins.s79'),
+  DeviceToolModule.music: L10n.tr('ui-plugins.s80'),
+  DeviceToolModule.health: L10n.tr('ui-plugins.s81'),
+  DeviceToolModule.alarms: L10n.tr('ui-plugins.s82'),
 };
 
 /// 面板里每个模块的一句话说明。
-const Map<DeviceToolModule, String> _moduleHints = <DeviceToolModule, String>{
-  DeviceToolModule.calendar: '读取与创建日程',
-  DeviceToolModule.reminders: '读取与新建提醒事项',
-  DeviceToolModule.location: '读取当前位置、地图检索与路线',
-  DeviceToolModule.photos: '从相册选一张照片给对话',
-  DeviceToolModule.music: '控制本机音乐播放',
-  DeviceToolModule.health: '读取步数、睡眠等健康摘要',
-  DeviceToolModule.alarms: '创建与取消系统闹钟',
+final Map<DeviceToolModule, String> _moduleHints = <DeviceToolModule, String>{
+  DeviceToolModule.calendar: L10n.tr('ui-plugins.s83'),
+  DeviceToolModule.reminders: L10n.tr('ui-plugins.s84'),
+  DeviceToolModule.location: L10n.tr('ui-plugins.s85'),
+  DeviceToolModule.photos: L10n.tr('ui-plugins.s86'),
+  DeviceToolModule.music: L10n.tr('ui-plugins.s87'),
+  DeviceToolModule.health: L10n.tr('ui-plugins.s88'),
+  DeviceToolModule.alarms: L10n.tr('ui-plugins.s89'),
 };
 
 /// 弹出「手机能力」面板。
@@ -96,7 +97,7 @@ class _DeviceCapabilitiesSheetState extends State<DeviceCapabilitiesSheet> {
     setState(() {
       _busy.remove(module.wire);
       if (!ok && value) {
-        _notice = '未获得「${_moduleLabels[module]}」权限，开关保持关闭';
+        _notice = L10n.tr('ui-plugins.s90', {'name': _moduleLabels[module]});
       }
     });
   }
@@ -123,23 +124,23 @@ class _DeviceCapabilitiesSheetState extends State<DeviceCapabilitiesSheet> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    '手机能力',
+                    L10n.tr('ui-plugins.s91'),
                     style: DsTypography.h4.copyWith(color: c.labelPrimary),
                   ),
                   const SizedBox(height: DsSpacing.liGap),
                   Text(
-                    '这些能力只在你手机上执行，桥只转发调用；'
-                    '工具结果会回到当前对话，除此之外不会上传其它数据。',
+                    '${L10n.tr('ui-plugins.s92')}'
+                    '${L10n.tr('ui-plugins.s93')}',
                     style: DsTypography.small.copyWith(color: c.labelSecondary),
                   ),
                   if (!binder.isConnected) ...[
                     const SizedBox(height: DsSpacing.blockGap),
-                    _Banner(colors: c, text: '当前未连接桥。开关改动会保存在本机，连接后自动重新登记。'),
+                    _Banner(colors: c, text: L10n.tr('ui-plugins.s94')),
                   ],
                   const SizedBox(height: DsSpacing.blockGap),
                   if (desc == null)
                     Text(
-                      '正在读取本机能力…',
+                      L10n.tr('ui-plugins.s95'),
                       style: DsTypography.small.copyWith(
                         color: c.labelTertiary,
                       ),
@@ -219,7 +220,7 @@ class _ModuleRow extends StatelessWidget {
                     ),
                     if (!available) ...[
                       const SizedBox(width: DsSpacing.chipPadH),
-                      _Chip(text: '不支持', colors: c),
+                      _Chip(text: L10n.tr('ui-plugins.s96'), colors: c),
                     ],
                   ],
                 ),
@@ -250,11 +251,11 @@ class _ModuleRow extends StatelessWidget {
   }
 
   String _statusText(DeviceNativeModule mod) {
-    if (!mod.available) return '本机不支持该能力';
-    if (mod.granted) return '已授权';
-    if (mod.denied) return '权限已拒绝，请到系统设置里开启';
-    if (mod.notDetermined) return '未授权，打开开关时申请';
-    return '权限状态：${mod.permission}';
+    if (!mod.available) return L10n.tr('ui-plugins.s97');
+    if (mod.granted) return L10n.tr('ui-plugins.s98');
+    if (mod.denied) return L10n.tr('ui-plugins.s99');
+    if (mod.notDetermined) return L10n.tr('ui-plugins.s100');
+    return L10n.tr('ui-plugins.s101', {'status': mod.permission});
   }
 }
 
@@ -326,8 +327,8 @@ class _UnsupportedCard extends StatelessWidget {
         border: Border.all(color: colors.borderL1),
       ),
       child: Text(
-        '当前平台还没有接入设备能力原生通道（鸿蒙 / iOS / 桌面暂不可用，'
-        'Android 装机版可用）。桥不会向你派发设备调用。',
+        '${L10n.tr('ui-plugins.s102')}'
+        '${L10n.tr('ui-plugins.s103')}',
         style: DsTypography.small.copyWith(color: colors.labelSecondary),
       ),
     );

@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../bridge/gateway.dart';
 import '../bridge/plugin_center.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'chat_state.dart';
 import 'plugin_install_sheet.dart';
 import 'plugin_update_sheet.dart';
@@ -107,7 +108,7 @@ class _PluginsPanelState extends State<PluginsPanel> {
       if (!mounted || seq != _request) return;
       setState(() {
         _loading = false;
-        _error = '插件列表加载失败，请重试';
+        _error = L10n.tr('ui-plugins.s104');
       });
     }
   }
@@ -132,7 +133,7 @@ class _PluginsPanelState extends State<PluginsPanel> {
       _toast(e.message);
     } catch (_) {
       if (!mounted) return;
-      _toast('插件开关失败，请重试');
+      _toast(L10n.tr('ui-plugins.s105'));
     } finally {
       if (mounted) setState(() => _busy.remove(bundle.id));
     }
@@ -155,9 +156,8 @@ class _PluginsPanelState extends State<PluginsPanel> {
         detail: _center.pluginDetail(bundle.id),
         colors: colors,
         onEntryToggle: bundle.manageable
-            ? (entry, enabled) => unawaited(
-                _toggleEntry(bundle, entry, enabled),
-              )
+            ? (entry, enabled) =>
+                  unawaited(_toggleEntry(bundle, entry, enabled))
             : null,
         busyEntries: _entryBusy,
         onUpdate: bundle.manageable
@@ -197,19 +197,19 @@ class _PluginsPanelState extends State<PluginsPanel> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: c.bgLayer1,
-        title: Text('卸载「${bundle.displayTitle}」？'),
+        title: Text(L10n.tr('ui-plugins.s106', {'name': bundle.displayTitle})),
         content: Text(
-          '卸载后它提供的功能会消失，这个操作不可撤销。',
+          L10n.tr('ui-plugins.s107'),
           style: DsTypography.small.copyWith(color: c.labelSecondary),
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
+            child: Text(L10n.tr('ui-plugins.s108')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('卸载'),
+            child: Text(L10n.tr('ui-plugins.s109')),
           ),
         ],
       ),
@@ -228,14 +228,14 @@ class _PluginsPanelState extends State<PluginsPanel> {
         ];
       });
       if (change.restartReason != null) {
-        _toast('已卸载，重启 DSH 后完全生效');
+        _toast(L10n.tr('ui-plugins.s110'));
       }
     } on RequestException catch (e) {
       if (!mounted) return;
       _toast(e.message);
     } catch (_) {
       if (!mounted) return;
-      _toast('卸载失败，请重试');
+      _toast(L10n.tr('ui-plugins.s111'));
     } finally {
       if (mounted) setState(() => _busy.remove(bundle.id));
     }
@@ -255,22 +255,25 @@ class _PluginsPanelState extends State<PluginsPanel> {
     try {
       await _center.setEntryEnabled(entry.entryId, enabled);
       if (!mounted) return;
-      _toast('已${enabled ? '启用' : '停用'}「${entry.label}」');
+      _toast(
+        enabled
+            ? L10n.tr('ui-plugins.s112', {'name': entry.label})
+            : L10n.tr('ui-plugins.s198', {'name': entry.label}),
+      );
     } on RequestException catch (e) {
       if (!mounted) return;
       _toast(e.message);
     } catch (_) {
       if (!mounted) return;
-      _toast('组件开关失败，请重试');
+      _toast(L10n.tr('ui-plugins.s113'));
     } finally {
       if (mounted) setState(() => _entryBusy.remove(entry.entryId));
     }
   }
 
   void _toast(String message) {
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -326,9 +329,9 @@ class _PluginsPanelState extends State<PluginsPanel> {
       ),
       child: Row(
         children: <Widget>[
-          item(0, '已安装'),
-          item(1, '发现'),
-          item(2, '豁免'),
+          item(0, L10n.tr('ui-plugins.s72')),
+          item(1, L10n.tr('ui-plugins.s114')),
+          item(2, L10n.tr('ui-plugins.s115')),
         ],
       ),
     );
@@ -359,9 +362,9 @@ class _PluginsPanelState extends State<PluginsPanel> {
       return _messageBox(
         c,
         icon: Icons.extension_off_outlined,
-        title: '当前连接不支持插件管理',
-        body: '需要主机启用 kernel-call-v1，并开放 pluginManager 端点。',
-        retryLabel: '重试',
+        title: L10n.tr('ui-plugins.s116'),
+        body: L10n.tr('ui-plugins.s117'),
+        retryLabel: L10n.tr('ui-plugins.s55'),
         onRetry: () => unawaited(_load()),
       );
     }
@@ -369,9 +372,9 @@ class _PluginsPanelState extends State<PluginsPanel> {
       return _messageBox(
         c,
         icon: Icons.error_outline,
-        title: '插件列表加载失败',
+        title: L10n.tr('ui-plugins.s118'),
         body: _error!,
-        retryLabel: '重试',
+        retryLabel: L10n.tr('ui-plugins.s55'),
         onRetry: () => unawaited(_load()),
       );
     }
@@ -379,9 +382,9 @@ class _PluginsPanelState extends State<PluginsPanel> {
       return _messageBox(
         c,
         icon: Icons.extension_outlined,
-        title: '还没有安装插件',
-        body: '连接的主机没有可管理的插件包。',
-        retryLabel: '刷新',
+        title: L10n.tr('ui-plugins.s119'),
+        body: L10n.tr('ui-plugins.s120'),
+        retryLabel: L10n.tr('ui-plugins.s63'),
         onRetry: () => unawaited(_load()),
       );
     }
@@ -393,14 +396,14 @@ class _PluginsPanelState extends State<PluginsPanel> {
           children: <Widget>[
             Expanded(
               child: Text(
-                '已安装 ${_plugins.length} 个',
+                L10n.tr('ui-plugins.s121', {'count': _plugins.length}),
                 style: DsTypography.small.copyWith(color: c.labelTertiary),
               ),
             ),
             TextButton.icon(
               onPressed: () => unawaited(_openInstall()),
               icon: const Icon(Icons.add, size: DsSpacing.fabIconSize),
-              label: const Text('添加插件'),
+              label: Text(L10n.tr('ui-plugins.s122')),
             ),
           ],
         ),
@@ -540,7 +543,7 @@ class _PluginRow extends StatelessWidget {
           // 只读/需主机端管理的包不给卸载入口：内核会拒，界面不该给假承诺。
           if (bundle.manageable)
             IconButton(
-              tooltip: '卸载',
+              tooltip: L10n.tr('ui-plugins.s109'),
               onPressed: busy ? null : onRemove,
               icon: Icon(
                 Icons.delete_outline,
@@ -619,7 +622,7 @@ class _PluginDetailSheet extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: '关闭',
+                    tooltip: L10n.tr('ui-plugins.s123'),
                     icon: const Icon(Icons.close),
                     color: c.labelSecondary,
                     onPressed: () => Navigator.of(context).maybePop(),
@@ -632,23 +635,25 @@ class _PluginDetailSheet extends StatelessWidget {
                   Expanded(
                     child: _field(
                       c,
-                      '版本',
-                      bundle.version.isEmpty ? '未知' : bundle.version,
+                      L10n.tr('ui-plugins.s124'),
+                      bundle.version.isEmpty
+                          ? L10n.tr('ui-plugins.s50')
+                          : bundle.version,
                     ),
                   ),
                   if (onUpdate != null)
                     TextButton(
                       onPressed: () => unawaited(onUpdate!()),
-                      child: const Text('检查更新'),
+                      child: Text(L10n.tr('ui-plugins.s125')),
                     ),
                 ],
               ),
               if (bundle.description.isNotEmpty)
-                _field(c, '说明', bundle.description),
+                _field(c, L10n.tr('ui-plugins.s126'), bundle.description),
               if (bundle.entries.isNotEmpty) ...<Widget>[
                 const SizedBox(height: DsSpacing.liGap),
                 Text(
-                  '组件',
+                  L10n.tr('ui-plugins.s127'),
                   style: DsTypography.smallStrong.copyWith(
                     color: c.labelSecondary,
                   ),
@@ -662,10 +667,14 @@ class _PluginDetailSheet extends StatelessWidget {
                   ),
               ],
               if (bundle.hasPermissions)
-                _field(c, '权限', bundle.permissions.join('\n')),
+                _field(
+                  c,
+                  L10n.tr('ui-plugins.s128'),
+                  bundle.permissions.join('\n'),
+                ),
               const SizedBox(height: DsSpacing.liGap),
               Text(
-                '说明文档',
+                L10n.tr('ui-plugins.s129'),
                 style: DsTypography.smallStrong.copyWith(
                   color: c.labelSecondary,
                 ),
@@ -705,14 +714,15 @@ class _PluginDetailSheet extends StatelessWidget {
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return Text(
-            '正在读取说明…',
+            L10n.tr('ui-plugins.s130'),
             style: DsTypography.small.copyWith(color: c.labelTertiary),
           );
         }
         final error = snapshot.error;
         if (error != null) {
-          final message =
-              error is RequestException ? error.message : '插件文档加载失败';
+          final message = error is RequestException
+              ? error.message
+              : L10n.tr('ui-plugins.s131');
           return Text(
             message,
             style: DsTypography.small.copyWith(color: c.settingsWarnFg),
@@ -721,7 +731,7 @@ class _PluginDetailSheet extends StatelessWidget {
         final doc = snapshot.data;
         if (doc == null || !doc.hasMarkdown) {
           return Text(
-            '这个插件没有附带说明文档。',
+            L10n.tr('ui-plugins.s132'),
             style: DsTypography.small.copyWith(color: c.labelTertiary),
           );
         }
@@ -736,15 +746,17 @@ class _PluginDetailSheet extends StatelessWidget {
 
 /// 行内状态注脚：内核报错 > 只读原因 > 缺失。
 String? _bundleNote(PluginBundle bundle) {
-  if (bundle.errorText.isNotEmpty) return '状态异常：${bundle.errorText}';
+  if (bundle.errorText.isNotEmpty) {
+    return L10n.tr('ui-plugins.s133', {'error': bundle.errorText});
+  }
   if (bundle.readOnlyReason.isNotEmpty) {
     return switch (bundle.readOnlyReason) {
-      'management-required' => '需在主机端管理',
-      'unaddressable' => '当前连接无法定位该插件',
+      'management-required' => L10n.tr('ui-plugins.s134'),
+      'unaddressable' => L10n.tr('ui-plugins.s135'),
       _ => bundle.readOnlyReason,
     };
   }
-  if (bundle.availability == 'missing') return '插件包缺失';
+  if (bundle.availability == 'missing') return L10n.tr('ui-plugins.s136');
   return null;
 }
 
@@ -776,7 +788,7 @@ class _EntryRow extends StatelessWidget {
         ),
         if (!switchable)
           Text(
-            '不可单独开关',
+            L10n.tr('ui-plugins.s137'),
             style: DsTypography.caption.copyWith(color: c.labelTertiary),
           )
         else

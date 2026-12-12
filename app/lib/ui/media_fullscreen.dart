@@ -14,6 +14,7 @@ import '../bridge/dlog.dart';
 import '../bridge/gateway.dart';
 import '../bridge/media.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'file_actions.dart';
 import 'media_player.dart';
 
@@ -91,7 +92,7 @@ class _FullscreenVideoPageState extends State<FullscreenVideoPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = e is RequestException ? e.message : '视频打不开';
+        _error = e is RequestException ? e.message : L10n.tr('chatrender.s5');
       });
     }
   }
@@ -149,11 +150,14 @@ class _FullscreenVideoPageState extends State<FullscreenVideoPage> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    _error ?? '视频打不开',
+                    _error ?? L10n.tr('chatrender.s5'),
                     style: const TextStyle(color: Colors.white70),
                   ),
                   const SizedBox(height: 16),
-                  TextButton(onPressed: _start, child: const Text('重试')),
+                  TextButton(
+                    onPressed: _start,
+                    child: Text(L10n.tr('chatrender.s2')),
+                  ),
                 ],
               )
             else ...[

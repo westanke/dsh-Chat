@@ -8,7 +8,6 @@ part of 'settings_page.dart';
 //
 // 2026-11-30：新增「撤回同意并清除本地数据」入口（隐私政策第六节承诺）。
 
-
 class _LegalSection extends StatelessWidget {
   const _LegalSection({required this.colors});
 
@@ -34,20 +33,23 @@ class _LegalSection extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         backgroundColor: c.bgLayer1,
         title: Text(
-          '撤回同意并清除本地数据？',
+          L10n.tr('settings.s194'),
           style: DsTypography.baseStrong.copyWith(color: c.labelPrimary),
         ),
         content: Text(
-          '将删除本机上的连接凭证、主机记录、本地偏好、通知偏好与诊断日志，'
-          '并撤回此前的同意；重启应用后需要重新同意。'
-          '你自备服务端中的数据不受影响。',
-          style: DsTypography.small.copyWith(color: c.labelSecondary, height: 1.6),
+          L10n.tr('settings.s195') +
+              L10n.tr('settings.s196') +
+              L10n.tr('settings.s197'),
+          style: DsTypography.small.copyWith(
+            color: c.labelSecondary,
+            height: 1.6,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
             child: Text(
-              '取消',
+              L10n.tr('settings.s76'),
               style: DsTypography.small.copyWith(color: c.labelTertiary),
             ),
           ),
@@ -55,7 +57,7 @@ class _LegalSection extends StatelessWidget {
             onPressed: () => Navigator.of(ctx).pop(true),
             style: FilledButton.styleFrom(backgroundColor: c.brand),
             child: Text(
-              '清除并撤回',
+              L10n.tr('settings.s198'),
               style: DsTypography.smallStrong.copyWith(color: c.onBrand),
             ),
           ),
@@ -68,9 +70,7 @@ class _LegalSection extends StatelessWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          done
-              ? '本地数据已清除，请重启应用重新同意隐私政策。'
-              : '清除未完全成功，请重启应用后重试。',
+          done ? L10n.tr('settings.s199') : L10n.tr('settings.s200'),
         ),
       ),
     );
@@ -81,34 +81,34 @@ class _LegalSection extends StatelessWidget {
     final c = colors;
     return _Section(
       colors: c,
-      title: '帮助与合规',
+      title: L10n.tr('settings.s201'),
       children: [
         _LinkRow(
           colors: c,
           icon: Icons.privacy_tip_outlined,
-          title: '隐私政策',
-          subtitle: '不收集个人信息；数据只在你与自备服务端之间流动',
+          title: L10n.tr('settings.s165'),
+          subtitle: L10n.tr('settings.s202'),
           onTap: () => _open(context, LegalDocKind.privacy),
         ),
         _LinkRow(
           colors: c,
           icon: Icons.description_outlined,
-          title: '用户协议',
-          subtitle: '使用规范、AI 生成内容的标识与责任划分',
+          title: L10n.tr('settings.s166'),
+          subtitle: L10n.tr('settings.s203'),
           onTap: () => _open(context, LegalDocKind.agreement),
         ),
         _LinkRow(
           colors: c,
           icon: Icons.flag_outlined,
-          title: '投诉与举报',
-          subtitle: '提交违法违规内容线索，$kReportSlaDays 个工作日内答复',
+          title: L10n.tr('settings.s167'),
+          subtitle: L10n.tr('settings.s204', {'days': kReportSlaDays}),
           onTap: () => _open(context, LegalDocKind.report),
         ),
         _ActionRow(
           colors: c,
           icon: Icons.delete_outline,
-          title: '撤回同意并清除本地数据',
-          subtitle: '删除本机凭证、偏好与日志，并重新弹出同意页',
+          title: L10n.tr('settings.s205'),
+          subtitle: L10n.tr('settings.s206'),
           onTap: () => _wipeLocalData(context),
         ),
       ],

@@ -7,6 +7,8 @@
 /// 纯函数，无 Flutter 依赖，单测 `test/composer_paste_test.dart` 直接调。
 library;
 
+import '../design/l10n.dart';
+
 /// 插入内容超过这么多字节就转成附件。
 const int kPasteFileThresholdBytes = 8 * 1024;
 
@@ -31,8 +33,9 @@ bool shouldPasteAsFile(String inserted) {
 ({String text, int at})? insertedPaste(String oldText, String newText) {
   if (newText.length <= oldText.length) return null;
   var prefix = 0;
-  final maxPrefix =
-      oldText.length < newText.length ? oldText.length : newText.length;
+  final maxPrefix = oldText.length < newText.length
+      ? oldText.length
+      : newText.length;
   while (prefix < maxPrefix && oldText[prefix] == newText[prefix]) {
     prefix++;
   }
@@ -51,8 +54,12 @@ bool shouldPasteAsFile(String inserted) {
 /// `粘贴-20261208-2145.txt`（本地时间，秒级够区分连续两次粘贴）。
 String pastedFileName(DateTime now) {
   String two(int v) => v.toString().padLeft(2, '0');
-  return '粘贴-${now.year}${two(now.month)}${two(now.day)}'
-      '-${two(now.hour)}${two(now.minute)}.txt';
+  final stamp = L10n.tr('composer.s4', {
+    'year': now.year,
+    'month': two(now.month),
+    'day': two(now.day),
+  });
+  return '$stamp-${two(now.hour)}${two(now.minute)}.txt';
 }
 
 /// 附件大小文案：`1.2 KB`。

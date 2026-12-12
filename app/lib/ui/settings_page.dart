@@ -22,6 +22,7 @@ import 'dart:async';
 import '../bridge/asset_cache.dart';
 import '../bridge/bridge_version.dart';
 import '../bridge/credentials.dart';
+import '../design/l10n.dart';
 import '../bridge/dlog.dart';
 import '../bridge/gateway.dart';
 import '../bridge/host_connect.dart';
@@ -34,6 +35,7 @@ import '../bridge/release_notes.dart';
 import '../bridge/workspace_manage.dart';
 import '../design/app_settings.dart';
 import '../design/tokens.dart';
+import 'language_selector.dart';
 import 'legal_data_control.dart';
 import 'legal_docs.dart';
 import 'legal_page.dart';
@@ -82,7 +84,7 @@ class SettingsPage extends StatelessWidget {
         backgroundColor: c.bgBase,
         elevation: 0,
         title: Text(
-          '设置',
+          L10n.tr('settings.s192'),
           style: DsTypography.pageTitle.copyWith(color: c.labelPrimary),
         ),
       ),
@@ -98,18 +100,20 @@ class SettingsPage extends StatelessWidget {
               child: ConstrainedBox(
                 // 二级页可读列（§4.16）：手机上就是屏宽，宽窗按 0.9 缩放。
                 constraints: BoxConstraints(
-                  maxWidth: readableColumnWidth(MediaQuery.sizeOf(context).width),
+                  maxWidth: readableColumnWidth(
+                    MediaQuery.sizeOf(context).width,
+                  ),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      '设置',
+                      L10n.tr('settings.s192'),
                       style: DsTypography.h3.copyWith(color: c.labelPrimary),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '本地偏好即时生效；连接与设备信息来自服务端 hello 帧，只读。',
+                      L10n.tr('settings.s193'),
                       style: DsTypography.small.copyWith(
                         color: c.labelTertiary,
                       ),
@@ -118,6 +122,7 @@ class SettingsPage extends StatelessWidget {
                     _ConnectionSection(colors: c, gateway: gateway),
                     _WorkspacesSection(colors: c, gateway: gateway),
                     _IrohSection(colors: c),
+                    _LanguageSection(colors: c),
                     _AppearanceSection(colors: c),
                     _GeneralSection(colors: c),
                     _NotifySection(colors: c),

@@ -17,21 +17,22 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 
 /// 用户协议里承诺的标识文案；Tooltip 与读屏共用一份，避免两处漂移。
-const String kAiOriginTooltip = '内容由人工智能生成，请注意核实';
+String get kAiOriginTooltip => L10n.tr('shell.s16');
 
 /// 等待/空闲态的提示文案（会话页「活动」条在思考无输出、命令无结果、
 /// 等待中的空档展示）。用词比角标 Tooltip 更直接：提醒用户此刻屏幕上的
 /// 内容来自 AI，请注意甄别使用。
-const String kAiGeneratedNotice = '内容由AI生成，请注意甄别使用';
+String get kAiGeneratedNotice => L10n.tr('shell.s17');
 
 /// 导出/复制文本的显式标识（《人工智能生成合成内容标识办法》第四条）。
 ///
 /// 应用内角标只存在于渲染层，复制/导出后不随文本带走；第四条要求「服务提供者
 /// 提供下载、复制、导出等功能时，应当确保文件中含有满足要求的显式标识」，
 /// 故在导出/复制的文本末尾追加一条明确的 AI 生成提示，保证脱离界面仍带标识。
-const String kAiExportMark = '本内容由人工智能生成，请注意甄别使用';
+String get kAiExportMark => L10n.tr('shell.s18');
 
 /// 给导出/复制的文本追加显式标识；空文本或已含标识则原样返回（避免重复）。
 String withAiExportMark(String text) {
@@ -48,7 +49,8 @@ const String kAiMarkDirectiveOpen = '\u{E020}';
 const String kAiMarkDirectiveClose = '\u{E021}';
 
 /// 一个空的角标哨兵段：`open` 紧跟 `close`，载荷为空（角标不携带文本）。
-const String kAiMarkDirectiveToken = '$kAiMarkDirectiveOpen$kAiMarkDirectiveClose';
+const String kAiMarkDirectiveToken =
+    '$kAiMarkDirectiveOpen$kAiMarkDirectiveClose';
 
 /// AI 角标控件本身（浅红「AI」小角标）。
 ///
@@ -94,16 +96,16 @@ class AiOriginMark extends StatelessWidget {
 ///
 /// `PlaceholderAlignment.middle` 让角标在行内与文字居中对齐，不把正文行撑高。
 InlineSpan aiMarkDirectiveSpan(DsColors colors) => WidgetSpan(
-      alignment: PlaceholderAlignment.middle,
-      child: AiOriginMark(colors: colors),
-    );
+  alignment: PlaceholderAlignment.middle,
+  child: AiOriginMark(colors: colors),
+);
 
 /// 构造行内角标的 `InlineDirective`，交给 `GptMarkdown(inlineDirectives: …)`。
 InlineDirective aiMarkDirective(DsColors colors) => InlineDirective(
-      open: kAiMarkDirectiveOpen,
-      close: kAiMarkDirectiveClose,
-      builder: (context, payload, style) => aiMarkDirectiveSpan(colors),
-    );
+  open: kAiMarkDirectiveOpen,
+  close: kAiMarkDirectiveClose,
+  builder: (context, payload, style) => aiMarkDirectiveSpan(colors),
+);
 
 /// 把角标哨兵段插到正文末尾的最后一个字后面，返回可直接渲染的正文。
 ///
@@ -147,13 +149,13 @@ String injectAiMarkDirective(String text) {
   if (inFence) return text;
 
   final last = lines[lastNonEmpty].trim();
-  final standalone = last.startsWith('|') ||
-      _isBareFence(last) ||
-      _isThematicBreak(last);
+  final standalone =
+      last.startsWith('|') || _isBareFence(last) || _isThematicBreak(last);
   if (standalone) {
     lines.insert(lastNonEmpty + 1, kAiMarkDirectiveToken);
   } else {
-    lines[lastNonEmpty] = lines[lastNonEmpty].trimRight() + kAiMarkDirectiveToken;
+    lines[lastNonEmpty] =
+        lines[lastNonEmpty].trimRight() + kAiMarkDirectiveToken;
   }
   return lines.join('\n');
 }
@@ -183,10 +185,11 @@ bool _isRunLine(String trimmed, String? expected) {
 }
 
 /// 整行只有反引号或波浪号：围栏收尾行（此时围栏必已闭合）。
-bool _isBareFence(String trimmed) => _isRunLine(trimmed, '`') ||
-    _isRunLine(trimmed, '~');
+bool _isBareFence(String trimmed) =>
+    _isRunLine(trimmed, '`') || _isRunLine(trimmed, '~');
 
 /// `---` / `***` / `___` 之类的分隔线。
-bool _isThematicBreak(String trimmed) => _isRunLine(trimmed, '-') ||
+bool _isThematicBreak(String trimmed) =>
+    _isRunLine(trimmed, '-') ||
     _isRunLine(trimmed, '*') ||
     _isRunLine(trimmed, '_');

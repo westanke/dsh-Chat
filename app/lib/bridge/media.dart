@@ -24,6 +24,8 @@
 ///    非图片一律降级成「文件行」，不崩不空。
 library;
 
+import '../design/l10n.dart';
+
 /// 一条媒体块。
 class ContentMediaRef {
   const ContentMediaRef({
@@ -64,10 +66,10 @@ class ContentMediaRef {
 
   /// 中文类型标签（界面上不显示裸 MIME）。
   String get kindLabel {
-    if (isImage) return '图片';
-    if (isVideo) return '视频';
-    if (isAudio) return '音频';
-    return '文件';
+    if (isImage) return L10n.tr('bridge-core.s130');
+    if (isVideo) return L10n.tr('bridge-core.s131');
+    if (isAudio) return L10n.tr('bridge-core.s132');
+    return L10n.tr('bridge-core.s133');
   }
 
   Map<String, dynamic> toJson() => {
@@ -160,8 +162,9 @@ const int maxMediaFromText = 3;
 
 /// 路径 token：从 `/` 起，到空白或常见中英文标点为止。
 /// 前面不能是路径字符（`./x.mp4`、`out/x.mp4` 里的斜杠都不算绝对路径起点）。
-final RegExp _pathToken =
-    RegExp(r'(?<![A-Za-z0-9._~-])/[^\s`"<>()\[\]{}（），。；：！？【】]+');
+final RegExp _pathToken = RegExp(
+  r'(?<![A-Za-z0-9._~-])/[^\s`"<>()\[\]{}（），。；：！？【】]+',
+);
 
 /// 从助手正文里认出**绝对路径形式的视频/音频文件**。
 ///
@@ -183,16 +186,13 @@ List<ContentMediaRef> mediaRefsFromText(String text) {
     }
     if (path.length < 2) continue;
     final mediaType = mediaTypeForName(baseNameOf(path));
-    if (!mediaType.startsWith('video/') &&
-        !mediaType.startsWith('audio/')) {
+    if (!mediaType.startsWith('video/') && !mediaType.startsWith('audio/')) {
       continue;
     }
     if (!seen.add(path)) continue;
-    out.add(ContentMediaRef(
-      mediaType: mediaType,
-      path: path,
-      name: baseNameOf(path),
-    ));
+    out.add(
+      ContentMediaRef(mediaType: mediaType, path: path, name: baseNameOf(path)),
+    );
     if (out.length >= maxMediaFromText) break;
   }
   return out;

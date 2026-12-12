@@ -27,6 +27,7 @@ import 'package:flutter/foundation.dart';
 
 import '../bridge/dlog.dart';
 import '../bridge/gateway.dart';
+import '../design/l10n.dart';
 
 /// 内核端点名（白名单里那条，`kernel-endpoints` 目录用它做键）。
 const String kSessionSearchEndpoint = 'session/search';
@@ -98,7 +99,10 @@ Map<String, dynamic> sessionSearchArgs(KernelEndpoint? endpoint, String query) {
 /// 抽屉只负责「把输入喂进来、把结果画出去」，其余都在这里——这样搜索的状态机
 /// 不散在 UI 里，也能被单测直接驱动。
 class SessionSearchController extends ChangeNotifier {
-  SessionSearchController({required this.gateway, this.debounce = const Duration(milliseconds: 300)}) {
+  SessionSearchController({
+    required this.gateway,
+    this.debounce = const Duration(milliseconds: 300),
+  }) {
     // 端点目录是 hello 之后**异步**到达的（重连时还会先清空）。监听它，才能在
     // 「能力刚可用」的那一刻把用户已经输好的查询补发出去；只听 drawer 自身的
     // setState 会漏掉这个时刻（真机踩过：输完字这一节整节不出现）。
@@ -225,7 +229,10 @@ class SessionSearchController extends ChangeNotifier {
     final seq = ++_seq;
     final result = await gateway.kernelCall(
       kSessionSearchEndpoint,
-      args: sessionSearchArgs(gateway.kernelEndpoint(kSessionSearchEndpoint), q),
+      args: sessionSearchArgs(
+        gateway.kernelEndpoint(kSessionSearchEndpoint),
+        q,
+      ),
     );
     DshLog.w(
       '[search] q="$q" ok=${result.ok} '
@@ -238,7 +245,7 @@ class SessionSearchController extends ChangeNotifier {
       _error = null;
     } else {
       _hits = const [];
-      _error = result.message ?? result.code ?? '搜索失败';
+      _error = result.message ?? result.code ?? L10n.tr('sessions.s105');
     }
     notifyListeners();
   }

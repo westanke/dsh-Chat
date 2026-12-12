@@ -22,6 +22,7 @@ import 'dart:async';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../design/l10n.dart';
 import '../bridge/capabilities.dart';
 import '../bridge/capability_gate.dart';
 import '../bridge/gateway_api.dart';
@@ -139,13 +140,16 @@ class _ChatListState extends State<ChatList> {
   /// 目录面板订阅的快照源：翻页时面板就地刷新，不再关掉重开。
   final ValueNotifier<ChatDirectoryView> _dirFeed =
       ValueNotifier<ChatDirectoryView>(
-    const ChatDirectoryView(entries: [], hasOlder: false),
-  );
+        const ChatDirectoryView(entries: [], hasOlder: false),
+      );
 
   /// 行级 widget 缓存：行对象、上方向距、正文列宽都没变就复用同一个 widget。
   /// 行内容来自行自身的才进缓存（ChatRow.cacheable），流式正文不进。
-  final Map<String, ({ChatRow row, double gap, double columnMax, Widget widget})>
-      _built = {};
+  final Map<
+    String,
+    ({ChatRow row, double gap, double columnMax, Widget widget})
+  >
+  _built = {};
 
   /// 上一批行的主键，用来判「哪些是新行」（新行播入场动画）。
   Set<String> _previousKeys = const {};
@@ -244,8 +248,7 @@ class _ChatListState extends State<ChatList> {
       if (state.stickyVisible) state.setStickyVisible(false);
       return;
     }
-    final stackBox =
-        _stackKey.currentContext?.findRenderObject() as RenderBox?;
+    final stackBox = _stackKey.currentContext?.findRenderObject() as RenderBox?;
     final headerBox =
         entry.headerKey.currentContext?.findRenderObject() as RenderBox?;
     if (stackBox == null) {
@@ -275,15 +278,12 @@ class _ChatListState extends State<ChatList> {
   ) {
     return AdaptiveTextSelectionToolbar.buttonItems(
       anchors: state.contextMenuAnchors,
-      buttonItems: selectionQuoteMenuItems(
-        state.contextMenuButtonItems,
-        () {
-          final text = _selectedText.trim();
-          state.hideToolbar();
-          if (text.isEmpty) return;
-          widget.state.quoteFrom(QuoteTarget.selection(text));
-        },
-      ),
+      buttonItems: selectionQuoteMenuItems(state.contextMenuButtonItems, () {
+        final text = _selectedText.trim();
+        state.hideToolbar();
+        if (text.isEmpty) return;
+        widget.state.quoteFrom(QuoteTarget.selection(text));
+      }),
     );
   }
 
@@ -294,8 +294,7 @@ class _ChatListState extends State<ChatList> {
     if (entry == null) return;
     // 被折叠掉、且位于视口顶以上的高度 = 折叠后要把滚动位置补回去的量。
     var delta = 0.0;
-    final stackBox =
-        _stackKey.currentContext?.findRenderObject() as RenderBox?;
+    final stackBox = _stackKey.currentContext?.findRenderObject() as RenderBox?;
     final bodyBox =
         entry.bodyKey.currentContext?.findRenderObject() as RenderBox?;
     if (stackBox != null && bodyBox != null && bodyBox.hasSize) {
@@ -459,7 +458,8 @@ class _ChatListState extends State<ChatList> {
       streaming: state.streaming,
       // history-v1 缺失时「加载更早消息」不出现：点下去只会 404，
       // 首屏历史本身已由老桥按旧口径返回。
-      hasMoreHistory: state.historyHasMore &&
+      hasMoreHistory:
+          state.historyHasMore &&
           CapabilityGate.enabled(state.gateway, DsCapabilities.history),
       historyTruncated: state.historyTruncated,
       streamingProcess: state.streamingProcess,
@@ -542,54 +542,56 @@ class _ChatListState extends State<ChatList> {
           key: _stackKey,
           child: Stack(
             children: [
-            NotificationListener<ScrollNotification>(
-              onNotification: _onScrollNotification,
-              // SelectionArea（第二轮反馈 E）：长按可选字复制，assistant 的
-              // gpt_markdown 内部 SelectableAdapter 注册到最近的 SelectionContainer。
-              child: SelectionArea(
+              NotificationListener<ScrollNotification>(
+                onNotification: _onScrollNotification,
+                // SelectionArea（第二轮反馈 E）：长按可选字复制，assistant 的
+                // gpt_markdown 内部 SelectableAdapter 注册到最近的 SelectionContainer。
+                child: SelectionArea(
                   contextMenuBuilder: _buildSelectionMenu,
                   onSelectionChanged: (content) {
                     final text = content?.plainText ?? '';
                     if (text.isNotEmpty) _selectedText = text;
                   },
                   child: CustomScrollView(
-                  controller: _scroll,
-                  center: _centerKey,
-                  anchor: anchor,
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.manual,
-                  slivers: [
-                    // 顶部呼吸空间：正文与顶栏下沿留一点空
-                    // （dsh-go 的 topInset + AppSpace.sm；这里顶栏已吃安全区，
-                    // 只留间距本身）。
-                    const SliverToBoxAdapter(
-                      child: SizedBox(height: DsSpacing.chatListTopGap),
-                    ),
-                    // before 段：反向生长。delegate 下标 i → rows[split-1-i]。
-                    SliverList(
-                      key: _beforeKey,
-                      delegate: SliverChildBuilderDelegate(
-                        (context, i) => _buildRow(_split - 1 - i, state, columnMax),
-                        childCount: _split,
+                    controller: _scroll,
+                    center: _centerKey,
+                    anchor: anchor,
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.manual,
+                    slivers: [
+                      // 顶部呼吸空间：正文与顶栏下沿留一点空
+                      // （dsh-go 的 topInset + AppSpace.sm；这里顶栏已吃安全区，
+                      // 只留间距本身）。
+                      const SliverToBoxAdapter(
+                        child: SizedBox(height: DsSpacing.chatListTopGap),
                       ),
-                    ),
-                    // center 段：正向生长，从零滚动线往下长。
-                    SliverList(
-                      key: _centerKey,
-                      delegate: SliverChildBuilderDelegate(
-                        (context, i) => _buildRow(_split + i, state, columnMax),
-                        childCount: _rows.length - _split,
+                      // before 段：反向生长。delegate 下标 i → rows[split-1-i]。
+                      SliverList(
+                        key: _beforeKey,
+                        delegate: SliverChildBuilderDelegate(
+                          (context, i) =>
+                              _buildRow(_split - 1 - i, state, columnMax),
+                          childCount: _split,
+                        ),
                       ),
-                    ),
-                    // 尾部留白：滚到底时最后一条消息停在渐隐带之上，不贴着
-                    // 输入条上沿被吃掉一截（dsh-go 的
-                    // `SliverToBoxAdapter(SizedBox(height: bottomPad))`；
-                    // 与 anchor 用同一个数，两处几何就自洽）。
-                    SliverToBoxAdapter(child: SizedBox(height: bottomPad)),
-                  ],
+                      // center 段：正向生长，从零滚动线往下长。
+                      SliverList(
+                        key: _centerKey,
+                        delegate: SliverChildBuilderDelegate(
+                          (context, i) =>
+                              _buildRow(_split + i, state, columnMax),
+                          childCount: _rows.length - _split,
+                        ),
+                      ),
+                      // 尾部留白：滚到底时最后一条消息停在渐隐带之上，不贴着
+                      // 输入条上沿被吃掉一截（dsh-go 的
+                      // `SliverToBoxAdapter(SizedBox(height: bottomPad))`；
+                      // 与 anchor 用同一个数，两处几何就自洽）。
+                      SliverToBoxAdapter(child: SizedBox(height: bottomPad)),
+                    ],
+                  ),
                 ),
               ),
-            ),
               // 右侧把手：点一下弹「正文目录」（按轮次列出、点一条跳过去）。
               // 2026-12-02 用户反馈「右侧完全没有提示」——原来只有一条透明的
               // 命中区，等于没有入口；现在挂一颗看得见的小胶囊，命中区覆盖
@@ -632,20 +634,20 @@ class _ChatListState extends State<ChatList> {
               ),
               // 跳转最新 FAB：!atBottom && !scrolling 时渐显，点击只滚到底。
               Positioned(
-              right: DsSpacing.fabMargin,
-              bottom: DsSpacing.fabMargin,
-              child: IgnorePointer(
-                ignoring: !showFab,
-                child: AnimatedOpacity(
-                  opacity: showFab ? DsMotion.fabOpacity : 0.0,
-                  duration: DsMotion.fabFade,
-                  child: _JumpToLatestFab(
-                    colors: colors,
-                    onTap: () => _scrollToBottom(animated: true),
+                right: DsSpacing.fabMargin,
+                bottom: DsSpacing.fabMargin,
+                child: IgnorePointer(
+                  ignoring: !showFab,
+                  child: AnimatedOpacity(
+                    opacity: showFab ? DsMotion.fabOpacity : 0.0,
+                    duration: DsMotion.fabFade,
+                    child: _JumpToLatestFab(
+                      colors: colors,
+                      onTap: () => _scrollToBottom(animated: true),
+                    ),
                   ),
                 ),
               ),
-            ),
             ],
           ),
         );
@@ -673,8 +675,9 @@ class _ChatListState extends State<ChatList> {
     if (_dirSignature != signature) {
       _dirSignature = signature;
       final loaded = chatDirectoryEntries(_rows);
-      _dirEntries =
-          _scannedTurns.isEmpty ? loaded : mergeDirectoryEntries(loaded, _scannedTurns);
+      _dirEntries = _scannedTurns.isEmpty
+          ? loaded
+          : mergeDirectoryEntries(loaded, _scannedTurns);
     }
     return _dirEntries;
   }
@@ -770,7 +773,9 @@ class _ChatListState extends State<ChatList> {
   /// 跳到目录点中的那一轮：目标行还没进正文时先往前翻页，翻到了再跳。
   Future<void> _jumpToEntry(String key) async {
     var round = 0;
-    while (!_index.containsKey(key) && widget.state.historyHasMore && round++ < 12) {
+    while (!_index.containsKey(key) &&
+        widget.state.historyHasMore &&
+        round++ < 12) {
       await widget.state.loadOlder();
       if (!mounted) return;
     }
@@ -848,8 +853,8 @@ class _ChatListState extends State<ChatList> {
       // 目标行这一帧还没构建：拿最近的已构建行 + 平均行高外推一段。
       final nearest = _nearestBuiltIndex(row);
       if (nearest == null) return;
-      final nearBox =
-          _rowKeys[_rows[nearest].key]?.currentContext?.findRenderObject();
+      final nearBox = _rowKeys[_rows[nearest].key]?.currentContext
+          ?.findRenderObject();
       if (nearBox is! RenderBox || !nearBox.attached) return;
       final nearOffset = RenderAbstractViewport.of(nearBox)
           .getOffsetToReveal(nearBox, 0.0)
@@ -937,7 +942,12 @@ class _ChatListState extends State<ChatList> {
       ),
     );
     if (row.cacheable && !fresh) {
-      _built[row.key] = (row: row, gap: gap, columnMax: columnMax, widget: keyed);
+      _built[row.key] = (
+        row: row,
+        gap: gap,
+        columnMax: columnMax,
+        widget: keyed,
+      );
     }
     return keyed;
   }
@@ -953,7 +963,7 @@ class _JumpToLatestFab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: '跳转到最新',
+      message: L10n.tr('chatui.s89'),
       child: InkResponse(
         onTap: onTap,
         radius: DsSpacing.fabSize / 2,

@@ -22,12 +22,12 @@ extension _ComposerAttachments on ComposerState {
     _lastText = text;
     if (ins == null || !shouldPasteAsFile(ins.text)) return;
     if (_pendingAttachments.length >= ComposerState._maxAttachments) {
-      _toast('最多带 $ComposerState._maxAttachments 个粘贴附件，先发一轮再继续');
+      _toast(L10n.tr('composer.s64', {'count': ComposerState._maxAttachments}));
       return;
     }
     final bytes = utf8.encode(ins.text);
     if (bytes.length > ComposerState._maxAttachmentBytes) {
-      _toast('粘贴内容超过 2MB，请改成分多次粘贴');
+      _toast(L10n.tr('composer.s65'));
       return;
     }
     final attachment = TextAttachment(
@@ -44,16 +44,14 @@ extension _ComposerAttachments on ComposerState {
     _absorbingPaste = false;
     _refresh(() => _pendingAttachments.add(attachment));
     _toast(
-      '已把粘贴的长文本转为附件 ${attachment.name} '
-      '（${attachmentSizeLabel(bytes.length)}）',
+      '${L10n.tr('composer.s66', {'name': attachment.name})}（${attachmentSizeLabel(bytes.length)}）',
     );
   }
 
   void _toast(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(text, style: DsTypography.small)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(text, style: DsTypography.small)));
   }
 
   /// 发送键三态（对照 companion ComposerSendPolicy.resolve）。
@@ -61,11 +59,12 @@ extension _ComposerAttachments on ComposerState {
   /// 老桥没有 turn-cancel-v1（或帧表没声明 session-cancel）时「停止」不出现：
   /// 否则点了也不会应答，界面一直卡在生成中。
   _SendKeyState get _sendKeyState {
-    if (_hasText || _hasImage || _pendingAttachments.isNotEmpty) return _SendKeyState.send;
+    if (_hasText || _hasImage || _pendingAttachments.isNotEmpty) {
+      return _SendKeyState.send;
+    }
     if (widget.streaming) {
       final gw = widget.gateway;
-      if (gw == null ||
-          CapabilityGate.enabled(gw, DsCapabilities.turnCancel)) {
+      if (gw == null || CapabilityGate.enabled(gw, DsCapabilities.turnCancel)) {
         return _SendKeyState.stop;
       }
       return _SendKeyState.disabled;
@@ -89,8 +88,11 @@ extension _ComposerAttachments on ComposerState {
       for (final img in imgs) {
         final bytes = File(img.path).lengthSync();
         if (bytes > 8 * 1024 * 1024) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text('${img.name} 超过 8MB，请换一张')));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(L10n.tr('composer.s67', {'name': img.name})),
+            ),
+          );
           return;
         }
       }

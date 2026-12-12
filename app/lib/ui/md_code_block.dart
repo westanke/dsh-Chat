@@ -23,6 +23,7 @@ import 'package:val_highlight_flutter/val_highlight_flutter.dart'
     show CodeStyles, Highlighter, LanguageRegistry, documentSpans;
 
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 
 /// Atom One Light —— 官方 App 代码块配色（真机像素实测，见文件头）。
 final ValTheme _atomOneLight = ValTheme(
@@ -215,7 +216,7 @@ class _CopyButton extends StatelessWidget {
             ),
             const SizedBox(width: 4),
             Text(
-              copied ? '已复制' : '复制',
+              copied ? L10n.tr('chatrender.s18') : L10n.tr('chatrender.s19'),
               style: DsTypography.codeBlockLabel.copyWith(color: color),
             ),
           ],

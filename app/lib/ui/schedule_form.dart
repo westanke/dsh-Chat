@@ -9,6 +9,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../design/l10n.dart';
 import '../bridge/device.dart';
 import '../bridge/gateway.dart';
 import '../bridge/gateway_schedule.dart';
@@ -208,11 +209,11 @@ class _ScheduleFormState extends State<ScheduleForm> {
     final title = _title.text.trim();
     final prompt = _prompt.text.trim();
     if (title.isEmpty) {
-      setState(() => _error = '标题不能为空');
+      setState(() => _error = L10n.tr('ui-schedule.s91'));
       return;
     }
     if (prompt.isEmpty) {
-      setState(() => _error = '指令不能为空');
+      setState(() => _error = L10n.tr('ui-schedule.s92'));
       return;
     }
     final timingError = _timing.validate();
@@ -222,7 +223,7 @@ class _ScheduleFormState extends State<ScheduleForm> {
     }
     final sid = widget.state.sessionId;
     if (sid == null || sid.isEmpty) {
-      setState(() => _error = '当前还没有会话，无法创建定时任务');
+      setState(() => _error = L10n.tr('ui-schedule.s93'));
       return;
     }
     setState(() {
@@ -265,7 +266,7 @@ class _ScheduleFormState extends State<ScheduleForm> {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = '保存失败，请稍后重试';
+        _error = L10n.tr('ui-schedule.s94');
       });
     }
   }
@@ -292,12 +293,14 @@ class _ScheduleFormState extends State<ScheduleForm> {
                 children: [
                   Expanded(
                     child: Text(
-                      _editing ? '编辑定时任务' : '新建定时任务',
+                      _editing
+                          ? L10n.tr('ui-schedule.s95')
+                          : L10n.tr('ui-schedule.s61'),
                       style: DsTypography.h4.copyWith(color: c.labelPrimary),
                     ),
                   ),
                   IconButton(
-                    tooltip: '关闭',
+                    tooltip: L10n.tr('ui-schedule.s78'),
                     icon: const Icon(Icons.close),
                     color: c.labelSecondary,
                     onPressed: _saving
@@ -312,9 +315,9 @@ class _ScheduleFormState extends State<ScheduleForm> {
                 controller: _title,
                 maxLength: 120,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: '标题',
-                  hintText: '例如：每天站会提醒',
+                decoration: InputDecoration(
+                  labelText: L10n.tr('ui-schedule.s96'),
+                  hintText: L10n.tr('ui-schedule.s97'),
                 ),
               ),
               const SizedBox(height: DsSpacing.liGap),
@@ -323,15 +326,15 @@ class _ScheduleFormState extends State<ScheduleForm> {
                 controller: _prompt,
                 minLines: 2,
                 maxLines: 5,
-                decoration: const InputDecoration(
-                  labelText: '指令',
-                  hintText: '到点后发给这个会话的内容',
+                decoration: InputDecoration(
+                  labelText: L10n.tr('ui-schedule.s98'),
+                  hintText: L10n.tr('ui-schedule.s99'),
                   alignLabelWithHint: true,
                 ),
               ),
               const SizedBox(height: DsSpacing.blockGap),
               Text(
-                '重复',
+                L10n.tr('ui-schedule.s100'),
                 style: DsTypography.smallStrong.copyWith(
                   color: c.labelSecondary,
                 ),
@@ -341,11 +344,20 @@ class _ScheduleFormState extends State<ScheduleForm> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  _repeatChip(ScheduleRepeat.daily, '每天'),
-                  _repeatChip(ScheduleRepeat.weekly, '每周'),
-                  _repeatChip(ScheduleRepeat.every, '间隔'),
+                  _repeatChip(
+                    ScheduleRepeat.daily,
+                    L10n.tr('ui-schedule.s101'),
+                  ),
+                  _repeatChip(
+                    ScheduleRepeat.weekly,
+                    L10n.tr('ui-schedule.s102'),
+                  ),
+                  _repeatChip(
+                    ScheduleRepeat.every,
+                    L10n.tr('ui-schedule.s103'),
+                  ),
                   _repeatChip(ScheduleRepeat.cron, 'Cron'),
-                  _repeatChip(ScheduleRepeat.at, '一次'),
+                  _repeatChip(ScheduleRepeat.at, L10n.tr('ui-schedule.s104')),
                 ],
               ),
               const SizedBox(height: DsSpacing.blockGap),
@@ -370,7 +382,11 @@ class _ScheduleFormState extends State<ScheduleForm> {
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text(_editing ? '保存' : '创建'),
+                    : Text(
+                        _editing
+                            ? L10n.tr('ui-schedule.s88')
+                            : L10n.tr('ui-schedule.s105'),
+                      ),
               ),
             ],
           ),
@@ -391,13 +407,13 @@ class _ScheduleFormState extends State<ScheduleForm> {
     final c = _c;
     switch (_timing.repeat) {
       case ScheduleRepeat.daily:
-        return [_timeRow('执行时间')];
+        return [_timeRow(L10n.tr('ui-schedule.s106'))];
       case ScheduleRepeat.weekly:
         return [
-          _timeRow('执行时间'),
+          _timeRow(L10n.tr('ui-schedule.s106')),
           const SizedBox(height: DsSpacing.liGap),
           Text(
-            '星期几',
+            L10n.tr('ui-schedule.s107'),
             style: DsTypography.smallStrong.copyWith(color: c.labelSecondary),
           ),
           const SizedBox(height: 8),
@@ -407,7 +423,19 @@ class _ScheduleFormState extends State<ScheduleForm> {
             children: [
               for (var day = 1; day <= 7; day++)
                 FilterChip(
-                  label: Text(const ['一', '二', '三', '四', '五', '六', '日'][day - 1]),
+                  label: Text(
+                    L10n.tr(
+                      const [
+                        'ui-schedule.s108',
+                        'ui-schedule.s109',
+                        'ui-schedule.s110',
+                        'ui-schedule.s111',
+                        'ui-schedule.s112',
+                        'ui-schedule.s113',
+                        'ui-schedule.s114',
+                      ][day - 1],
+                    ),
+                  ),
                   selected: _timing.weekdays.contains(day),
                   onSelected: (_) => _toggleWeekday(day),
                 ),
@@ -421,9 +449,9 @@ class _ScheduleFormState extends State<ScheduleForm> {
             controller: _interval,
             keyboardType: TextInputType.number,
             onChanged: (_) => _syncInterval(),
-            decoration: const InputDecoration(
-              labelText: '间隔（分钟）',
-              hintText: '至少 1 分钟',
+            decoration: InputDecoration(
+              labelText: L10n.tr('ui-schedule.s115'),
+              hintText: L10n.tr('ui-schedule.s116'),
             ),
           ),
         ];
@@ -433,10 +461,10 @@ class _ScheduleFormState extends State<ScheduleForm> {
             key: const ValueKey('schedule-form-cron'),
             controller: _cron,
             onChanged: (_) => _syncCron(),
-            decoration: const InputDecoration(
-              labelText: 'cron 表达式',
+            decoration: InputDecoration(
+              labelText: L10n.tr('ui-schedule.s117'),
               hintText: '0 9 * * *',
-              helperText: '五段：分 时 日 月 周',
+              helperText: L10n.tr('ui-schedule.s118'),
             ),
           ),
         ];
@@ -458,9 +486,7 @@ class _ScheduleFormState extends State<ScheduleForm> {
                 child: OutlinedButton.icon(
                   onPressed: _pickTime,
                   icon: const Icon(Icons.schedule_outlined, size: 18),
-                  label: Text(
-                    '${_two(_timing.hour)}:${_two(_timing.minute)}',
-                  ),
+                  label: Text('${_two(_timing.hour)}:${_two(_timing.minute)}'),
                 ),
               ),
             ],

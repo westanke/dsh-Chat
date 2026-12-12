@@ -12,6 +12,8 @@ library;
 
 import 'dart:convert';
 
+import '../design/l10n.dart';
+
 /// 未带 data.turn 的事件归到 0，时间轴里永远垫底（companion 显示「轮次之间」）。
 const int kUnknownTurn = 0;
 
@@ -327,7 +329,7 @@ AgentTeamProjection? agentTeamProjectionOf(Map<String, dynamic>? projections) {
 
 /// 把任意 data map 格式化成可读 JSON，供轨迹 Sheet 展开「原始事件」。
 String prettyJson(Map<String, dynamic>? data) {
-  if (data == null) return '（这条事件没有载荷）';
+  if (data == null) return L10n.tr('bridge-core.s68');
   try {
     return const JsonEncoder.withIndent('  ').convert(data);
   } on Object {
@@ -335,23 +337,22 @@ String prettyJson(Map<String, dynamic>? data) {
   }
 }
 
-
 /// 子会话 mode 的中文展示（服务端值：continuable / one-shot / external / unknown）。
 String subagentModeLabel(String raw) {
   switch (raw.trim().toLowerCase()) {
     case 'continuable':
-      return '可续聊';
+      return L10n.tr('bridge-core.s69');
     case 'one-shot':
     case 'one_shot':
     case 'oneshot':
-      return '一次性';
+      return L10n.tr('bridge-core.s70');
     case 'external':
-      return '外部';
+      return L10n.tr('bridge-core.s71');
     case 'persistent':
-      return '常驻';
+      return L10n.tr('bridge-core.s72');
     case 'unknown':
     case '':
-      return '未知';
+      return L10n.tr('bridge-core.s73');
     default:
       return raw;
   }

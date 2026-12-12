@@ -24,6 +24,7 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../design/l10n.dart';
 import '../bridge/asset_cache.dart';
 import '../bridge/dlog.dart';
 import '../bridge/gateway.dart';
@@ -59,7 +60,7 @@ class MediaFetcher {
   /// 失败只在「这次会话里」缓存，不跨会话固定旧图。
   Future<Uint8List> imageBytes(ContentMediaRef block) {
     if (block.path.isEmpty) {
-      throw RequestException('BAD_PATH', '媒体块没有路径');
+      throw RequestException('BAD_PATH', L10n.tr('chatui.s69'));
     }
     final cache = _cache;
     if (cache == null) return _fetch(block.path);
@@ -78,7 +79,7 @@ class MediaFetcher {
     final resolved = await gatewayResolvePath(gateway, path);
     final size = resolved.size;
     if (size != null && size > maxMediaFetchBytes) {
-      throw RequestException('FILE_TOO_LARGE', '图片超过 24MB 上限，未加载');
+      throw RequestException('FILE_TOO_LARGE', L10n.tr('chatui.s70'));
     }
     final bytes = await gatewayReadFileBytes(
       gateway,
@@ -86,7 +87,7 @@ class MediaFetcher {
       resolved.path,
     );
     if (bytes.length > maxMediaFetchBytes) {
-      throw RequestException('FILE_TOO_LARGE', '图片超过 24MB 上限，未加载');
+      throw RequestException('FILE_TOO_LARGE', L10n.tr('chatui.s70'));
     }
     return Uint8List.fromList(bytes);
   }
@@ -114,11 +115,7 @@ class DsMediaList extends StatelessWidget {
       children: [
         for (var i = 0; i < blocks.length; i++) ...[
           if (i > 0) const SizedBox(height: DsSpacing.mediaGap),
-          _MediaBlock(
-            block: blocks[i],
-            fetcher: fetcher,
-            colors: colors,
-          ),
+          _MediaBlock(block: blocks[i], fetcher: fetcher, colors: colors),
         ],
       ],
     );
@@ -155,8 +152,8 @@ class _MediaBlock extends StatelessWidget {
         block: block,
         colors: colors,
         note: inlineVideoEnabled
-            ? '${block.kindLabel} · 点按播放'
-            : '${block.kindLabel} · 点按用系统播放器打开',
+            ? L10n.tr('chatui.s71', {'kind': block.kindLabel})
+            : L10n.tr('chatui.s72', {'kind': block.kindLabel}),
         onTap: () => openWorkspaceFile(
           context,
           gateway: fetcher.gateway,
@@ -220,7 +217,7 @@ class _MediaImageState extends State<_MediaImage> {
       DshLog.w('media image failed: ${widget.block.path} $e');
       if (!mounted) return;
       setState(() {
-        _error = '图片加载失败';
+        _error = L10n.tr('chatui.s20');
         _loading = false;
       });
     }
@@ -241,7 +238,7 @@ class _MediaImageState extends State<_MediaImage> {
             errorBuilder: (context, error, stack) => _MediaFileTile(
               block: widget.block,
               colors: widget.colors,
-              note: '图片解码失败，只能给出路径',
+              note: L10n.tr('chatui.s73'),
             ),
           ),
         ),
@@ -250,7 +247,9 @@ class _MediaImageState extends State<_MediaImage> {
     return _MediaFileTile(
       block: widget.block,
       colors: widget.colors,
-      note: _loading ? '图片加载中…' : (_error ?? '图片加载失败'),
+      note: _loading
+          ? L10n.tr('chatui.s74')
+          : (_error ?? L10n.tr('chatui.s20')),
       failed: !_loading && _error != null,
       loading: _loading,
       onTap: _loading ? null : _load,
@@ -294,7 +293,7 @@ class _MediaFileTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final subtitle = note ?? '${block.kindLabel} · 点按查看路径';
+    final subtitle = note ?? L10n.tr('chatui.s75', {'kind': block.kindLabel});
     final isVideo = block.isVideo;
     return InkWell(
       onTap: onTap,

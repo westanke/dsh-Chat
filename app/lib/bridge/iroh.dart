@@ -22,16 +22,17 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../design/l10n.dart';
+
 /// 原生进程内启动的注入点（类型见 [IrohLauncher] 的 startInProcess）。
 ///
 /// 返回 0 表示已开始建连；非 0 视为启动失败、调用方回落地址表。
-typedef IrohInProcessStarter =
-    Future<int> Function({
-      required String ticket,
-      required IrohRelayMode relayMode,
-      required String relayUrl,
-      required int port,
-    });
+typedef IrohInProcessStarter = Future<int> Function({
+  required String ticket,
+  required IrohRelayMode relayMode,
+  required String relayUrl,
+  required int port,
+});
 
 /// 中继模式（与桥侧设置同名，wire 上是小写字符串）。
 enum IrohRelayMode {
@@ -186,10 +187,10 @@ class IrohLauncher {
     String relayUrl = '',
   }) async {
     if (ticket.trim().isEmpty) {
-      throw const IrohLaunchException('这张配置里没有 iroh ticket');
+      throw IrohLaunchException(L10n.tr('bridge-net.s130'));
     }
     if (relayMode == IrohRelayMode.custom && !validIrohRelayUrl(relayUrl)) {
-      throw const IrohLaunchException('自建中继地址必须是 https 地址');
+      throw IrohLaunchException(L10n.tr('bridge-net.s131'));
     }
     final port = await _freePort();
     final inProcess = _startInProcess;
@@ -202,7 +203,7 @@ class IrohLauncher {
         port: port,
       );
       if (rc != 0) {
-        throw IrohLaunchException('iroh 隧道启动失败（rc=$rc）');
+        throw IrohLaunchException(L10n.tr('bridge-net.s132', {'rc': rc}));
       }
       final tunnel = IrohTunnel._(null, port, ticket.trim());
       await _waitUntilReachable(port, () => tunnel.running);
@@ -218,7 +219,9 @@ class IrohLauncher {
     try {
       process = await _spawn(binPath, args);
     } on ProcessException catch (e) {
-      throw IrohLaunchException('无法启动 iroh sidecar：${e.message}');
+      throw IrohLaunchException(
+        L10n.tr('bridge-net.s133', {'error': e.message}),
+      );
     }
     // 不读走 stdout/stderr 会让管道缓冲塞满后 sidecar 卡死。
     process.stdout.listen((_) {}, onError: (_) {});
@@ -227,13 +230,21 @@ class IrohLauncher {
     if (kDebugMode) {
       try {
         final log = File('${Directory.systemTemp.path}/iroh-sidecar.log');
-        log.writeAsStringSync('--- spawn ${DateTime.now().toIso8601String()} $binPath $args\n');
+        log.writeAsStringSync(
+          '--- spawn ${DateTime.now().toIso8601String()} $binPath $args\n',
+        );
         process.stdout.listen(
-          (l) => log.writeAsStringSync(String.fromCharCodes(l), mode: FileMode.append),
+          (l) => log.writeAsStringSync(
+            String.fromCharCodes(l),
+            mode: FileMode.append,
+          ),
           onError: (_) {},
         );
         process.stderr.listen(
-          (l) => log.writeAsStringSync(String.fromCharCodes(l), mode: FileMode.append),
+          (l) => log.writeAsStringSync(
+            String.fromCharCodes(l),
+            mode: FileMode.append,
+          ),
           onError: (_) {},
         );
       } catch (_) {}
@@ -262,7 +273,7 @@ class IrohLauncher {
     final deadline = DateTime.now().add(probeTimeout);
     while (DateTime.now().isBefore(deadline)) {
       if (!isAlive()) {
-        throw const IrohLaunchException('iroh 隧道启动后立即退出');
+        throw IrohLaunchException(L10n.tr('bridge-net.s134'));
       }
       if (await _probe(
         'http://127.0.0.1:$port/api/v1/healthz',
@@ -272,7 +283,7 @@ class IrohLauncher {
       }
       await Future<void>.delayed(const Duration(milliseconds: 400));
     }
-    throw const IrohLaunchException('iroh 隧道没能在超时内建连');
+    throw IrohLaunchException(L10n.tr('bridge-net.s135'));
   }
 
   /// 让系统挑一个空闲端口（bind 0 再立刻释放），交给 sidecar 用。

@@ -16,6 +16,7 @@ import 'package:material_ui/material_ui.dart';
 import '../bridge/gateway.dart';
 import '../bridge/models.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'chat_state.dart';
 import 'window_class.dart';
 
@@ -100,13 +101,12 @@ class _LocationSheet extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                '会话工作目录',
+                L10n.tr('sessions.s107'),
                 style: DsTypography.h4.copyWith(color: c.labelPrimary),
               ),
               const SizedBox(height: DsSpacing.liGap),
               Text(
-                '新建会话默认落到「手机会话」工作区；也可以指定授权根下的'
-                '某个目录。目录在会话创建时定死，历史会话不受影响。',
+                L10n.tr('sessions.s108') + L10n.tr('sessions.s109'),
                 style: DsTypography.small.copyWith(color: c.labelSecondary),
               ),
               const SizedBox(height: DsSpacing.blockGap),
@@ -118,13 +118,15 @@ class _LocationSheet extends StatelessWidget {
                     ListTile(
                       leading: Icon(Icons.smartphone, color: c.brand),
                       title: Text(
-                        '手机会话（默认）',
+                        L10n.tr('sessions.s110'),
                         style: DsTypography.base.copyWith(
                           color: c.labelPrimary,
                         ),
                       ),
                       subtitle: Text(
-                        loc == null ? '当前选择' : '点此恢复默认',
+                        loc == null
+                            ? L10n.tr('sessions.s111')
+                            : L10n.tr('sessions.s112'),
                         style: DsTypography.small.copyWith(
                           color: loc == null ? c.brand : c.labelTertiary,
                         ),
@@ -149,7 +151,7 @@ class _LocationSheet extends StatelessWidget {
                           ),
                         ),
                         subtitle: Text(
-                          '当前选择',
+                          L10n.tr('sessions.s111'),
                           style: DsTypography.small.copyWith(color: c.brand),
                         ),
                         trailing: Icon(Icons.check, size: 18, color: c.brand),
@@ -159,7 +161,7 @@ class _LocationSheet extends StatelessWidget {
                     if (recents.isNotEmpty) ...[
                       const SizedBox(height: DsSpacing.liGap),
                       Text(
-                        '最近使用',
+                        L10n.tr('sessions.s113'),
                         style: DsTypography.small.copyWith(
                           color: c.labelTertiary,
                         ),
@@ -195,7 +197,7 @@ class _LocationSheet extends StatelessWidget {
                     ListTile(
                       leading: Icon(Icons.folder_open, color: c.brand),
                       title: Text(
-                        '浏览授权根目录…',
+                        L10n.tr('sessions.s114'),
                         style: DsTypography.base.copyWith(
                           color: c.labelPrimary,
                         ),
@@ -237,12 +239,13 @@ class _LocationSheet extends StatelessWidget {
       }
     }
     final rid = item.rootId;
-    return (rid == null || rid.isEmpty) ? '首个授权根' : rid;
+    return (rid == null || rid.isEmpty) ? L10n.tr('sessions.s115') : rid;
   }
 }
 
 /// 目录显示名：'' = 授权根本身；否则显示相对路径。
-String locationLabel(String cwd) => cwd.isEmpty ? '根目录' : cwd;
+String locationLabel(String cwd) =>
+    cwd.isEmpty ? L10n.tr('sessions.s116') : cwd;
 
 // ---------- 浏览页：file-list 逐级目录 ----------
 
@@ -338,7 +341,7 @@ class _BrowseRootsPageState extends State<_BrowseRootsPage> {
       appBar: AppBar(
         backgroundColor: c.bgBase,
         title: Text(
-          '选择工作目录',
+          L10n.tr('sessions.s117'),
           style: DsTypography.pageTitle.copyWith(color: c.labelPrimary),
         ),
       ),
@@ -363,7 +366,7 @@ class _BrowseRootsPageState extends State<_BrowseRootsPage> {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        path.isEmpty ? '根目录' : path,
+                        path.isEmpty ? L10n.tr('sessions.s116') : path,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: DsTypography.small.copyWith(
@@ -379,7 +382,7 @@ class _BrowseRootsPageState extends State<_BrowseRootsPage> {
                           color: c.brand,
                         ),
                         onPressed: _up,
-                        tooltip: '上一级',
+                        tooltip: L10n.tr('sessions.s118'),
                       ),
                   ],
                 ),
@@ -390,14 +393,14 @@ class _BrowseRootsPageState extends State<_BrowseRootsPage> {
                     : error != null
                     ? Center(
                         child: Text(
-                          '读取目录失败：$error',
+                          L10n.tr('sessions.s119', {'error': '$error'}),
                           style: DsTypography.small.copyWith(color: c.danger),
                         ),
                       )
                     : dirs.isEmpty
                     ? Center(
                         child: Text(
-                          '此目录下没有子目录',
+                          L10n.tr('sessions.s120'),
                           style: DsTypography.small.copyWith(
                             color: c.labelTertiary,
                           ),
@@ -422,7 +425,9 @@ class _BrowseRootsPageState extends State<_BrowseRootsPage> {
                           if (nextCursor != null)
                             ListTile(
                               title: Text(
-                                loading ? '加载中…' : '加载更多',
+                                loading
+                                    ? L10n.tr('sessions.s121')
+                                    : L10n.tr('sessions.s122'),
                                 style: DsTypography.small.copyWith(
                                   color: c.brand,
                                 ),
@@ -456,7 +461,7 @@ class _BrowseRootsPageState extends State<_BrowseRootsPage> {
                       ),
                     ),
                     child: Text(
-                      '在此目录新建会话',
+                      L10n.tr('sessions.s123'),
                       style: DsTypography.base.copyWith(color: c.onBrand),
                     ),
                   ),

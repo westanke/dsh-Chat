@@ -13,6 +13,7 @@ import 'device_tools_controller.dart';
 import 'device_tools_native.dart';
 import 'dlog.dart';
 import 'gateway.dart';
+import '../design/l10n.dart';
 
 /// 把三条链路串起来。一个 [GatewayClient] 一个实例，App 启动时 `start()`。
 class DeviceToolsBinder extends ChangeNotifier {
@@ -195,7 +196,9 @@ class DeviceToolsBinder extends ChangeNotifier {
         : const <String, dynamic>{};
     switch (kind) {
       case 'device-tool-invoke':
-        DshLog.w('[device-tools] invoke tool=${data['tool']} id=${data['invocationId']}');
+        DshLog.w(
+          '[device-tools] invoke tool=${data['tool']} id=${data['invocationId']}',
+        );
         controller.ingestInvoke(data);
       case 'device-tool-cancel':
         controller.ingestCancel(data);
@@ -208,7 +211,9 @@ class DeviceToolsBinder extends ChangeNotifier {
 
   Future<void> _onInvocation(DeviceToolInvocation invocation) async {
     if (_disposed) return;
-    DshLog.w('[device-tools] run ${invocation.tool} id=${invocation.invocationId}');
+    DshLog.w(
+      '[device-tools] run ${invocation.tool} id=${invocation.invocationId}',
+    );
     final id = invocation.invocationId;
     if (_cancelledEarly.remove(id)) {
       await _sendCancelled(id);
@@ -223,7 +228,10 @@ class DeviceToolsBinder extends ChangeNotifier {
         await _sendOutcome(
           invocation,
           DeviceToolOutcome.failure(
-            const DeviceToolError(code: 'unsupported', message: '本机没有设备能力原生通道'),
+            DeviceToolError(
+              code: 'unsupported',
+              message: L10n.tr('bridge-net.s97'),
+            ),
             tool: invocation.tool,
           ),
         );
@@ -257,9 +265,9 @@ class DeviceToolsBinder extends ChangeNotifier {
       if (completer.isCompleted) return;
       completer.complete(
         DeviceToolOutcome.failure(
-          const DeviceToolError(
+          DeviceToolError(
             code: 'outcome_unknown',
-            message: '设备调用超时，结果未知，未自动重试',
+            message: L10n.tr('bridge-net.s98'),
           ),
           tool: invocation.tool,
         ),
@@ -283,7 +291,9 @@ class DeviceToolsBinder extends ChangeNotifier {
     }
 
     final outcome = await completer.future;
-    DshLog.w('[device-tools] outcome ${invocation.tool} err=${outcome?.errorCode}');
+    DshLog.w(
+      '[device-tools] outcome ${invocation.tool} err=${outcome?.errorCode}',
+    );
     pending.timer?.cancel();
     pending.completer = null;
     return outcome;
@@ -306,7 +316,10 @@ class DeviceToolsBinder extends ChangeNotifier {
   ) {
     if (error is MissingPluginException) {
       return DeviceToolOutcome.failure(
-        const DeviceToolError(code: 'unsupported', message: '本机没有设备能力原生通道'),
+        DeviceToolError(
+          code: 'unsupported',
+          message: L10n.tr('bridge-net.s97'),
+        ),
         tool: invocation.tool,
       );
     }

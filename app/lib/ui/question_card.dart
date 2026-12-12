@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../bridge/questions.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'hitl_state.dart';
 import 'window_class.dart';
 
@@ -134,8 +135,8 @@ class _ApprovalCardState extends State<_ApprovalCard> {
     final approval = widget.approval;
     final c = widget.colors;
     final title = approval.risk == 'full-access'
-        ? '工具 ${approval.toolName} 请求越权执行'
-        : 'DSH 请求使用 ${approval.toolName}';
+        ? L10n.tr('chatrender.s183', {'tool': approval.toolName})
+        : L10n.tr('chatrender.s184', {'tool': approval.toolName});
     final reason = approval.reason;
     return Container(
       margin: const EdgeInsets.fromLTRB(
@@ -164,7 +165,7 @@ class _ApprovalCardState extends State<_ApprovalCard> {
               ),
               const SizedBox(width: DsSpacing.chipIconGap),
               Text(
-                '等待审批',
+                L10n.tr('chatrender.s185'),
                 style: DsTypography.caption.copyWith(color: c.settingsWarnFg),
               ),
             ],
@@ -225,7 +226,7 @@ class _ApprovalCardState extends State<_ApprovalCard> {
                           widget.onDecide(approval, false);
                         },
                   child: Text(
-                    '拒绝',
+                    L10n.tr('chatrender.s186'),
                     style: DsTypography.small.copyWith(
                       color: _answered ? c.labelTertiary : c.danger,
                     ),
@@ -243,7 +244,7 @@ class _ApprovalCardState extends State<_ApprovalCard> {
                           setState(() => _answered = true);
                           widget.onDecide(approval, true);
                         },
-                  child: const Text('允许一次'),
+                  child: Text(L10n.tr('chatrender.s187')),
                 ),
               ],
             ),
@@ -363,7 +364,7 @@ class _QuestionCardState extends State<_QuestionCard> {
               if (_paged && !_canSubmit)
                 Expanded(
                   child: Text(
-                    '还有 $_unanswered 题未选择',
+                    L10n.tr('chatrender.s188', {'count': _unanswered}),
                     style: DsTypography.caption.copyWith(
                       color: c.drawerGroupLabel,
                     ),
@@ -377,7 +378,7 @@ class _QuestionCardState extends State<_QuestionCard> {
                   foregroundColor: c.onBrand,
                 ),
                 onPressed: _canSubmit ? _submit : null,
-                child: const Text('提交'),
+                child: Text(L10n.tr('chatrender.s189')),
               ),
             ],
           ),
@@ -393,18 +394,18 @@ class _QuestionCardState extends State<_QuestionCard> {
       child: Row(
         children: [
           Text(
-            '第 ${_index + 1} / $_total 题',
+            L10n.tr('chatrender.s190', {'index': _index + 1, 'total': _total}),
             style: DsTypography.caption.copyWith(color: c.drawerGroupLabel),
           ),
           const Spacer(),
           TextButton(
             onPressed: _index > 0 ? () => _goTo(_index - 1) : null,
-            child: const Text('上一题'),
+            child: Text(L10n.tr('chatrender.s191')),
           ),
           const SizedBox(width: DsSpacing.chipGap),
           TextButton(
             onPressed: _index < _total - 1 ? () => _goTo(_index + 1) : null,
-            child: const Text('下一题'),
+            child: Text(L10n.tr('chatrender.s192')),
           ),
         ],
       ),
@@ -468,10 +469,10 @@ class _QuestionCardState extends State<_QuestionCard> {
       // 软键盘弹出时留在键盘上方（卡片在聊天列表里，默认 20 容易被盖住）。
       scrollPadding: const EdgeInsets.only(top: 20, bottom: 120),
       style: DsTypography.small,
-      decoration: const InputDecoration(
+      decoration: InputDecoration(
         isDense: true,
-        hintText: '或输入自定义回答…',
-        border: OutlineInputBorder(),
+        hintText: L10n.tr('chatrender.s193'),
+        border: const OutlineInputBorder(),
       ),
       onChanged: (_) => setState(() {}),
     );

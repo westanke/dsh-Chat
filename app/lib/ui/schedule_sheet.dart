@@ -11,6 +11,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../design/l10n.dart';
 import '../bridge/gateway.dart';
 import '../bridge/gateway_schedule.dart';
 import '../design/tokens.dart';
@@ -107,7 +108,7 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
     setState(() => _busy = true);
     try {
       await widget.state.gateway.scheduleRun(task.id);
-      _snack('已触发「${task.title}」');
+      _snack(L10n.tr('ui-schedule.s50', {'title': task.title}));
       await _load();
     } on RequestException catch (e) {
       _snack(scheduleErrorMessage(e.code, e.message));
@@ -122,7 +123,11 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
     try {
       await widget.state.gateway.setScheduleEnabled(task, enabled);
       await _load();
-      _snack(enabled ? '已启用「${task.title}」' : '已暂停「${task.title}」');
+      _snack(
+        enabled
+            ? L10n.tr('ui-schedule.s51', {'title': task.title})
+            : L10n.tr('ui-schedule.s52', {'title': task.title}),
+      );
     } on RequestException catch (e) {
       _snack(scheduleErrorMessage(e.code, e.message));
     } finally {
@@ -137,21 +142,24 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: _c.bgLayer1,
         title: Text(
-          '删除定时任务？',
+          L10n.tr('ui-schedule.s53'),
           style: DsTypography.h4.copyWith(color: _c.labelPrimary),
         ),
         content: Text(
-          '「${task.title}」将不再运行，历史记录保留。',
+          L10n.tr('ui-schedule.s54', {'title': task.title}),
           style: DsTypography.small.copyWith(color: _c.labelSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
+            child: Text(L10n.tr('ui-schedule.s55')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text('删除', style: TextStyle(color: _c.danger)),
+            child: Text(
+              L10n.tr('ui-schedule.s56'),
+              style: TextStyle(color: _c.danger),
+            ),
           ),
         ],
       ),
@@ -162,7 +170,7 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
     setState(() => _busy = true);
     try {
       await widget.state.gateway.deleteSchedule(sid, task.id);
-      _snack('已删除「${task.title}」');
+      _snack(L10n.tr('ui-schedule.s57', {'title': task.title}));
       await _load();
     } on RequestException catch (e) {
       _snack(scheduleErrorMessage(e.code, e.message));
@@ -179,12 +187,7 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
 
   Future<void> _editTask(ScheduleTask task) async {
     if (_busy) return;
-    final saved = await showScheduleForm(
-      context,
-      widget.state,
-      _c,
-      task: task,
-    );
+    final saved = await showScheduleForm(context, widget.state, _c, task: task);
     if (saved != true) return;
     await _load();
     if (!mounted) return;
@@ -260,7 +263,7 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
         children: [
           if (detail != null)
             IconButton(
-              tooltip: '返回任务列表',
+              tooltip: L10n.tr('ui-schedule.s58'),
               icon: const Icon(Icons.arrow_back),
               color: c.labelPrimary,
               onPressed: () => setState(() => _detail = null),
@@ -275,7 +278,7 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
           ],
           Expanded(
             child: Text(
-              detail?.title ?? '定时任务',
+              detail?.title ?? L10n.tr('ui-schedule.s59'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: DsTypography.h4.copyWith(color: c.labelPrimary),
@@ -283,26 +286,26 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
           ),
           if (detail == null)
             Text(
-              '${_tasks?.length ?? 0} 个',
+              L10n.tr('ui-schedule.s60', {'count': _tasks?.length ?? 0}),
               style: DsTypography.small.copyWith(color: c.labelTertiary),
             ),
           if (detail == null)
             IconButton(
-              tooltip: '新建定时任务',
+              tooltip: L10n.tr('ui-schedule.s61'),
               icon: const Icon(Icons.add),
               color: c.labelSecondary,
               onPressed: _busy ? null : () => unawaited(_createTask()),
             ),
           if (detail == null)
             IconButton(
-              tooltip: '刷新',
+              tooltip: L10n.tr('ui-schedule.s62'),
               icon: const Icon(Icons.refresh),
               color: c.labelSecondary,
               onPressed: _busy || _loading ? null : () => unawaited(_load()),
             ),
           if (detail != null)
             IconButton(
-              tooltip: '编辑',
+              tooltip: L10n.tr('ui-schedule.s63'),
               icon: const Icon(Icons.edit_outlined),
               color: c.labelSecondary,
               onPressed: _busy ? null : () => unawaited(_editTask(detail)),
@@ -336,14 +339,14 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
       child: Column(
         children: [
           Text(
-            _error ?? '定时任务加载失败',
+            _error ?? L10n.tr('ui-schedule.s64'),
             textAlign: TextAlign.center,
             style: DsTypography.small.copyWith(color: c.settingsWarnFg),
           ),
           const SizedBox(height: DsSpacing.liGap),
           TextButton(
             onPressed: () => unawaited(_load()),
-            child: const Text('重试'),
+            child: Text(L10n.tr('ui-schedule.s24')),
           ),
         ],
       ),
@@ -366,7 +369,7 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
               vertical: DsSpacing.settingsCardPadV,
             ),
             child: Text(
-              '刷新失败：$_error（点此重试）',
+              L10n.tr('ui-schedule.s65', {'error': _error}),
               style: DsTypography.small.copyWith(color: c.settingsWarnFg),
             ),
           ),
@@ -384,12 +387,12 @@ class _ScheduleSheetState extends State<ScheduleSheet> {
           Icon(Icons.schedule_outlined, size: 36, color: c.labelTertiary),
           const SizedBox(height: 8),
           Text(
-            '这个会话还没有定时任务',
+            L10n.tr('ui-schedule.s66'),
             style: DsTypography.baseStrong.copyWith(color: c.labelPrimary),
           ),
           const SizedBox(height: 4),
           Text(
-            '定时任务在桥端按时触发，不依赖 App 在线。',
+            L10n.tr('ui-schedule.s67'),
             textAlign: TextAlign.center,
             style: DsTypography.small.copyWith(color: c.labelTertiary),
           ),

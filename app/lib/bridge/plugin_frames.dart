@@ -16,6 +16,7 @@
 /// `plugin_catalog.dart`，进度追踪只有 [PluginUpdateProgress] 一个 ChangeNotifier。
 library;
 
+import '../design/l10n.dart';
 import 'capabilities.dart';
 import 'gateway.dart';
 import 'plugin_catalog.dart';
@@ -70,13 +71,13 @@ extension PluginFrames on GatewayClient {
   /// 应答 value 是 `BundleInfo[]`（裸数组）。[refresh] 只是提示桥忽略缓存，
   /// 桥当前无参转发（kernel-allowlist.ts:205），多带一个键不影响语义。
   Future<PluginCatalog> pluginCatalog({bool refresh = false}) async {
-    _requirePluginManagement(this, '读取插件目录');
+    _requirePluginManagement(this, L10n.tr('bridge-feat.s183'));
     final data = await request('plugin-catalog', <String, dynamic>{
       if (refresh) 'refresh': true,
     });
     final value = _unwrapValue(data, 'plugin-catalog');
     if (value == null) {
-      throw RequestException('BAD_REPLY', 'plugin-catalog 应答为空');
+      throw RequestException('BAD_REPLY', L10n.tr('bridge-feat.s184'));
     }
     return PluginCatalog.fromValue(value);
   }
@@ -89,8 +90,8 @@ extension PluginFrames on GatewayClient {
     String spec, {
     Map<String, dynamic>? options,
   }) async {
-    _requirePluginManagement(this, '解析插件');
-    final target = _required(spec, '插件 spec');
+    _requirePluginManagement(this, L10n.tr('bridge-feat.s56'));
+    final target = _required(spec, L10n.tr('bridge-feat.s185'));
     final data = await request('plugin-inspect', <String, dynamic>{
       'spec': target,
       if (options != null && options.isNotEmpty) 'options': options,
@@ -110,8 +111,8 @@ extension PluginFrames on GatewayClient {
     String? installId,
     Map<String, dynamic>? options,
   }) async {
-    _requirePluginManagement(this, '安装插件');
-    final target = _required(spec, '插件 spec');
+    _requirePluginManagement(this, L10n.tr('bridge-feat.s57'));
+    final target = _required(spec, L10n.tr('bridge-feat.s185'));
     final id = _optional(installId);
     final data = await request('plugin-install', <String, dynamic>{
       'spec': target,
@@ -127,8 +128,8 @@ extension PluginFrames on GatewayClient {
   /// 返回 null 表示内核没有这次安装的记录。注意它只覆盖**安装子任务**，
   /// 不代表整个更新/回滚结束（API.md:1238）。
   Future<ChangeResult?> pluginInstallStatus(String installId) async {
-    _requirePluginManagement(this, '查询安装进度');
-    final id = _required(installId, '安装 id');
+    _requirePluginManagement(this, L10n.tr('bridge-feat.s59'));
+    final id = _required(installId, L10n.tr('bridge-feat.s186'));
     final data = await request('plugin-install-status', <String, dynamic>{
       'installId': id,
     });
@@ -142,8 +143,8 @@ extension PluginFrames on GatewayClient {
   Future<PluginInstallCancellation> pluginInstallCancel(
     String installId,
   ) async {
-    _requirePluginManagement(this, '取消安装');
-    final id = _required(installId, '安装 id');
+    _requirePluginManagement(this, L10n.tr('bridge-feat.s61'));
+    final id = _required(installId, L10n.tr('bridge-feat.s186'));
     final data = await request('plugin-install-cancel', <String, dynamic>{
       'installId': id,
     });
@@ -164,8 +165,8 @@ extension PluginFrames on GatewayClient {
     String language = 'zh-CN',
     Map<String, dynamic>? options,
   }) async {
-    _requirePluginManagement(this, '读取插件详情');
-    final target = _required(name, '插件标识');
+    _requirePluginManagement(this, L10n.tr('bridge-feat.s48'));
+    final target = _required(name, L10n.tr('bridge-feat.s187'));
     final data = await request('plugin-detail', <String, dynamic>{
       'name': target,
       'language': language,
@@ -178,8 +179,8 @@ extension PluginFrames on GatewayClient {
 
   /// 卸载插件包（`plugin-remove` → `pluginManager/removeBundle`）。
   Future<ChangeResult> pluginRemove(String name) async {
-    _requirePluginManagement(this, '卸载插件');
-    final target = _required(name, '插件标识');
+    _requirePluginManagement(this, L10n.tr('bridge-feat.s64'));
+    final target = _required(name, L10n.tr('bridge-feat.s187'));
     final data = await request('plugin-remove', <String, dynamic>{
       'name': target,
     });
@@ -212,10 +213,10 @@ extension PluginFrames on GatewayClient {
     Map<String, dynamic>? options,
     PluginUpdateProgress? progress,
   }) async {
-    _requirePluginManagement(this, '更新插件');
-    _requirePluginUpdates(this, '更新插件');
-    final target = _required(name, '插件标识');
-    final next = _required(version, '目标版本');
+    _requirePluginManagement(this, L10n.tr('bridge-feat.s66'));
+    _requirePluginUpdates(this, L10n.tr('bridge-feat.s66'));
+    final target = _required(name, L10n.tr('bridge-feat.s187'));
+    final next = _required(version, L10n.tr('bridge-feat.s188'));
     Map<String, dynamic> data;
     try {
       data = await request('plugin-update', <String, dynamic>{
@@ -238,7 +239,7 @@ extension PluginFrames on GatewayClient {
       throw PluginResultPending(
         name: target,
         version: next,
-        detail: '进度帧先于最终应答到达',
+        detail: L10n.tr('bridge-feat.s189'),
       ).toException();
     }
     return PluginUpdateResult.fromJson(
@@ -253,8 +254,8 @@ extension PluginFrames on GatewayClient {
     String name, {
     Map<String, dynamic>? options,
   }) async {
-    _requirePluginManagement(this, '读取插件版本');
-    final target = _required(name, '插件标识');
+    _requirePluginManagement(this, L10n.tr('bridge-feat.s68'));
+    final target = _required(name, L10n.tr('bridge-feat.s187'));
     final data = await request('plugin-versions', <String, dynamic>{
       'name': target,
       if (options != null && options.isNotEmpty) 'options': options,
@@ -266,7 +267,7 @@ extension PluginFrames on GatewayClient {
 
   /// 列已配置的插件源（`plugin-registries` → `pluginManager/registries`）。
   Future<PluginRegistriesConfig> pluginRegistries() async {
-    _requirePluginManagement(this, '读取插件源');
+    _requirePluginManagement(this, L10n.tr('bridge-feat.s69'));
     final data = await request('plugin-registries', const <String, dynamic>{});
     return PluginRegistriesConfig.fromJson(
       _asMap(_unwrapValue(data, 'plugin-registries'), 'plugin-registries'),
@@ -278,8 +279,8 @@ extension PluginFrames on GatewayClient {
   /// 与 [pluginBundleSetEnabled] 同义：桥把旧帧 `plugin-settings` 也接到
   /// `setBundleEnabled`（kernel-allowlist.ts:255）。**会触发该 bundle 的 reload**。
   Future<ChangeResult> pluginSettings(String name, bool enabled) async {
-    _requirePluginManagement(this, '切换插件开关');
-    final target = _required(name, '插件标识');
+    _requirePluginManagement(this, L10n.tr('bridge-feat.s190'));
+    final target = _required(name, L10n.tr('bridge-feat.s187'));
     final data = await request('plugin-settings', <String, dynamic>{
       'name': target,
       'enabled': enabled,
@@ -299,13 +300,13 @@ extension PluginFrames on GatewayClient {
     required int expectedRevision,
     required List<PluginSettingsOp> ops,
   }) async {
-    _requirePluginManagement(this, '写入插件设置');
-    final namespace = _required(ns, '插件设置命名空间');
+    _requirePluginManagement(this, L10n.tr('bridge-feat.s191'));
+    final namespace = _required(ns, L10n.tr('bridge-feat.s192'));
     if (expectedRevision < 0) {
-      throw RequestException('BAD_REQUEST', 'expectedRevision 不能为负数');
+      throw RequestException('BAD_REQUEST', L10n.tr('bridge-feat.s193'));
     }
     if (ops.isEmpty || ops.length > 100) {
-      throw RequestException('BAD_REQUEST', 'ops 必须是 1–100 个操作');
+      throw RequestException('BAD_REQUEST', L10n.tr('bridge-feat.s194'));
     }
     final data = await request('plugin-settings-mutate', <String, dynamic>{
       'ns': namespace,
@@ -320,8 +321,8 @@ extension PluginFrames on GatewayClient {
 
   /// 开关一个插件包（`plugin-bundle-set-enabled`，与网关同名的新帧）。
   Future<ChangeResult> pluginBundleSetEnabled(String name, bool enabled) async {
-    _requirePluginManagement(this, '切换插件开关');
-    final target = _required(name, '插件标识');
+    _requirePluginManagement(this, L10n.tr('bridge-feat.s190'));
+    final target = _required(name, L10n.tr('bridge-feat.s187'));
     final data = await request('plugin-bundle-set-enabled', <String, dynamic>{
       'name': target,
       'enabled': enabled,
@@ -336,8 +337,8 @@ extension PluginFrames on GatewayClient {
 
   /// 开关单个插件条目（`plugin-entry-set-enabled` → `setPluginEnabled`）。
   Future<ChangeResult> pluginEntrySetEnabled(String id, bool enabled) async {
-    _requirePluginManagement(this, '切换插件条目开关');
-    final target = _required(id, '插件条目 id');
+    _requirePluginManagement(this, L10n.tr('bridge-feat.s195'));
+    final target = _required(id, L10n.tr('bridge-feat.s196'));
     final data = await request('plugin-entry-set-enabled', <String, dynamic>{
       'id': target,
       'enabled': enabled,
@@ -352,7 +353,7 @@ extension PluginFrames on GatewayClient {
 
   /// 列版本豁免（`plugin-version-exemptions`，无参）。
   Future<PluginVersionExemptions> pluginVersionExemptions() async {
-    _requirePluginManagement(this, '读取版本豁免');
+    _requirePluginManagement(this, L10n.tr('bridge-feat.s197'));
     final data = await request(
       'plugin-version-exemptions',
       const <String, dynamic>{},
@@ -374,9 +375,9 @@ extension PluginFrames on GatewayClient {
     required bool enabled,
     bool acceptRisk = false,
   }) async {
-    _requirePluginManagement(this, '设置版本豁免');
-    final package = _required(packageVersion, '插件版本');
-    final runtime = _required(runtimeVersion, '运行时版本');
+    _requirePluginManagement(this, L10n.tr('bridge-feat.s198'));
+    final package = _required(packageVersion, L10n.tr('bridge-feat.s199'));
+    final runtime = _required(runtimeVersion, L10n.tr('bridge-feat.s200'));
     final data = await request(
       'plugin-version-exemption-set',
       <String, dynamic>{
@@ -401,7 +402,10 @@ void _requirePluginManagement(GatewayClient gateway, String action) {
   if (!gateway.hasCapability(DsCapabilities.pluginManagement)) {
     throw RequestException(
       'NOT_SUPPORTED',
-      '当前连接不支持插件管理（缺 ${DsCapabilities.pluginManagement}），无法$action',
+      L10n.tr('bridge-feat.s201', {
+        'capability': DsCapabilities.pluginManagement,
+        'action': action,
+      }),
     );
   }
 }
@@ -410,7 +414,10 @@ void _requirePluginUpdates(GatewayClient gateway, String action) {
   if (!gateway.hasCapability(DsCapabilities.pluginUpdates)) {
     throw RequestException(
       'NOT_SUPPORTED',
-      '当前连接不支持插件更新（缺 ${DsCapabilities.pluginUpdates}），无法$action',
+      L10n.tr('bridge-feat.s202', {
+        'capability': DsCapabilities.pluginUpdates,
+        'action': action,
+      }),
     );
   }
 }
@@ -428,12 +435,14 @@ Object? _unwrapValue(Map<String, dynamic> data, String frame) {
     if (code == 'NOT_IMPLEMENTED') {
       throw RequestException(
         code,
-        message.isEmpty ? '当前主机未开放 $frame（需要内核调用面）' : message,
+        message.isEmpty
+            ? L10n.tr('bridge-feat.s203', {'frame': frame})
+            : message,
       );
     }
     throw RequestException(
       code.isEmpty ? 'PLUGIN_FRAME_FAILED' : code,
-      message.isEmpty ? '$frame 失败' : message,
+      message.isEmpty ? L10n.tr('bridge-feat.s204', {'frame': frame}) : message,
     );
   }
   if (ok == true) return data['value'];
@@ -459,7 +468,10 @@ Map<String, dynamic>? _mapOrNull(Object? value) {
 Map<String, dynamic> _asMap(Object? value, String frame) {
   final map = _mapOrNull(value);
   if (map == null) {
-    throw RequestException('BAD_REPLY', '$frame 应答缺少对象载荷');
+    throw RequestException(
+      'BAD_REPLY',
+      L10n.tr('bridge-feat.s205', {'frame': frame}),
+    );
   }
   return map;
 }
@@ -469,7 +481,10 @@ String _text(Object? value) => value is String ? value.trim() : '';
 String _required(String value, String label) {
   final text = value.trim();
   if (text.isEmpty) {
-    throw RequestException('BAD_REQUEST', '$label不能为空');
+    throw RequestException(
+      'BAD_REQUEST',
+      L10n.tr('bridge-feat.s206', {'label': label}),
+    );
   }
   return text;
 }

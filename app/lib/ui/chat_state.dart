@@ -7,6 +7,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../design/l10n.dart';
 import '../bridge/device.dart';
 import '../bridge/dlog.dart';
 import '../bridge/device_tools_binder.dart';
@@ -99,7 +100,9 @@ class ChatState extends ChangeNotifier
       // 只有一台登记了回环候选时按它认（多台都走 iroh 就认不出来，回落设备名）。
       if (exact == null && Uri.parse(base).host == '127.0.0.1') {
         final loopbacks = hosts
-            .where((h) => h.candidates.any((c) => Uri.parse(c).host == '127.0.0.1'))
+            .where(
+              (h) => h.candidates.any((c) => Uri.parse(c).host == '127.0.0.1'),
+            )
             .toList();
         if (loopbacks.length == 1) exact = loopbacks.single;
       }
@@ -395,8 +398,12 @@ class ChatState extends ChangeNotifier
     if (e.rateLimited) {
       final seconds = e.retryAfterSeconds;
       _lastError = seconds == null
-          ? '$prefix：${e.message}（请稍后再试）'
-          : '$prefix：${e.message}（约 $seconds 秒后再试）';
+          ? L10n.tr('chatui.s46', {'prefix': prefix, 'error': e.message})
+          : L10n.tr('chatui.s47', {
+              'prefix': prefix,
+              'error': e.message,
+              'seconds': seconds,
+            });
       lastErrorRetryable = false;
       lastErrorRetry = null;
       lastErrorRetryAfterMs = e.retryAfterMs;
@@ -423,12 +430,16 @@ class ChatState extends ChangeNotifier
             () => _gateway.sessions(archived: true),
           );
         } on RequestException catch (e) {
-          reportError('加载已归档会话失败', e, retry: () => loadArchivedSessions());
+          reportError(
+            L10n.tr('chatui.s48'),
+            e,
+            retry: () => loadArchivedSessions(),
+          );
         }
       }
       notifyListeners();
     } on RequestException catch (e) {
-      reportError('加载会话失败', e, retry: () => loadSessions());
+      reportError(L10n.tr('chatui.s49'), e, retry: () => loadSessions());
       notifyListeners();
     }
   }
@@ -449,7 +460,11 @@ class ChatState extends ChangeNotifier
     try {
       archivedSessions = await _gateway.sessions(archived: true);
     } on RequestException catch (e) {
-      reportError('加载已归档会话失败', e, retry: () => loadArchivedSessions());
+      reportError(
+        L10n.tr('chatui.s48'),
+        e,
+        retry: () => loadArchivedSessions(),
+      );
     } finally {
       loadingArchived = false;
       notifyListeners();
@@ -774,8 +789,8 @@ class ChatState extends ChangeNotifier
     final userText = trimmed.isNotEmpty
         ? trimmed
         : hasFiles
-        ? (hasImages ? '[图片与附件]' : '[附件]')
-        : '[图片]';
+        ? (hasImages ? L10n.tr('chatui.s50') : L10n.tr('chatui.s51'))
+        : L10n.tr('chatui.s52');
     messages = [...messages, ChatMessage(role: 'user', text: userText)];
     // 收起时机 = 下次有新消息时：发送即收起（verbose 档永不自动收起）。
     collapseOnNewInput();
@@ -839,7 +854,7 @@ class ChatState extends ChangeNotifier
       if (hasFiles) {
         final uploadSid = sessionId ?? await ensureSessionOpen();
         if (uploadSid == null || uploadSid.isEmpty) {
-          throw RequestException('NO_SESSION', '附件需要先有会话，请重试');
+          throw RequestException('NO_SESSION', L10n.tr('chatui.s53'));
         }
         for (final file in textFiles) {
           final receiptId = await uploadAttachmentWs(
@@ -861,7 +876,8 @@ class ChatState extends ChangeNotifier
       final inlineImages = <PromptPart>[];
       if (hasImages) {
         final uploadSid = sessionId ?? await ensureSessionOpen();
-        final usable = uploadSid != null &&
+        final usable =
+            uploadSid != null &&
             uploadSid.isNotEmpty &&
             _gateway.imageBinaryEnabled;
         for (final part in imageParts) {
@@ -915,7 +931,7 @@ class ChatState extends ChangeNotifier
         }
         final restSid = sessionId ?? await ensureSessionOpen();
         if (restSid == null || restSid.isEmpty) {
-          throw RequestException('NO_SESSION', '大消息需要先有会话，请重试');
+          throw RequestException('NO_SESSION', L10n.tr('chatui.s54'));
         }
         DshLog.w('ui send via REST sid=$restSid frame=$frameBytes');
         await gatewaySendMessage(
@@ -969,13 +985,9 @@ class ChatState extends ChangeNotifier
       DshLog.w('ui send FAIL ${e.code} ${e.message}');
       streaming = false;
       reportError(
-        '发送失败',
+        L10n.tr('chatui.s55'),
         e,
-        retry: () => send(
-          text,
-          imageParts: imageParts,
-          textFiles: textFiles,
-        ),
+        retry: () => send(text, imageParts: imageParts, textFiles: textFiles),
       );
       notifyListeners();
     }
@@ -993,7 +1005,7 @@ class ChatState extends ChangeNotifier
       ]);
     } on RequestException catch (e) {
       reportError(
-        '提交回答失败',
+        L10n.tr('chatui.s17'),
         e,
         retry: () => _answerSingleQuestion(question, text),
       );
@@ -1015,7 +1027,7 @@ class ChatState extends ChangeNotifier
       await _gateway.cancelTurn(id);
       await reloadHistory();
     } on RequestException catch (e) {
-      reportError('停止失败', e, retry: () => cancelTurn());
+      reportError(L10n.tr('chatui.s56'), e, retry: () => cancelTurn());
       notifyListeners();
     }
   }
@@ -1056,7 +1068,7 @@ class ChatState extends ChangeNotifier
       }
     } on RequestException catch (e) {
       DshLog.w('ui ensure-session FAIL ${e.code}');
-      reportError('建立会话失败', e, retry: () => ensureSessionOpen());
+      reportError(L10n.tr('chatui.s57'), e, retry: () => ensureSessionOpen());
       notifyListeners();
       return null;
     }
@@ -1094,7 +1106,7 @@ class ChatState extends ChangeNotifier
       await loadSessions();
       await openSessionById(forked);
     } on RequestException catch (e) {
-      reportError('分叉失败', e, retry: () => forkAt(seq));
+      reportError(L10n.tr('chatui.s58'), e, retry: () => forkAt(seq));
       notifyListeners();
     }
   }
@@ -1164,7 +1176,10 @@ class ChatState extends ChangeNotifier
       // 正文必是同一个 seq。放宽到 `>=` 会在「这页只截到后面的消息」时把
       // 仍在屏上的正文误判为已接住而摘掉——正是要避免的丢失。
       final settled = messages.any(
-        (m) => m.role == 'assistant' && m.seq == seg.seq && m.text.trim().isNotEmpty,
+        (m) =>
+            m.role == 'assistant' &&
+            m.seq == seg.seq &&
+            m.text.trim().isNotEmpty,
       );
       if (!settled) break;
       dropped = seg.textEnd;
@@ -1220,7 +1235,10 @@ class ChatState extends ChangeNotifier
       prevReasoningEnd = seg.reasoningEnd;
       if (text.trim().isEmpty && reasoning.trim().isEmpty) continue;
       final exists = messages.any(
-        (m) => m.role == 'assistant' && m.seq == seg.seq && m.text.trim().isNotEmpty,
+        (m) =>
+            m.role == 'assistant' &&
+            m.seq == seg.seq &&
+            m.text.trim().isNotEmpty,
       );
       if (exists) continue;
       added.add(
@@ -1313,7 +1331,7 @@ class ChatState extends ChangeNotifier
   void _onGatewayState(GatewayState s) {
     if (s == GatewayState.authFailed) {
       // 4001 吊销 / 令牌失效：只有重新配对能恢复，别让用户干等重连。
-      lastError = '连接鉴权失败：设备可能已被吊销，请重新配对';
+      lastError = L10n.tr('chatui.s59');
     }
     if (s == GatewayState.ready) {
       // 断线重连成功：重拉会话与当前历史（resync 兜底）。
@@ -1347,7 +1365,9 @@ class ChatState extends ChangeNotifier
     final updated = sessions[i].withUpdatedAt(
       DateTime.now().millisecondsSinceEpoch,
     );
-    final next = [...sessions]..removeAt(i)..insert(0, updated);
+    final next = [...sessions]
+      ..removeAt(i)
+      ..insert(0, updated);
     sessions = next;
     notifyListeners();
   }

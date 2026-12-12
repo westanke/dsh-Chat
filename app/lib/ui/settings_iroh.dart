@@ -17,12 +17,12 @@ class _IrohSection extends StatelessWidget {
     final c = colors;
     return _Section(
       colors: c,
-      title: 'iroh 隧道（实验性）',
+      title: L10n.tr('settings.s60'),
       children: [
         _SwitchRow(
           colors: c,
-          title: '启用 iroh 隧道',
-          description: '局域网/公网地址都连不上时，再用 iroh 隧道兜底；地址能连就只走地址。',
+          title: L10n.tr('settings.s61'),
+          description: L10n.tr('settings.s62'),
           value: appSettings.irohEnabled,
           onChanged: (v) {
             appSettings.setIrohEnabled(v);
@@ -33,8 +33,11 @@ class _IrohSection extends StatelessWidget {
         _ActionRow(
           colors: c,
           icon: Icons.router_outlined,
-          title: '中继',
-          subtitle: _relayLabel(appSettings.irohRelayMode, appSettings.irohRelayUrl),
+          title: L10n.tr('settings.s63'),
+          subtitle: _relayLabel(
+            appSettings.irohRelayMode,
+            appSettings.irohRelayUrl,
+          ),
           onTap: () => _editRelay(context),
         ),
         Padding(
@@ -43,9 +46,9 @@ class _IrohSection extends StatelessWidget {
             vertical: DsSpacing.settingsCardPadV,
           ),
           child: Text(
-            'iroh 只在配置码带 ticket 时可用（桥开启并已拿到 ticket）。'
-            '局域网能直连时不走隧道，它只作兜底。'
-            '自建中继必须是 https 地址；数据经中继时中继能看到流量元信息。',
+            L10n.tr('settings.s64') +
+                L10n.tr('settings.s65') +
+                L10n.tr('settings.s66'),
             style: DsTypography.caption.copyWith(color: c.labelTertiary),
           ),
         ),
@@ -56,11 +59,13 @@ class _IrohSection extends StatelessWidget {
   static String _relayLabel(String mode, String url) {
     switch (mode) {
       case 'custom':
-        return url.isEmpty ? '自建（未填地址）' : '自建 $url';
+        return url.isEmpty
+            ? L10n.tr('settings.s67')
+            : L10n.tr('settings.s68', {'url': url});
       case 'off':
-        return '不用中继（只走直连）';
+        return L10n.tr('settings.s69');
       default:
-        return '公共中继（海外节点）';
+        return L10n.tr('settings.s70');
     }
   }
 
@@ -68,19 +73,19 @@ class _IrohSection extends StatelessWidget {
     final choice = await showDialog<String>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        title: const Text('iroh 中继'),
+        title: Text(L10n.tr('settings.s71')),
         children: [
           SimpleDialogOption(
             onPressed: () => Navigator.pop(ctx, 'ap'),
-            child: const Text('公共中继（默认，海外节点）'),
+            child: Text(L10n.tr('settings.s72')),
           ),
           SimpleDialogOption(
             onPressed: () => Navigator.pop(ctx, 'off'),
-            child: const Text('不用中继（只直连）'),
+            child: Text(L10n.tr('settings.s73')),
           ),
           SimpleDialogOption(
             onPressed: () => Navigator.pop(ctx, 'custom'),
-            child: const Text('自建中继（填 https 地址）'),
+            child: Text(L10n.tr('settings.s74')),
           ),
         ],
       ),
@@ -95,7 +100,7 @@ class _IrohSection extends StatelessWidget {
     final url = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('自建中继地址'),
+        title: Text(L10n.tr('settings.s75')),
         content: TextField(
           controller: controller,
           autofocus: true,
@@ -107,11 +112,11 @@ class _IrohSection extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('取消'),
+            child: Text(L10n.tr('settings.s76')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text('保存'),
+            child: Text(L10n.tr('settings.s77')),
           ),
         ],
       ),
@@ -119,9 +124,8 @@ class _IrohSection extends StatelessWidget {
     if (url == null) return;
     if (!validIrohRelayUrl(url)) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('自建中继必须是 https 地址')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(L10n.tr('settings.s78'))));
       return;
     }
     appSettings.setIrohRelay('custom', url);

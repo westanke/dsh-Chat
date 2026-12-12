@@ -9,6 +9,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../design/l10n.dart';
 import '../bridge/workspace_changes.dart';
 import '../design/tokens.dart';
 import 'code_diff.dart';
@@ -62,11 +63,10 @@ class _ChatDiffPageState extends State<ChatDiffPage> {
   int get _removed => _sum((f) => f.removed);
 
   /// 对每个文件取当前值后求和（Header 的 +N −N 要跟着懒加载更新）。
-  int _sum(int Function(FileChange) pick) =>
-      List.generate(widget.files.length, _fileAt).fold(
-        0,
-        (sum, f) => sum + pick(f),
-      );
+  int _sum(int Function(FileChange) pick) => List.generate(
+    widget.files.length,
+    _fileAt,
+  ).fold(0, (sum, f) => sum + pick(f));
 
   @override
   void initState() {
@@ -124,8 +124,8 @@ class _ChatDiffPageState extends State<ChatDiffPage> {
   void _copyPath() {
     Clipboard.setData(ClipboardData(text: _fileAt(_index).path));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('已复制路径'),
+      SnackBar(
+        content: Text(L10n.tr('chatui.s78')),
         duration: Duration(milliseconds: 1200),
       ),
     );
@@ -140,7 +140,7 @@ class _ChatDiffPageState extends State<ChatDiffPage> {
           IconButton(
             onPressed: () => Navigator.of(context).maybePop(),
             icon: Icon(Icons.arrow_back, color: colors.labelPrimary),
-            tooltip: '返回',
+            tooltip: L10n.tr('chatui.s79'),
           ),
           Expanded(
             child: Column(
@@ -148,11 +148,15 @@ class _ChatDiffPageState extends State<ChatDiffPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  '本轮改动',
+                  L10n.tr('chatui.s80'),
                   style: DsTypography.h4.copyWith(color: colors.labelPrimary),
                 ),
                 Text(
-                  '${widget.files.length} 个文件  +$_added −$_removed',
+                  L10n.tr('chatui.s81', {
+                    'count': widget.files.length,
+                    'added': _added,
+                    'removed': _removed,
+                  }),
                   style: DsTypography.small.copyWith(
                     color: colors.labelTertiary,
                   ),
@@ -163,7 +167,7 @@ class _ChatDiffPageState extends State<ChatDiffPage> {
           IconButton(
             onPressed: _copyPath,
             icon: Icon(Icons.link, color: colors.labelSecondary),
-            tooltip: '复制路径',
+            tooltip: L10n.tr('chatui.s82'),
           ),
         ],
       ),
@@ -176,10 +180,10 @@ class _ChatDiffPageState extends State<ChatDiffPage> {
     final hasLineNo = hasWorkspaceLineNumbers(file);
     final placeholder = workspacePlaceholderOf(file);
     final meta = placeholder != null
-        ? '不展示差异'
+        ? L10n.tr('chatui.s68')
         : hasLineNo
-        ? '真实行号'
-        : '修改 ${file.edits} 次  行号未知';
+        ? L10n.tr('chatui.s83')
+        : L10n.tr('chatui.s84', {'count': file.edits});
     final waiting = _loading.contains(i);
     final error = _failed[i];
     return ListView(
@@ -228,7 +232,7 @@ class _ChatDiffPageState extends State<ChatDiffPage> {
           TextButton(
             onPressed: retry,
             child: Text(
-              '重试',
+              L10n.tr('chatui.s85'),
               style: DsTypography.smallStrong.copyWith(color: colors.brand),
             ),
           ),
@@ -407,7 +411,9 @@ class _Hunks extends StatelessWidget {
       children: [
         for (final hunk in file.hunks) ...[
           Text(
-            showLineNo ? '第 ${hunk.index} 段差异' : '第 ${hunk.index} 次修改',
+            showLineNo
+                ? L10n.tr('chatui.s86', {'index': hunk.index})
+                : L10n.tr('chatui.s87', {'index': hunk.index}),
             style: DsTypography.smallStrong.copyWith(
               color: colors.labelSecondary,
             ),
@@ -422,9 +428,7 @@ class _Hunks extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final line in hunk.lines) _row(line),
-              ],
+              children: [for (final line in hunk.lines) _row(line)],
             ),
           ),
           const SizedBox(height: 16),

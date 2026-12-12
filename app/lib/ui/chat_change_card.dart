@@ -10,6 +10,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../design/l10n.dart';
 import '../design/tokens.dart';
 import 'chat_diff_page.dart';
 import 'turn_changes.dart';
@@ -108,15 +109,11 @@ class _ChangeCardState extends State<ChangeCard> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Row(
               children: [
-                Icon(
-                  Icons.edit_note,
-                  size: 18,
-                  color: colors.labelSecondary,
-                ),
+                Icon(Icons.edit_note, size: 18, color: colors.labelSecondary),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '改动了 ${files.length} 个文件',
+                    L10n.tr('chatui.s65', {'count': files.length}),
                     style: DsTypography.smallStrong.copyWith(
                       color: colors.labelPrimary,
                     ),
@@ -166,7 +163,7 @@ class _ChangeCardState extends State<ChangeCard> {
                 child: Row(
                   children: [
                     Text(
-                      '查看改动',
+                      L10n.tr('chatui.s66'),
                       style: DsTypography.smallStrong.copyWith(
                         color: colors.brand,
                       ),
@@ -174,7 +171,7 @@ class _ChangeCardState extends State<ChangeCard> {
                     const Spacer(),
                     if (hidden > 0)
                       Text(
-                        '还有 $hidden 个文件',
+                        L10n.tr('chatui.s67', {'count': hidden}),
                         style: DsTypography.small.copyWith(
                           color: colors.labelTertiary,
                         ),
@@ -250,10 +247,8 @@ class _FileRow extends StatelessWidget {
             const SizedBox(width: 8),
             if (placeholder != null)
               Text(
-                '不展示差异',
-                style: DsTypography.small.copyWith(
-                  color: colors.labelTertiary,
-                ),
+                L10n.tr('chatui.s68'),
+                style: DsTypography.small.copyWith(color: colors.labelTertiary),
               )
             else ...[
               Text(

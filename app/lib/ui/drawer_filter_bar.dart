@@ -8,18 +8,19 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 
 /// 抽屉列表的状态筛选档位。
 enum DrawerFilter {
-  all('全部'),
-  running('运行中'),
-  pending('待确认'),
-  unread('未读');
+  all('sessions.s150'),
+  running('sessions.s151'),
+  pending('sessions.s152'),
+  unread('sessions.s153');
 
-  const DrawerFilter(this.label);
+  const DrawerFilter(this.labelKey);
 
-  /// 胶囊上的中文。
-  final String label;
+  /// 胶囊文案的 l10n 键（enum 常量必须是编译期常量，不能直接存译文）。
+  final String labelKey;
 }
 
 class DrawerFilterBar extends StatelessWidget {
@@ -51,15 +52,16 @@ class DrawerFilterBar extends StatelessWidget {
   final VoidCallback onScopeTap;
 
   int _countOf(DrawerFilter f) => switch (f) {
-        DrawerFilter.all => 0,
-        DrawerFilter.running => runningCount,
-        DrawerFilter.pending => pendingCount,
-        DrawerFilter.unread => unreadCount,
-      };
+    DrawerFilter.all => 0,
+    DrawerFilter.running => runningCount,
+    DrawerFilter.pending => pendingCount,
+    DrawerFilter.unread => unreadCount,
+  };
 
   String _labelOf(DrawerFilter f) {
     final n = _countOf(f);
-    return n > 0 ? '${f.label} $n' : f.label;
+    final label = L10n.tr(f.labelKey);
+    return n > 0 ? '$label $n' : label;
   }
 
   @override

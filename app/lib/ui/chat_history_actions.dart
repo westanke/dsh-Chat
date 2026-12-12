@@ -6,6 +6,7 @@
 /// 与 gateway getter），chat_state.dart 里保留同名薄转发，UI 调用点不动。
 library;
 
+import '../design/l10n.dart';
 import '../bridge/dlog.dart';
 import '../bridge/gateway.dart'; // RequestException / HistoryPage
 import '../bridge/models.dart';
@@ -253,7 +254,7 @@ Future<void> reloadChatHistory(ChatState state) async {
     // 重连后重拉成功 → 把上一次的「加载历史失败」红条撤掉。
     // （2026-11-21 工单 1：此前成功路径不清 lastError，重连后红条一直挂着，
     // 用户看到的就是「连接正常却提示加载历史失败」。）
-    if (state.lastError?.startsWith('加载历史失败') ?? false) {
+    if (state.lastError?.startsWith(L10n.tr('chatui.s26')) ?? false) {
       state.lastError = null;
     }
     // 已 committed 的流式正文：历史里真有这条才把它的前缀摘掉。没拿到
@@ -270,7 +271,11 @@ Future<void> reloadChatHistory(ChatState state) async {
       DshLog.w('ui history deferred (disconnected): ${e.message}');
       return;
     }
-    state.reportError('加载历史失败', e, retry: () => reloadChatHistory(state));
+    state.reportError(
+      L10n.tr('chatui.s26'),
+      e,
+      retry: () => reloadChatHistory(state),
+    );
     state.notifyUi();
   }
 }
@@ -356,7 +361,11 @@ Future<void> loadOlderMessages(ChatState state) async {
     state.notifyUi();
   } on RequestException catch (e) {
     if (requestId != state.historyRequestId || id != state.sessionId) return;
-    state.reportError('加载更早消息失败', e, retry: () => loadOlderMessages(state));
+    state.reportError(
+      L10n.tr('chatui.s27'),
+      e,
+      retry: () => loadOlderMessages(state),
+    );
     state.notifyUi();
   } finally {
     state.loadingOlder = false;

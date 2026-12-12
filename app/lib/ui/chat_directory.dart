@@ -7,6 +7,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../design/l10n.dart';
 import '../bridge/models.dart';
 import '../design/tokens.dart';
 import 'chat_rows.dart';
@@ -51,10 +52,10 @@ class ChatDirectoryEntry {
   /// 该轮首行在行序列里的下标（跳转锚点，见 `ChatList` 里的行跳转）。
   final int rowIndex;
 
-
   /// 该行的稳定主键（`ChatRow.key`）：目录面板开着的时候行序列可能变（流式
   /// 追加、整轮折起），按下标跳会指到别的行上去，所以跳转认这个。
   final String rowKey;
+
   /// 第几轮，从 1 起。
   final int turn;
 
@@ -114,9 +115,13 @@ String chatDirectorySummary({
 }) {
   final collapsed = text.replaceAll(RegExp(r'\s+'), ' ').trim();
   if (collapsed.isEmpty) {
-    return images > 0 ? '［图片 ×$images］' : '（空消息）';
+    return images > 0
+        ? L10n.tr('chatui.s8', {'count': images})
+        : L10n.tr('chatui.s9');
   }
-  return collapsed.length <= max ? collapsed : '${collapsed.substring(0, max)}…';
+  return collapsed.length <= max
+      ? collapsed
+      : '${collapsed.substring(0, max)}…';
 }
 
 /// 目录里的时间：当天只写时:分，跨天补上月-日。
@@ -146,13 +151,11 @@ Future<String?> showChatDirectory(
     constraints: modalSheetConstraints(context),
     backgroundColor: colors.bgLayer1,
     isScrollControlled: true,
-    builder: (_) => ChatDirectorySheet(
-      colors: colors,
-      feed: feed,
-      onScan: onScan,
-    ),
+    builder: (_) =>
+        ChatDirectorySheet(colors: colors, feed: feed, onScan: onScan),
   );
 }
+
 /// 目录面板本体：标题行 + 可滚的轮次列表（订阅 feed 原地刷新）。
 class ChatDirectorySheet extends StatefulWidget {
   const ChatDirectorySheet({
@@ -232,14 +235,14 @@ class _ChatDirectorySheetState extends State<ChatDirectorySheet> {
                   child: Row(
                     children: [
                       Text(
-                        '正文目录',
+                        L10n.tr('chatui.s10'),
                         style: DsTypography.h4.copyWith(color: c.labelPrimary),
                       ),
                       const Spacer(),
                       Text(
                         view.full
-                            ? '共 ${entries.length} 轮'
-                            : '已加载 ${entries.length} 轮',
+                            ? L10n.tr('chatui.s11', {'count': entries.length})
+                            : L10n.tr('chatui.s12', {'count': entries.length}),
                         style: DsTypography.caption.copyWith(
                           color: c.labelTertiary,
                         ),
@@ -287,6 +290,7 @@ class _ChatDirectorySheetState extends State<ChatDirectorySheet> {
     );
   }
 }
+
 /// 目录里的一行：轮次序号 + 提问摘要 + 时间。
 class _DirectoryTile extends StatelessWidget {
   const _DirectoryTile({
@@ -339,9 +343,7 @@ class _DirectoryTile extends StatelessWidget {
                       entry.preview,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: DsTypography.small.copyWith(
-                        color: c.labelPrimary,
-                      ),
+                      style: DsTypography.small.copyWith(color: c.labelPrimary),
                     ),
                     if (clock.isNotEmpty)
                       Text(
@@ -356,7 +358,9 @@ class _DirectoryTile extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(left: DsSpacing.chipIconGap),
                 child: Text(
-                  entry.fromServer ? '服务端' : '本地',
+                  entry.fromServer
+                      ? L10n.tr('chatui.s13')
+                      : L10n.tr('chatui.s14'),
                   style: DsTypography.caption.copyWith(color: c.labelTertiary),
                 ),
               ),
@@ -414,7 +418,7 @@ class _DirectoryScanTile extends StatelessWidget {
                 ),
               const SizedBox(width: DsSpacing.composerKeyGap),
               Text(
-                scanning ? '正在读取全部轮次…' : '读取全部轮次（服务端）',
+                scanning ? L10n.tr('chatui.s15') : L10n.tr('chatui.s16'),
                 style: DsTypography.small.copyWith(color: c.labelTertiary),
               ),
             ],
@@ -437,7 +441,7 @@ class ChatDirectoryHandle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: '正文目录',
+      label: L10n.tr('chatui.s10'),
       button: true,
       child: Container(
         width: DsSpacing.chatDirectoryStripWidth,

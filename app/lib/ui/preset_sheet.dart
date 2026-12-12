@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../bridge/gateway.dart';
 import '../design/tokens.dart';
+import '../design/l10n.dart';
 import 'window_class.dart';
 
 /// 弹出模式选择面板。返回用户选中的预设；取消返回 null。
@@ -43,7 +44,7 @@ Future<GatewayAgentPreset?> showPresetSheet(
             Padding(
               padding: const EdgeInsets.all(DsSpacing.settingsCardPadH),
               child: Text(
-                '选择模式',
+                L10n.tr('ui-misc.s197'),
                 style: DsTypography.baseStrong.copyWith(
                   color: colors.labelPrimary,
                 ),
