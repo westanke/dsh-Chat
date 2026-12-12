@@ -221,44 +221,61 @@ class _ComposerBarState extends State<_ComposerBar>
   /// 收起态由 [_ComposerRows] 整行隐藏；`Spacer` 保证没有左侧内容时右侧键
   /// 仍贴边。图片区用 `Expanded + 横向滚动`，多图/长文件名不会撑破输入条。
   Widget _footer(DsColors c, bool overflows) {
-    return Row(
-      children: [
-        // 模型 chip：固定上限宽度，绝不参与 flex 分配——否则多图和窄屏时
-        // 会挤走右侧按钮（工单 2 回归）。
-        if (widget.onPickModel != null)
-          ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: DsSpacing.composerModelChipMaxWidth,
-            ),
-            child: ComposerModelChip(
-              colors: c,
-              modelLabel: widget.modelLabel,
-              enabled: widget.enabled,
-              onTap: widget.onPickModel!,
-            ),
+    // 第二行可用宽由 [_RenderComposerRows] 扣掉左右键后给出，窄屏（346dp）
+    // 且右侧多出「定时」键时只剩 ~118dp：模型 chip 若仍按 140 上限铺开，
+    // 这一行就会溢出 18px（2026-12-12 真机截图里的 OVERFLOWED BY 18 PIXELS）。
+    // 所以按实际可用宽再收一次：永远给右侧出口键留位。
+    return LayoutBuilder(
+      builder: (context, box) {
+        final exitWidth = overflows ? _exitKeyWidth : 0.0;
+        final chipMax = math.max(
+          0.0,
+          math.min(
+            DsSpacing.composerModelChipMaxWidth,
+            box.maxWidth - exitWidth,
           ),
-        // 待发送图片画在输入条上方的缩略图带里（`composer_images.dart`），
-        // 第二行只剩模型 chip 与右侧按钮，中间永远是一个撑开的 Spacer。
-        const Spacer(),
-        // 输入超过可见行数：给一个明确出口，长文可以进全屏编辑。
-        if (overflows)
-          Padding(
-            padding: const EdgeInsets.only(right: 2),
-            child: Tooltip(
-              message: L10n.tr('composer.s52'),
-              child: _RoundIconButton(
-                colors: c,
-                filled: false,
-                quietFill: true,
-                icon: Icons.open_in_full,
-                iconSize: 18,
-                onPressed: _openLongEditor,
+        );
+        return Row(
+          children: [
+            // 模型 chip：固定上限宽度，绝不参与 flex 分配——否则多图和窄屏时
+            // 会挤走右侧按钮（工单 2 回归）。
+            if (widget.onPickModel != null)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: chipMax),
+                child: ComposerModelChip(
+                  colors: c,
+                  modelLabel: widget.modelLabel,
+                  enabled: widget.enabled,
+                  onTap: widget.onPickModel!,
+                ),
               ),
-            ),
-          ),
-      ],
+            // 待发送图片画在输入条上方的缩略图带里（`composer_images.dart`），
+            // 第二行只剩模型 chip 与右侧按钮，中间永远是一个撑开的 Spacer。
+            const Spacer(),
+            // 输入超过可见行数：给一个明确出口，长文可以进全屏编辑。
+            if (overflows)
+              Padding(
+                padding: const EdgeInsets.only(right: 2),
+                child: Tooltip(
+                  message: L10n.tr('composer.s52'),
+                  child: _RoundIconButton(
+                    colors: c,
+                    filled: false,
+                    quietFill: true,
+                    icon: Icons.open_in_full,
+                    iconSize: 18,
+                    onPressed: _openLongEditor,
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
+
+  /// 展开出口键占的宽（圆键 36 + 右侧 2dp 留白），给 chip 收窄时留位。
+  static const double _exitKeyWidth = DsSpacing.composerKeySize + 2;
 
   /// 话筒状态回调：录音/转写提示语进 hint，触发输入条重建。
   void _onSpeechStatus(String? status) {

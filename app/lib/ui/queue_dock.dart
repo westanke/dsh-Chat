@@ -222,18 +222,54 @@ Future<String?> _editQueuedText(
   BuildContext context,
   QueueEntry entry,
   DsColors colors,
-) async {
-  final controller = TextEditingController(text: entry.text);
-  final result = await showDialog<String>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
+) => showDialog<String>(
+  context: context,
+  builder: (_) => _QueuedTextDialog(entry: entry, colors: colors),
+);
+
+/// 改写排队消息的对话框：**控制器由对话框自己持有**。
+///
+/// 2026-12-12 修：原来在 `showDialog` 返回后立刻 `controller.dispose()`。
+/// 那个 future 在 `Navigator.pop` 的**同一次调用里**就完成了，而此时弹窗还在
+/// 退场动画中：键盘收起会改 `MediaQuery.viewInsets`，弹窗里的 `TextField`
+/// 再 rebuild 一次 → `InputDecorator` 的 `AnimatedBuilder` 去
+/// `addListener` → 撞上
+/// `A TextEditingController was used after being disposed`。
+/// 真机（鸿蒙）现场直接升级成整屏红块（`Overlay` 里 `_dependents.isEmpty`
+/// 断言），随后 App 被重启。
+/// 同一坑在 `file_ops_sheet.dart` 的 `_RenameDialog` 上 2026-12-03 已经踩过一次。
+class _QueuedTextDialog extends StatefulWidget {
+  const _QueuedTextDialog({required this.entry, required this.colors});
+
+  final QueueEntry entry;
+  final DsColors colors;
+
+  @override
+  State<_QueuedTextDialog> createState() => _QueuedTextDialogState();
+}
+
+class _QueuedTextDialogState extends State<_QueuedTextDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.entry.text,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = widget.colors;
+    return AlertDialog(
       backgroundColor: colors.bgLayer1,
       title: Text(
         L10n.tr('ui-misc.s192'),
         style: DsTypography.baseStrong.copyWith(color: colors.labelPrimary),
       ),
       content: TextField(
-        controller: controller,
+        controller: _controller,
         minLines: 2,
         maxLines: 6,
         autofocus: true,
@@ -245,20 +281,18 @@ Future<String?> _editQueuedText(
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
+          onPressed: () => Navigator.pop(context),
           child: Text(L10n.tr('ui-misc.s83')),
         ),
         TextButton(
           onPressed: () {
-            final text = controller.text.trim();
+            final text = _controller.text.trim();
             if (text.isEmpty) return;
-            Navigator.pop(dialogContext, text);
+            Navigator.pop(context, text);
           },
           child: Text(L10n.tr('ui-misc.s102')),
         ),
       ],
-    ),
-  );
-  controller.dispose();
-  return result;
+    );
+  }
 }

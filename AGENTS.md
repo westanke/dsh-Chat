@@ -462,6 +462,78 @@ CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工�
   跑完用 `git log --all --find-object=<旧blob>` 与 `git cat-file -e <旧blob>` 双查是否真的没了；
   fork 网络里旧对象仍可能被他人 fork 保留，只能删掉自仓引用、无法回收别人的。
 
+- `展开思考 + 流式追加时布局期 setState` —— 2026-12-12 用户报「思考中展开全文、上下滑，正文整块变灰」。
+  上游 asulada/dsh-Chat `496c202` 的探针复现出两处框架违规（本仓同一份代码，已照修）：
+  ① `_ChatListState._onScrollNotification` 在内容尺寸变化引发的 `beginActivity` 里直接 `setState`
+  → `Build scheduled during frame`（`ScrollStartNotification` 不只手势会发，布局阶段也会）；
+  ② `StickyCollapseState.unregisterStickyBlock` 被 `StickyHeader.dispose()`/`didUpdateWidget` 调到，
+  树还锁着就 `notifyListeners` → `setState called when widget tree was locked`。
+  口径：列表侧统一走 `_markListDirty()`（`SchedulerPhase.persistentCallbacks` 期间转 `addPostFrameCallback`），
+  粘性注销的通知也推到帧末。**注意两条都是 `assert` 里的检查**：debug 才抛，release 编译掉——
+  所以它们能解释 debug 下的红框/日志噪音，**不能解释 release 包里的 `#C4C4C4` 灰块**
+  （灰块另见 `调查报告-偶发灰块-20261212.md`，release 版 `RenderErrorBox` + 异常被吞）。
+  回归用例 `app/test/thinking_expand_scroll_test.dart`（还原 ① 即红）。
+
+- `用户发出去的附件要回显（2026-12-12）` —— 用户口径三连：「我发出去文件了，我自己看不到；
+  学上游的时间戳，但只加在我发的消息里；取消你回复消息后面的重试」。
+  ① 附件：历史里用户消息 content 带 `{type:'file', attachment:{attachmentId:'sha256:<hex>', name, bytes}}`。
+  旧 `bridge/content.dart` 的 `ContentParts.from` 只认 text/image/media，**file 块被整个跳过**；
+  且 `bridge/history_page.dart` 用户消息入列条件只看 text/images → 纯文件消息连气泡都没有。
+  口径：`ContentFileRef` + `ContentParts.files`（封顶 `maxAttachmentsPerMessage=4`）；
+  入列条件加 `parts.files.isNotEmpty`；气泡里画 `ui/message_attachment.dart` 的 `DsAttachmentCard`
+  （图标 + 名字 + 大小，只画引用不下载）；本地乐观气泡也挂 `attachments`（`chat_state.send`），
+  纯图/纯附件不再塞 `[附件]` 占位文案（那会让人以为发失败）。回归 `app/test/user_attachment_test.dart`。
+  ② 时间：`ui/message_time.dart` 的 `messageTimeLabel` 三档（同日 `HH:mm` / `昨天 HH:mm` /
+  同年 `M月d日 HH:mm`，跨年补年份，未来时间按今天）；**只挂用户消息**（`!message.isUser` 直接返回 body），
+  数据用已有的 `startedAt`（本地回声发出时补 `DateTime.now()`）。回归 `app/test/message_time_test.dart`。
+  ③ 助手操作条右侧的「重新生成」图标已删（`ui/message_actions.dart` 的 `onRegenerate` 一并摘除，
+  失败重试仍在错误条），`quote_preview_test.dart` 守着 `find.byTooltip('重新生成') findsNothing`。
+  ④ 顺带修输入条 footer 溢出（真机 `OVERFLOWED BY 18 PIXELS`）：`composer_bar.dart` 的 `_footer`
+  套 `LayoutBuilder`，chip 上限收到 `min(composerModelChipMaxWidth, box.maxWidth - 出口键宽)` ——
+  346dp 屏且右侧多出「定时」键时 footer 只剩 ~118dp，140 的固定上限必然溢出。
+
+- `偶发灰块真因：目录跳转把行的 GlobalKey 跨 sliver 搬迁` ——（2026-12-12 21:55/21:56 真机日志定死，
+  报告 §12）聊天页正文是**上下两段 `SliverList`**（`center: _centerKey`，`_split` 前后反向/正向生长），
+  而每行曾挂一个 `GlobalKey`（`chat_list.dart` 的 `_rowKeys`，供目录跳转量位置）。`_jumpToRow` 一 `jumpTo`，
+  同一行就会从一段挪到另一段；框架搬 GlobalKey 时旧 sliver 这一帧没重建 → `finalizeTree` 报
+  `Duplicate GlobalKey detected in widget tree`（真机上一次撞 1 把、一次撞 4 把），
+  被搬的元素进 `failed` 状态，**那一块就画不出来**：release 是 `#C4C4C4` 灰块，debug 是「渲染出错」红块；
+  紧接着 `_jumpToRow` 再对 failed 元素 `findRenderObject()` 抛 `Cannot get renderObject of inactive element`。
+  口径：**行上不许挂 GlobalKey**，只用 `ValueKey<String>(row.key)`；要「量得到」某一行就按需遍历元素树
+  （`_mountedRows()` 从 `_stackKey` 往下收 `KeyedSubtree`+`ValueKey`，停用元素 try/catch 跳过），
+  `_jumpToRow`/`_nearestBuiltIndex` 都走它。同类坑：任何跨 sliver 会换父的 widget 都别用 GlobalKey。
+
+- `偶发灰块（数据侧）：行 key 撞车` —— 2026-12-12 真机（鸿蒙 + 安卓同现）：
+  聊天页某块内容偶发变灰（release `#C4C4C4`，debug 是带「渲染出错」文字的红块），滑一下/重开恢复，
+  重开还不好只能重启。日志里的**第一条**异常是
+  `Duplicate GlobalKey detected in widget tree.`（`while finalizing the widget tree`），
+  之后每帧撞 `_InactiveElements.remove … '_elements.contains(element)'` 与
+  `Cannot get renderObject of inactive element`。
+  机制：`ChatList` 用**行级 GlobalKey** 做目录跳转（`chat_list.dart` 的 `_rowKeys.putIfAbsent(row.key, GlobalKey.new)`），
+  而行 key 由 anchor 拼出来（`'ch$anchorSeq'` / `'ar$anchorSeq'` / `'te${turn.start}'`）；
+  过渡期「本地回声 + 历史快照」里同一条 user 消息出现两份（同 seq）→ `turnsOf` 切出两个 anchor 相同的轮
+  → 两张卡同 key → 同一个 GlobalKey 挂到两处 → 元素停用登记错乱 → 那块画不出来。
+  口径（两层）：
+  ① `ui/chat_rows.dart` 的 `deriveRows` 末尾必须过 `_dedupe(rows)`（保首条 + `DshLog.w`），
+  `ui/chat_list.dart` 建 `_index` 后核对 `_index.length == rows.length` 否则打日志——**新增行类型必须带唯一 key**，
+  别用「轮起始 seq」这类可能重复的锚点之外再拼一份；
+  ② `bridge/error_capture.dart` 的 `summarize()` 记**前 8 行**（`maxLoggedLines`），
+  不能只记首行：`FlutterError` 把关键现场放在 parts 里（Duplicate GlobalKey 会在后续行点名具体 key），
+  真机上就是靠这条才拿到唯一线索。
+  回归用例 `app/test/chat_duplicate_row_key_test.dart`（还原 `_dedupe` 即红）。
+
+- `file-upload-chunk-accepted 必须结算在途请求` —— 2026-12-12 真机（鸿蒙）：发**文本附件**一直失败，
+  界面 30s 后报 `发送失败：请求 file-upload-chunk 超时`，而设备日志里桥明明回了
+  `gw <- kind=file-upload-chunk-accepted rid=r141-…`（同一 rid）。
+  根因：这帧在桥的 `REQUEST_ID_ECHO_EXCLUDED` 里（注入层不覆盖），requestId 由 handler 自己写进 `data`；
+  客户端 `gateway._onFrame` 的该分支只把帧喂给 `FileFrameRouter` 就 `break`，**只有 `default` 才结算 `_pending`**
+  → `gateway.request('file-upload-chunk')` 永远等到超时、附件一个都发不出去。
+  口径：帧里带 `data.requestId` 的 kind（`file-upload-chunk-accepted`、`file-download-chunk` 一类）
+  除了喂归集器，必须再走 `_completeByRequestId(requestId, data)` 结算在途请求；
+  新增这类 kind 时先问一句「有没有人用 `request()` 等它」。
+  回归用例 `app/test/gateway_upload_test.dart` 的 `_uploadChunkAckTest()`（用 `debugExpect`/`debugIngestFrame` 钩子，
+  删掉那行调用即 1s 超时）。
+
 **鸿蒙真机验证（2026-12-10 实跑口径）**：
 
 - 签名：`HAP_KEYSTORE_PWD=dshchat2026 HAP_PROFILE_KIND=debug bash scripts/sign-hap.sh \`

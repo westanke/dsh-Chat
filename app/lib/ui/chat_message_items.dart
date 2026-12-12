@@ -23,6 +23,8 @@ import 'file_open.dart';
 import 'md_view.dart';
 import 'workspace_link.dart';
 import 'message_actions.dart';
+import 'message_attachment.dart';
+import 'message_time.dart';
 import 'process_group.dart';
 import 'work_steps.dart';
 
@@ -305,6 +307,14 @@ class MessageItem extends StatelessWidget {
                             fetcher: imageFetcher!,
                           ),
                         ),
+                      // 随消息发出的附件（粘贴长文 / 选中的文件）：历史里只带
+                      // 引用与名字，画成文件卡即可（2026-12-12「自己发的文件
+                      // 看不到」）。
+                      for (final ref in message.attachments)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: DsAttachmentCard(ref: ref, colors: colors),
+                        ),
                       // 排队中的消息：内核等本轮结束才落 user/message，界面先把
                       // 状态说清楚（运行中 + 排队模式 + 尚未落库的用户消息；对照
                       // dsh-go PendingPrompt.queued 的排队气泡）。
@@ -419,7 +429,6 @@ class MessageItem extends StatelessWidget {
                 sentAt: message.startedAt,
                 messageSeq: message.seq,
                 onQuote: message.seq >= 0 ? state.quoteFrom : null,
-                onRegenerate: () => state.regenerateAt(index),
                 // 只有已落库的消息才有服务端 seq；流式消息 seq=-1 不给入口。
                 // session-fork-v1 缺失时「从此消息分叉」也不给（fork 帧会 404）。
                 onFork:
@@ -433,7 +442,21 @@ class MessageItem extends StatelessWidget {
               ),
             ],
           );
-    return GestureDetector(onDoubleTap: () => _copyAll(context), child: bubble);
+    final body = GestureDetector(
+      onDoubleTap: () => _copyAll(context),
+      child: bubble,
+    );
+    // 时间戳只挂用户消息（2026-12-12 用户口径；助手回复下方不给）。
+    if (!message.isUser) return body;
+    final sentAt = message.startedAt;
+    if (message.streaming || sentAt == null) return body;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        body,
+        MessageTimeLabel(at: sentAt, colors: colors),
+      ],
+    );
   }
 }
 

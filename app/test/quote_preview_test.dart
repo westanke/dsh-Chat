@@ -216,7 +216,9 @@ void main() {
       expect(find.byTooltip('喜欢'), findsOneWidget);
       expect(find.byTooltip('朗读'), findsOneWidget);
       expect(find.byTooltip('分享'), findsOneWidget);
-      expect(find.byTooltip('重新生成'), findsOneWidget);
+      // 2026-12-12 用户口径：助手回复后面的「重新生成」图标已拿掉
+      // （失败重试改由错误条承担），这里守着「它不回来」。
+      expect(find.byTooltip('重新生成'), findsNothing);
       expect(find.byTooltip('引用'), findsOneWidget);
 
       await tester.tap(find.byTooltip('引用'));

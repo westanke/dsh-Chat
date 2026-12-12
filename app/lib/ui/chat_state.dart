@@ -786,12 +786,32 @@ class ChatState extends ChangeNotifier
     // 不再因 streaming 直接拒绝：运行中再发由「繁忙发送模式」决定语义
     // （对照 companion ComposerSendPolicy：queue 排队 / steer 插话）。
     lastError = null;
+    // 气泡文案：用户打了字就显示字；纯图/纯附件不塞占位文案 —— 图片与
+    // 附件卡自己就能说明「发了什么」（2026-12-12：占位 [附件] 让用户以为
+    // 文件没发出去）。两者都没有时仍兜一句，避免空气泡。
     final userText = trimmed.isNotEmpty
         ? trimmed
-        : hasFiles
-        ? (hasImages ? L10n.tr('chatui.s50') : L10n.tr('chatui.s51'))
+        : (hasImages || hasFiles)
+        ? ''
         : L10n.tr('chatui.s52');
-    messages = [...messages, ChatMessage(role: 'user', text: userText)];
+    messages = [
+      ...messages,
+      ChatMessage(
+        role: 'user',
+        text: userText,
+        // 本机乐观气泡：发出即记墙钟（用户消息下方那行时间戳用它），
+        // 顺手把选中/粘贴的文件名字与大小挂上，气泡里立刻出现文件卡。
+        startedAt: DateTime.now().millisecondsSinceEpoch,
+        attachments: [
+          for (final file in textFiles ?? const <TextAttachment>[])
+            ContentFileRef(
+              attachmentId: '',
+              name: file.name,
+              bytes: file.bytes.length,
+            ),
+        ],
+      ),
+    ];
     // 收起时机 = 下次有新消息时：发送即收起（verbose 档永不自动收起）。
     collapseOnNewInput();
     // 繁忙发送模式（对照 companion ComposerSendPolicy）：运行中再发消息时，

@@ -25,6 +25,16 @@ class DsSpacing {
   /// 不再固定 280dp——issue #1 会话气泡宽度反馈）。
   static const userBubbleMaxFraction = 0.82;
 
+  /// 用户气泡与它下面那行时间戳的间距（2026-12-12 用户口径：时间只加在
+  /// 自己发的消息里，挂在气泡下方右对齐的小字）。
+  static const messageTimeGap = 4.0;
+
+  /// 用户气泡里附件卡的内边距（图标与文字之间的呼吸）。
+  static const attachmentCardPad = 8.0;
+
+  /// 附件卡最大宽度：比气泡正文窄一档，长文件名省略号截断。
+  static const attachmentCardMaxWidth = 240.0;
+
   /// HITL 挂起卡面板（提问/审批）最大高度占屏比；超出面板内滚动。
   /// （无官方基准，App 自定；2026-11-15 用户反馈提交按钮被推出屏幕。）
   static const hitlPanelMaxFraction = 0.5;

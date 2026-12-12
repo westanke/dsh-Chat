@@ -123,6 +123,7 @@ class ChatMessage {
     this.reasoning = '',
     this.images = const [],
     this.media = const [],
+    this.attachments = const [],
     this.files = const [],
     this.seq = -1,
     this.streaming = false,
@@ -146,6 +147,12 @@ class ChatMessage {
   /// content 里的媒体块（桥 media-blocks-v1：图片/视频/音频/文件，
   /// 2026-12-08 起消费；图片走磁盘缓存，视频可内嵌播放）。
   final List<ContentMediaRef> media;
+
+  /// 用户消息里随消息发出的附件（content 的 `type:'file'` 块）。
+  ///
+  /// 历史里只有引用与名字/大小（无字节）：画成气泡里的文件卡即可，不用下载。
+  /// 早先这一块被装配器丢掉，于是「发出去的文件自己看不到」。
+  final List<ContentFileRef> attachments;
 
   /// role == 'files' 时：本组交付文件（文件卡，第四轮反馈 6）。
   final List<DeliverableFile> files;
@@ -382,8 +389,11 @@ class HistoryPage {
           final kind = src is Map ? src['kind'] : null;
           if (kind != null && kind != 'user') break;
           final parts = ContentParts.from(content);
-          // 纯图无文字也要上屏（真机反馈 2026-11-04 第 1 项）。
-          if (parts.text.isNotEmpty || parts.images.isNotEmpty) {
+          // 纯图/纯附件无文字也要上屏（真机反馈 2026-11-04 第 1 项；
+          // 附件那条 2026-12-12 补——纯文件消息此前整条被丢掉）。
+          if (parts.text.isNotEmpty ||
+              parts.images.isNotEmpty ||
+              parts.files.isNotEmpty) {
             // 新一轮开始：上一轮的文件卡挂尾（本轮之后、这条用户消息之前）。
             flushFileCards();
             turnStart = event.time;
@@ -392,6 +402,7 @@ class HistoryPage {
                 role: 'user',
                 text: parts.text,
                 images: parts.images,
+                attachments: parts.files,
                 seq: event.seq,
                 // 记事件时间：轮用时在缺 turn/start 时靠消息首末差兜底
                 // （2026-11-22 会话信息「用时」列）。

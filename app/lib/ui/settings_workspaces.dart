@@ -71,30 +71,14 @@ class _WorkspacesSectionState extends State<_WorkspacesSection> {
   Future<void> _rename(DshWorkspace ws) async {
     final gw = _gw;
     if (gw == null) return;
-    final controller = TextEditingController(text: ws.title);
+    // 控制器归对话框自己所有：`showDialog` 的 future 在 pop 那一刻就完成，
+    // 那时弹窗还在退场动画里，此时 dispose 会让键盘收起引发的 rebuild 撞上
+    // "A TextEditingController was used after being disposed"
+    // （2026-12-12 鸿蒙真机整屏红块现场，见 queue_dock.dart 同款注释）。
     final name = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(L10n.tr('settings.s174')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(hintText: L10n.tr('settings.s175')),
-          onSubmitted: (v) => Navigator.of(dialogContext).pop(v),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(L10n.tr('settings.s76')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
-            child: Text(L10n.tr('settings.s77')),
-          ),
-        ],
-      ),
+      builder: (_) => _WorkspaceRenameDialog(initial: ws.title),
     );
-    controller.dispose();
     final trimmed = name?.trim() ?? '';
     if (trimmed.isEmpty || trimmed == ws.title) return;
     setState(() => _busy.add(ws.id));
@@ -309,4 +293,47 @@ class _WorkspaceRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 重命名工作区的对话框：控制器由对话框自己持有（生命周期与 `TextField` 对齐）。
+class _WorkspaceRenameDialog extends StatefulWidget {
+  const _WorkspaceRenameDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_WorkspaceRenameDialog> createState() => _WorkspaceRenameDialogState();
+}
+
+class _WorkspaceRenameDialogState extends State<_WorkspaceRenameDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initial,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(L10n.tr('settings.s174')),
+    content: TextField(
+      controller: _controller,
+      autofocus: true,
+      decoration: InputDecoration(hintText: L10n.tr('settings.s175')),
+      onSubmitted: (v) => Navigator.of(context).pop(v),
+    ),
+    actions: <Widget>[
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: Text(L10n.tr('settings.s76')),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.of(context).pop(_controller.text),
+        child: Text(L10n.tr('settings.s77')),
+      ),
+    ],
+  );
 }

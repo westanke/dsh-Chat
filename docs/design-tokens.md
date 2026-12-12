@@ -707,6 +707,8 @@ dsh-Go 的「拍照」（本仓原生通道无相机 Intent）、「生成」「
 | `DSpace.chatListOverlap` | 6 | 列表视口伸到输入条上沿下方 6dp（`_ChatLayout.overlap`） |
 | `DSpace.userBubbleMaxFraction` | 0.82 | 用户气泡最大宽 = 可用宽 × 0.82 |
 | `DSpace.bubbleRadius` | 20 | 用户气泡圆角（`AppShape.bubble`） |
+| `DSpace.messageTimeGap` | 4 | 用户气泡与其下方时间戳的间距（2026-12-12，只用户消息有） |
+| `DSpace.attachmentCardPad` / `attachmentCardMaxWidth` | 8 / 240 | 用户气泡里附件卡的内边距 / 最大宽（长文件名省略） |
 | `DSpace.streamLead` / `streamGap` / `streamIndent` | 24 / 8 / 32 | 过程行图形列宽 / 图形→文字 / 文字列起点 |
 | `DSpace.streamMinHeight` / `streamBleed` | 32 / 8 | 过程行最小高 / 点按高亮左右出血 |
 | `DSpace.toolGlyphSize` / `toolGlyphRadius` / `toolGlyphIconSize` | 24 / 7.68 / 14.4 | 过程行图形底块（圆角 = lead × 0.32） |

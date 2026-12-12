@@ -28,7 +28,6 @@ class DsMessageActions extends StatefulWidget {
     this.messageSeq = -1,
     this.quoteAuthor = QuoteAuthor.assistant,
     this.messageId,
-    this.onRegenerate,
     this.onFork,
     this.onQuote,
   });
@@ -53,7 +52,6 @@ class DsMessageActions extends StatefulWidget {
   /// 消息发送时间（epochMs，第四轮反馈 7）：分享文本尾部附加，
   /// 让分享出去的内容带时间戳。null 不加。
   final int? sentAt;
-  final VoidCallback? onRegenerate;
 
   /// 「从此消息分叉」：仅已落库消息（seq>=0）传入；流式消息没有
   /// 服务端序号，构造层传 null，这一项就不出现。
@@ -169,13 +167,8 @@ class _DsMessageActionsState extends State<DsMessageActions> {
                 tooltip: L10n.tr('chatrender.s149'),
                 onTap: widget.onFork,
               ),
-            const Spacer(),
-            _ActionIcon(
-              icon: Icons.refresh,
-              color: c.labelTertiary,
-              tooltip: L10n.tr('chatrender.s150'),
-              onTap: widget.onRegenerate,
-            ),
+            // 2026-12-12 用户口径：助手回复后面的「重新生成 / 重试」图标拿掉。
+            // （失败重试仍在错误条上，见 chat_rows.dart 的 ErrorRow。）
           ],
         ),
       ),

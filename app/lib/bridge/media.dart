@@ -139,6 +139,9 @@ String baseNameOf(String path) {
 /// 单条消息最多渲染几条媒体块（与桥 `MEDIA_BLOCK_MAX_PER_MESSAGE` 同值）。
 const int maxMediaPerMessage = 8;
 
+/// 单条用户消息最多渲染几个附件卡（粘贴长文 + 选中的文件合计）。
+const int maxAttachmentsPerMessage = 4;
+
 /// 正文「裸媒体路径」降级显示的上限（桥没投影媒体块时，视频/音频只留 3 条）。
 const int maxMediaFromText = 3;
 

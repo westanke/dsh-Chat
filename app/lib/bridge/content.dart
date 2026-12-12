@@ -32,6 +32,57 @@ class ContentImageRef {
   bool get isValid => attachmentId.isNotEmpty;
 }
 
+/// 历史消息里的附件引用（用户发出的文件/长文粘贴）。
+///
+/// 形状（2026-12-12 真机会话 `user/message` 实测）：
+/// `{type:'file', attachment:{attachmentId:'sha256:<hex>', name, bytes}}`
+/// —— 只有引用没有字节，名字与大小随块一起带下来，够画一行文件卡。
+///
+/// 为什么要单独一个类型：`type:'file'` 既没有 `text` 也不是图片/媒体块，
+/// 早先 [ContentParts.from] 直接把它跳过 → 用户发的文件在历史里**整条消失**
+/// （真机反馈「我发出去文件了，我自己看不到」）。
+class ContentFileRef {
+  const ContentFileRef({
+    required this.attachmentId,
+    required this.name,
+    required this.bytes,
+  });
+
+  final String attachmentId; // 形如 'sha256:<hex>'
+  final String name;
+  final int bytes;
+
+  factory ContentFileRef.from(Map<String, dynamic> block) {
+    final att = block['attachment'];
+    if (att is! Map<String, dynamic>) {
+      return const ContentFileRef(attachmentId: '', name: '', bytes: 0);
+    }
+    final id = att['attachmentId'];
+    final name = att['name'];
+    final size = att['bytes'];
+    return ContentFileRef(
+      attachmentId: id is String ? id : '',
+      name: name is String ? name : '',
+      bytes: size is int ? size : 0,
+    );
+  }
+
+  bool get isValid => attachmentId.isNotEmpty || name.isNotEmpty;
+
+  /// 卡片副标题：名字优先，缺名字时退回大小/「附件」。
+  String get displayName => name.isNotEmpty ? name : L10n.tr('chatui.s51');
+}
+
+/// 文件大小的短写法（B / KB / MB），卡片副标题用。
+String formatAttachmentBytes(int bytes) {
+  if (bytes <= 0) return '';
+  if (bytes < 1024) return '$bytes B';
+  final kb = bytes / 1024;
+  if (kb < 1024) return '${kb.toStringAsFixed(kb < 10 ? 1 : 0)} KB';
+  final mb = kb / 1024;
+  return '${mb.toStringAsFixed(mb < 10 ? 1 : 0)} MB';
+}
+
 /// 从 content（primitive / array）提取 text+reasoning 文本与图片引用，
 /// 文本规则与 companion ChatHistoryMapping.contentTextParts 一致。
 class ContentParts {
@@ -40,6 +91,7 @@ class ContentParts {
     this.reasoning = '',
     this.images = const [],
     this.media = const [],
+    this.files = const [],
   });
   final String text;
   final String reasoning;
@@ -50,11 +102,15 @@ class ContentParts {
   /// content 数组里 type=media 的块（桥 media-blocks-v1；图片/视频/音频/文件）。
   final List<ContentMediaRef> media;
 
+  /// content 数组里 type=file 的块（用户发出的附件；历史形状同图片，只带引用）。
+  final List<ContentFileRef> files;
+
   factory ContentParts.from(dynamic content) {
     String text = '';
     String reasoning = '';
     final images = <ContentImageRef>[];
     final media = <ContentMediaRef>[];
+    final files = <ContentFileRef>[];
     void take(String type, String? t) {
       if (t == null || t.isEmpty) return;
       if (type == 'reasoning') {
@@ -70,17 +126,21 @@ class ContentParts {
         if (block is Map) {
           final type = (block['type'] ?? '') as String;
           if (type == 'image') {
-            final ref = ContentImageRef.from(
-              Map<String, dynamic>.from(block),
-            );
+            final ref = ContentImageRef.from(Map<String, dynamic>.from(block));
             if (ref.isValid) images.add(ref);
+            continue;
+          }
+          if (type == 'file') {
+            // 用户发出的附件（粘贴长文 / 选的文件）：历史里只带引用与名字。
+            final ref = ContentFileRef.from(Map<String, dynamic>.from(block));
+            if (ref.isValid && files.length < maxAttachmentsPerMessage) {
+              files.add(ref);
+            }
             continue;
           }
           if (type == 'media') {
             // media-blocks-v1：没有字节、只有服务器绝对路径（取字节在 UI 层）。
-            final ref = ContentMediaRef.from(
-              Map<String, dynamic>.from(block),
-            );
+            final ref = ContentMediaRef.from(Map<String, dynamic>.from(block));
             if (ref.isValid && media.length < maxMediaPerMessage) {
               if (!media.any((m) => m.path == ref.path)) media.add(ref);
             }
@@ -96,6 +156,7 @@ class ContentParts {
       reasoning: reasoning,
       images: images,
       media: media,
+      files: files,
     );
   }
 }
@@ -270,7 +331,8 @@ class SlashCommand {
   final String? whenToUse;
 
   /// 面板主标题：有中文名用中文名，否则回退裸名。
-  String get displayLabel => (label != null && label!.isNotEmpty) ? label! : name;
+  String get displayLabel =>
+      (label != null && label!.isNotEmpty) ? label! : name;
 
   /// 需要参数（面板给 hint 占位；点选后只插入不发送）。
   bool get takesInput => inputHint != null;
@@ -320,7 +382,10 @@ class BuiltinCommandTokens {
 
 /// `commands` 帧应答收敛。
 class SlashCommandList {
-  const SlashCommandList({required this.commands, this.builtinTokens = const {}});
+  const SlashCommandList({
+    required this.commands,
+    this.builtinTokens = const {},
+  });
 
   /// 全命令清单为空的面板占位（拉取失败路径复用，m04149 语义：不报错）。
   static const SlashCommandList empty = SlashCommandList(commands: []);
@@ -336,9 +401,7 @@ class SlashCommandList {
     if (raw is List) {
       for (final item in raw) {
         if (item is Map) {
-          list.add(
-            SlashCommand.from(Map<String, dynamic>.from(item)),
-          );
+          list.add(SlashCommand.from(Map<String, dynamic>.from(item)));
         }
       }
     }
@@ -390,7 +453,10 @@ class SlashCommandList {
 /// 返回 null = 当前没有 @ 草稿；否则返回（查询片段, 替换区间 start/end——
 /// 含 @，替换时整段换成补全结果）。@ 后到光标之间不允许出现空白（出现即
 /// 视为上一个引用已结束）。
-({String query, int start, int end})? parseAtMentionDraft(String text, int cursor) {
+({String query, int start, int end})? parseAtMentionDraft(
+  String text,
+  int cursor,
+) {
   if (cursor < 0 || cursor > text.length) return null;
   final head = text.substring(0, cursor);
   final at = head.lastIndexOf('@');

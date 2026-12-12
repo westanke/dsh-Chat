@@ -95,31 +95,12 @@ class _IrohSection extends StatelessWidget {
       appSettings.setIrohRelay(choice, appSettings.irohRelayUrl);
       return;
     }
-    final controller = TextEditingController(text: appSettings.irohRelayUrl);
     if (!context.mounted) return;
+    // 控制器归对话框自己持有（旧写法把它留在外面，既漏 dispose，
+    // 也埋着「弹窗退场时控制器已被释放」的雷，见 queue_dock.dart 同款注释）。
     final url = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(L10n.tr('settings.s75')),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: TextInputType.url,
-          decoration: const InputDecoration(
-            hintText: 'https://relay.example.com',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(L10n.tr('settings.s76')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: Text(L10n.tr('settings.s77')),
-          ),
-        ],
-      ),
+      builder: (_) => _RelayUrlDialog(initial: appSettings.irohRelayUrl),
     );
     if (url == null) return;
     if (!validIrohRelayUrl(url)) {
@@ -132,4 +113,47 @@ class _IrohSection extends StatelessWidget {
     // 换 relay 等于换一条连接路径：停掉旧的 sidecar，下次连接按新设置重建。
     unawaited(stopIrohTunnel());
   }
+}
+
+/// 自定义 relay 地址的对话框：控制器随对话框生命周期走。
+class _RelayUrlDialog extends StatefulWidget {
+  const _RelayUrlDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_RelayUrlDialog> createState() => _RelayUrlDialogState();
+}
+
+class _RelayUrlDialogState extends State<_RelayUrlDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initial,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(L10n.tr('settings.s75')),
+    content: TextField(
+      controller: _controller,
+      autofocus: true,
+      keyboardType: TextInputType.url,
+      decoration: const InputDecoration(hintText: 'https://relay.example.com'),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(L10n.tr('settings.s76')),
+      ),
+      TextButton(
+        onPressed: () => Navigator.pop(context, _controller.text.trim()),
+        child: Text(L10n.tr('settings.s77')),
+      ),
+    ],
+  );
 }
