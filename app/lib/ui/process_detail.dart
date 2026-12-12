@@ -149,16 +149,11 @@ class _ToolDetail extends StatelessWidget {
         borderRadius: BorderRadius.circular(DsSpacing.codeBlockRadius),
         border: Border.all(color: c.borderL1, width: 0.5),
       ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxHeight: DsSpacing.thinkCardMaxHeight,
-        ),
-        child: SingleChildScrollView(
-          child: Text(
-            text,
-            style: DsTypography.codeBlock.copyWith(color: c.labelSecondary),
-          ),
-        ),
+      child: DsClampedText(
+        text: text,
+        style: DsTypography.codeBlock.copyWith(color: c.labelSecondary),
+        maxHeight: DsSpacing.thinkCardMaxHeight,
+        actionColor: c.link,
       ),
     );
     final t = translator;
@@ -233,18 +228,13 @@ class _ToolDetail extends StatelessWidget {
           ),
           const SizedBox(width: DsSpacing.ioColumnGap),
           Expanded(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: DsSpacing.ioSectionMaxHeight,
+            child: DsClampedText(
+              text: text,
+              style: DsTypography.codeBlock.copyWith(
+                color: failed ? c.danger : c.labelSecondary,
               ),
-              child: SingleChildScrollView(
-                child: Text(
-                  text,
-                  style: DsTypography.codeBlock.copyWith(
-                    color: failed ? c.danger : c.labelSecondary,
-                  ),
-                ),
-              ),
+              maxHeight: DsSpacing.ioSectionMaxHeight,
+              actionColor: c.link,
             ),
           ),
         ],

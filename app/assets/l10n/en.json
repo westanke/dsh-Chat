@@ -2020,5 +2020,7 @@
  "settings.s226": "Diagnostics & about",
  "settings.s227": "Logs, update check, terms, revoke and version info",
  "settings.s228": "Workspaces",
- "settings.s229": "Work directories, read/write scopes and switching"
+ "settings.s229": "Work directories, read/write scopes and switching",
+ "chatrender.s194": "Show all",
+ "chatrender.s195": "Collapse"
 }

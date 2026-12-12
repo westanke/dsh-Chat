@@ -494,6 +494,22 @@ CI 构建没人用（理由见 ci.yml 头注释）；鸿蒙构建需 DevEco 工�
   套 `LayoutBuilder`，chip 上限收到 `min(composerModelChipMaxWidth, box.maxWidth - 出口键宽)` ——
   346dp 屏且右侧多出「定时」键时 footer 只剩 ~118dp，140 的固定上限必然溢出。
 
+- `展开体里禁止内嵌竖直滚动` —— 2026-12-13 用户口径：「这个模式上滑下拉有时候就不动，只有展开的动」。
+  卡片里套 `SingleChildScrollView`（思考正文、io 卡输出段）时，手指落在卡片上就被内层滚动吃掉，
+  外层会话列表一动不动（Flutter 的嵌套滚动不会自动链到外层）。口径：长文本一律走
+  `ui/clamped_text.dart` 的 `DsClampedText` —— 按行高折行数截断 + 「展开全文/收起全文」，
+  卡片自己不吃手势。**别再用 maxHeight+内滚**去夹长文本；真要夹，先想想这个手势归谁。
+  回归用例 `app/test/thinking_tool_row_test.dart` 的「长思考卡片里没有竖直滚动器」。
+
+- `DsTranslateBlock 的子项槽位必须恒定` —— 2026-12-13 00:15 鸿蒙真机红屏：
+  `A GlobalKey was used multiple times inside one widget's child list`，栈是
+  `BidiText ← _IncrementalMdView ← GptMarkdown ← DsMarkdownView ← DsTranslateBlock`。
+  根因：胶囊/译文按条件增删 `Column` 子项，markdown 内部 `SelectableText` 的元素被 retake
+  （新旧两个元素同 key）。口径：`Column` 恒为 5 个槽（`t.chipTop`/`t.translatedTop`/`t.body`/
+  `t.chipBottom`/`t.translatedBottom`，空位用 `KeyedSubtree(ValueKey)` + `SizedBox.shrink()`），
+  **不允许按状态改 child 列表长度**。回归用例 `app/test/thinking_translate_test.dart` 的
+  「胶囊/译文显隐不改变子项数量」。
+
 - `「译」胶囊挪到 AI 角标后面 + 长文分段翻译` —— 2026-12-12 用户口径：「把翻译的两个图标移动到红色的 AI 后面；
   另外翻译我没一次成功过」。
   ① 位置：回复正文原来在正文下方另起一行画「译」胶囊（图标 + 译字），现在**内联在 AI 角标右边同一行** ——

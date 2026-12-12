@@ -34,10 +34,7 @@ ToolCallInfo _thinking(String body) => ToolCallInfo(
 
 /// 正文卡里的那个 Text（标题行是 maxLines:1 的富文本，会把整段也塞进去，得排除）。
 Finder _bodyText() => find.byWidgetPredicate(
-  (w) =>
-      w is Text &&
-      w.maxLines == null &&
-      (w.data ?? '').contains('stale row keeps a dead key'),
+  (w) => w is Text && (w.data ?? '').contains('stale row keeps a dead key'),
 );
 
 const _body =
@@ -45,9 +42,19 @@ const _body =
     'The chat list is a two-direction sliver list and the jump uses a GlobalKey '
     'that gets remounted across slivers, so a stale row keeps a dead key.';
 
-Widget _host(ToolCallInfo call, {CotTranslator? translator}) => MaterialApp(
+Widget _host(
+  ToolCallInfo call, {
+  CotTranslator? translator,
+  bool scrollable = false,
+}) => MaterialApp(
   home: Scaffold(
-    body: SizedBox(
+    body: scrollable
+        ? SingleChildScrollView(child: _row(call, translator))
+        : _row(call, translator),
+  ),
+);
+
+Widget _row(ToolCallInfo call, CotTranslator? translator) => SizedBox(
       width: 360,
       child: DsToolRow(
         call: call,
@@ -56,9 +63,7 @@ Widget _host(ToolCallInfo call, {CotTranslator? translator}) => MaterialApp(
         translator: translator,
         sessionId: 's1',
       ),
-    ),
-  ),
-);
+    );
 
 void main() {
   testWidgets('思考行正文不带「输出」标签，点开就能看到正文', (tester) async {
@@ -85,5 +90,30 @@ void main() {
     expect(t.calls, 1);
     expect(find.text('这是译文'), findsOneWidget);
     expect(tester.getCenter(find.text('这是译文')).dy, lessThan(bodyY));
+  });
+
+  // 2026-12-13 用户口径：「上滑下拉有时候就不动，只有展开的动」——
+  // 展开体里套了 SingleChildScrollView，手指落在卡片上就被内层吃掉。
+  // 口径：卡片里不许有竖直滚动器，长文按行数截断 + 「展开全文」。
+  testWidgets('长思考卡片里没有竖直滚动器，且给「展开全文」', (tester) async {
+    final long = List.generate(60, (i) => '第 $i 行思考内容，用来把卡片撑过上限。').join('\n');
+    await tester.pumpWidget(_host(_thinking(long), scrollable: true));
+    await tester.tap(find.textContaining('思考').first);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(DsToolRow),
+        matching: find.byType(SingleChildScrollView),
+      ),
+      findsNothing,
+      reason: '卡片内滚动会把上下滑手势吃掉，列表就不动了',
+    );
+    expect(find.text('展开全文'), findsOneWidget);
+
+    await tester.tap(find.text('展开全文'));
+    await tester.pumpAndSettle();
+    expect(find.text('收起全文'), findsOneWidget);
+    expect(find.textContaining('第 59 行思考内容'), findsOneWidget);
   });
 }

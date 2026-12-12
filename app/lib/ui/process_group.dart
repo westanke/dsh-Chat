@@ -29,6 +29,7 @@ import '../design/tokens.dart';
 import '../design/l10n.dart';
 import 'ask_present.dart';
 import 'chat_sticky_collapse.dart';
+import 'clamped_text.dart';
 import 'code_diff.dart';
 import 'md_code_block.dart';
 import 'thinking_ticker.dart';
