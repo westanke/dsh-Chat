@@ -65,6 +65,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // 2026-12-12 起工作区是独立分类且默认收起，先滚到它再展开。
+    final header = find.text('工作区').first;
+    await tester.ensureVisible(header);
+    await tester.pumpAndSettle();
+    await tester.tap(header);
+    await tester.pumpAndSettle();
   }
 
   testWidgets('只给能力位、不给帧名时仍然可管理（2026-12-11 真机回归）', (tester) async {
@@ -75,13 +81,19 @@ void main() {
       ..capabilities = <String>[workspaceManageCapability];
     await pump(tester, gw);
     expect(find.text('手机工作区'), findsOneWidget);
-    expect(find.widgetWithIcon(IconButton, Icons.delete_outline), findsOneWidget);
-    expect(find.widgetWithIcon(IconButton, Icons.edit_outlined), findsOneWidget);
+    expect(
+      find.widgetWithIcon(IconButton, Icons.delete_outline),
+      findsOneWidget,
+    );
+    expect(
+      find.widgetWithIcon(IconButton, Icons.edit_outlined),
+      findsOneWidget,
+    );
   });
 
   testWidgets('列出工作区，未连接时说明连接后才有', (tester) async {
     await pump(tester, null);
-    expect(find.text('工作区'), findsOneWidget);
+    expect(find.text('工作区'), findsWidgets);
     expect(find.text('未连接'), findsWidgets);
   });
 
@@ -96,7 +108,9 @@ void main() {
     await tester.pumpAndSettle();
     // 必须直接拿 IconButton 的 onPressed：Tooltip 包着它，tap 会先弹提示而非点按钮。
     tester
-        .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.delete_outline))
+        .widget<IconButton>(
+          find.widgetWithIcon(IconButton, Icons.delete_outline),
+        )
         .onPressed!();
     await tester.pumpAndSettle();
 
@@ -122,7 +136,9 @@ void main() {
     await tester.pumpAndSettle();
     // 必须直接拿 IconButton 的 onPressed：Tooltip 包着它，tap 会先弹提示而非点按钮。
     tester
-        .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.delete_outline))
+        .widget<IconButton>(
+          find.widgetWithIcon(IconButton, Icons.delete_outline),
+        )
         .onPressed!();
     await tester.pumpAndSettle();
     // 对话框里的确认按钮：同样直接调 onPressed，绕开 Tooltip 与命中测试。

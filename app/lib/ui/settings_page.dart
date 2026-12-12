@@ -120,9 +120,14 @@ class _SettingsPageState extends State<SettingsPage> {
         summary: L10n.tr('settings.s219'),
         children: [
           _ConnectionSection(colors: c, gateway: widget.gateway),
-          _WorkspacesSection(colors: c, gateway: widget.gateway),
           _IrohSection(colors: c),
         ],
+      ),
+      _Category(
+        icon: Icons.folder_outlined,
+        title: L10n.tr('settings.s228'),
+        summary: L10n.tr('settings.s229'),
+        children: [_WorkspacesSection(colors: c, gateway: widget.gateway)],
       ),
       _Category(
         icon: Icons.palette_outlined,
@@ -137,16 +142,16 @@ class _SettingsPageState extends State<SettingsPage> {
         icon: Icons.forum_outlined,
         title: L10n.tr('settings.s222'),
         summary: L10n.tr('settings.s223'),
-        children: [_GeneralSection(colors: c)],
+        children: [
+          _GeneralSection(colors: c),
+          _SendSection(colors: c),
+        ],
       ),
       _Category(
         icon: Icons.notifications_none,
         title: L10n.tr('settings.s224'),
         summary: L10n.tr('settings.s225'),
-        children: [
-          _NotifySection(colors: c),
-          _SendSection(colors: c),
-        ],
+        children: [_NotifySection(colors: c)],
       ),
       _Category(
         icon: Icons.tune,

@@ -50,13 +50,14 @@ void main() {
 
   testWidgets('按重要性排五个分类、默认只展开第一个', (tester) async {
     await pump(tester);
-    for (final title in ['连接与设备', '外观与语言', '对话与工作流', '通知与发送', '诊断与关于']) {
+    for (final title in ['连接与设备', '工作区', '外观与语言', '对话与工作流', '通知', '诊断与关于']) {
       expect(find.text(title), findsOneWidget, reason: title);
     }
     // 默认展开第一类：连接分区的「连接」标题可见；其余分类内容不构建。
     expect(find.text('连接'), findsOneWidget);
     expect(find.text('界面语言'), findsNothing);
     expect(find.text('工作步骤展示'), findsNothing);
+    expect(find.text('工作目录'), findsNothing);
     // 断开连接留在分类外，始终可见。
     expect(find.text('断开连接'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -155,7 +156,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    await openCategory(tester, '通知与发送');
+    await openCategory(tester, '对话与工作流');
     final steer = find.text('插话');
     await tester.ensureVisible(steer);
     await tester.tap(steer);
@@ -273,10 +274,13 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    // 「未连接」在「连接」与「工作区」两区各出现一次（都是诚实的空态）。
-    expect(find.text('未连接'), findsNWidgets(2));
+    // 默认只展开「连接与设备」，工作区在别类里不构建 → 只有连接区一个空态。
+    expect(find.text('未连接'), findsOneWidget);
     expect(find.text('配对后此处显示设备与授权信息'), findsOneWidget);
     expect(find.text('My Bridge'), findsNothing);
+    // 展开工作区后同样给诚实空态（不是假行）。
+    await openCategory(tester, '工作区');
+    expect(find.text('未连接'), findsOneWidget);
   });
 
   testWidgets('disconnect asks for confirmation before invoking the callback', (
