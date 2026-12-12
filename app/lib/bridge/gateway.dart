@@ -25,6 +25,7 @@ import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'binary_frames.dart';
+import 'client_brief.dart';
 import 'delta_dedup.dart';
 import 'device.dart';
 import 'endpoint_select.dart';
@@ -352,6 +353,7 @@ class GatewayClient {
       protocols: _subprotocols('dsh-pair.$code'),
       headers: {
         'Accept-Language': L10n.acceptLanguage,
+        ...await ClientBrief.headers(),
         'X-DSH-Device-ID': deviceId,
         'X-DSH-Device-Name': base64Encode(utf8.encode(deviceName)),
         ...channel.headers,
@@ -370,6 +372,7 @@ class GatewayClient {
       protocols: _subprotocols('dsh-auth.$t'),
       headers: <String, String>{
         'Accept-Language': L10n.acceptLanguage,
+        ...await ClientBrief.headers(),
         if (name.isNotEmpty)
           'X-DSH-Device-Name': base64Encode(utf8.encode(DshDevice.displayName)),
         ...channel.headers,

@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../design/l10n.dart';
+import 'client_brief.dart';
 import 'gateway.dart';
 
 /// GET {gateway.baseUrl}{path}，Bearer token 鉴权，30s 超时，返回原始字节。
@@ -27,6 +28,7 @@ Future<List<int>> gatewayHttpBytes(GatewayClient gateway, String path) async {
           headers: {
             'Authorization': 'Bearer $token',
             'Accept-Language': L10n.acceptLanguage,
+            ...await ClientBrief.headers(),
           },
         )
         .timeout(const Duration(seconds: 30));
@@ -58,7 +60,14 @@ Future<Map<String, dynamic>> gatewayHttpJson(
   final client = http.Client();
   try {
     final resp = await client
-        .get(uri, headers: {'Authorization': 'Bearer $token'})
+        .get(
+          uri,
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Accept-Language': L10n.acceptLanguage,
+            ...await ClientBrief.headers(),
+          },
+        )
         .timeout(const Duration(seconds: 30));
     if (resp.statusCode == 200) {
       return jsonDecode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;

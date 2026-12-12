@@ -48,6 +48,13 @@ class _ConnectionSection extends StatelessWidget {
             subtitle: deviceId.isEmpty ? L10n.tr('settings.s6') : deviceId,
           ),
           _BridgeVersionRow(colors: c, baseUrl: base),
+          _SwitchRow(
+            colors: c,
+            title: L10n.tr('settings.s216'),
+            description: L10n.tr('settings.s217'),
+            value: appSettings.clientBrief,
+            onChanged: appSettings.setClientBrief,
+          ),
           if (scopes.isNotEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(

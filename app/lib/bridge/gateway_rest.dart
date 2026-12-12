@@ -16,6 +16,7 @@ import 'package:http/http.dart' as http;
 import 'content.dart';
 import 'device.dart';
 import '../design/l10n.dart';
+import 'client_brief.dart';
 import 'gateway.dart';
 
 /// REST POST /api/v1/chat/workspaces（登记工作区；chat.write scope）。
@@ -178,6 +179,7 @@ Future<ResolvedFile> gatewayResolvePath(
           headers: {
             'Authorization': 'Bearer $token',
             'Accept-Language': L10n.acceptLanguage,
+            ...await ClientBrief.headers(),
           },
         )
         .timeout(const Duration(seconds: 30));
@@ -248,6 +250,7 @@ Future<List<GatewayRoot>> gatewayListRoots(GatewayClient gateway) async {
           headers: {
             'Authorization': 'Bearer $token',
             'Accept-Language': L10n.acceptLanguage,
+            ...await ClientBrief.headers(),
           },
         )
         .timeout(const Duration(seconds: 30));
@@ -310,6 +313,7 @@ Future<List<GatewayEntry>> gatewayListEntries(
           headers: {
             'Authorization': 'Bearer $token',
             'Accept-Language': L10n.acceptLanguage,
+            ...await ClientBrief.headers(),
           },
         )
         .timeout(const Duration(seconds: 30));
@@ -396,6 +400,7 @@ Future<List<GatewayAgentPreset>> gatewayAgentPresets(
           headers: {
             'Authorization': 'Bearer $token',
             'Accept-Language': L10n.acceptLanguage,
+            ...await ClientBrief.headers(),
           },
         )
         .timeout(const Duration(seconds: 30));

@@ -36,14 +36,10 @@ class AppFontScaler implements TextScaler {
   TextScaler clamp({
     double minScaleFactor = 0,
     double maxScaleFactor = double.infinity,
-  }) =>
-      AppFontScaler(
-        base.clamp(
-          minScaleFactor: minScaleFactor,
-          maxScaleFactor: maxScaleFactor,
-        ),
-        appScale,
-      );
+  }) => AppFontScaler(
+    base.clamp(minScaleFactor: minScaleFactor, maxScaleFactor: maxScaleFactor),
+    appScale,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -107,11 +103,8 @@ enum FoldedReplies {
 
   final String jsonName;
 
-  static FoldedReplies fromJsonName(String? v) =>
-      FoldedReplies.values.firstWhere(
-        (e) => e.jsonName == v,
-        orElse: () => FoldedReplies.all,
-      );
+  static FoldedReplies fromJsonName(String? v) => FoldedReplies.values
+      .firstWhere((e) => e.jsonName == v, orElse: () => FoldedReplies.all);
 }
 
 /// 「工作步骤展示」四档的组聚合方式（官方 Web policy 逆向）：
@@ -164,6 +157,12 @@ class AppSettings extends ChangeNotifier {
   /// iroh 隧道开关（实验性第二通道，默认关；关了行为与以前逐字相同）。
   bool _irohEnabled = false;
 
+  /// 向桥申报客户端环境（名称/平台/系统/屏幕/语言，默认开）。
+  ///
+  /// 桥可据此把一行 client-brief 注入模型上下文（窄屏适配、客户端语言）；
+  /// 关掉后请求一个字节都不带，行为与未实现前一致。
+  bool _clientBrief = true;
+
   /// iroh 中继模式：ap（公共）/ custom（自建，必填 https）/ off（不用中继）。
   String _irohRelayMode = 'ap';
   String _irohRelayUrl = '';
@@ -185,6 +184,8 @@ class AppSettings extends ChangeNotifier {
   FoldedReplies get foldedReplies => _foldedReplies;
   bool get codeWorkView => _codeWorkView;
   bool get irohEnabled => _irohEnabled;
+
+  bool get clientBrief => _clientBrief;
   String get irohRelayMode => _irohRelayMode;
   String get irohRelayUrl => _irohRelayUrl;
 
@@ -220,10 +221,12 @@ class AppSettings extends ChangeNotifier {
           : BusySendMode.queue;
       _diagLog = j['diagLog'] != false;
       _imageCache = j['imageCache'] != false;
+      _clientBrief = j['clientBrief'] != false;
       _autoFollow = j['autoFollow'] != false;
       final wsd = j['workStepsDetail'];
-      _workStepsDetail =
-          WorkStepsDetail.fromJsonName(wsd is String ? wsd : null);
+      _workStepsDetail = WorkStepsDetail.fromJsonName(
+        wsd is String ? wsd : null,
+      );
       final ct = j['collapseTiming'];
       _collapseTiming = CollapseTiming.fromJsonName(ct is String ? ct : null);
       final fr = j['foldedReplies'];
@@ -231,7 +234,8 @@ class AppSettings extends ChangeNotifier {
       _codeWorkView = j['codeWorkView'] == true;
       _irohEnabled = j['irohEnabled'] == true;
       final rm = j['irohRelayMode'];
-      _irohRelayMode = rm is String && (rm == 'ap' || rm == 'custom' || rm == 'off')
+      _irohRelayMode =
+          rm is String && (rm == 'ap' || rm == 'custom' || rm == 'off')
           ? rm
           : 'ap';
       final ru = j['irohRelayUrl'];
@@ -252,6 +256,7 @@ class AppSettings extends ChangeNotifier {
           'busySendMode': _busySendMode.name,
           'diagLog': _diagLog,
           'imageCache': _imageCache,
+          'clientBrief': _clientBrief,
           'autoFollow': _autoFollow,
           'workStepsDetail': _workStepsDetail.jsonName,
           'collapseTiming': _collapseTiming.jsonName,
@@ -306,6 +311,13 @@ class AppSettings extends ChangeNotifier {
   void setImageCache(bool v) {
     if (_imageCache == v) return;
     _imageCache = v;
+    notifyListeners();
+    _save();
+  }
+
+  void setClientBrief(bool v) {
+    if (_clientBrief == v) return;
+    _clientBrief = v;
     notifyListeners();
     _save();
   }
@@ -372,6 +384,7 @@ class AppSettings extends ChangeNotifier {
     _busySendMode = BusySendMode.queue;
     _diagLog = true;
     _imageCache = true;
+    _clientBrief = true;
     _autoFollow = true;
     _workStepsDetail = WorkStepsDetail.detailed;
     _collapseTiming = CollapseTiming.completion;
