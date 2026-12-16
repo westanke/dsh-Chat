@@ -5,7 +5,6 @@
 library;
 
 import 'dart:async';
-import 'dart:io' show HttpClient;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -311,6 +310,71 @@ class _ConnectPageState extends State<ConnectPage> {
     }
   }
 
+  /// 会合发现、本机还没有令牌的桥：弹连接进度面板，在其中完成探活→配对→连接。
+  ///
+  /// 探测通不通、失败诊断都在面板里反馈（用户 2026-12-16 口径，issue IL3H6Q），
+  /// 登录页不再做探活、也不写 `_error`。底层走 `pairDiscoveredBridge`，与历史主机
+  /// 直连共用同一条探活/握手实现，只是入口从「已有 token」换成「autoPairKey」。
+  Future<void> _connectDiscovered(GiteeDiscovery found) async {
+    if (!mounted) return;
+    final sheet = ConnectProgressHost(
+      context,
+      c,
+      hostName: found.deviceName.isEmpty
+          ? L10n.tr('sessions.s26')
+          : found.deviceName,
+    )..open();
+    _progressSheet = sheet;
+    final progress = sheet.progress;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _failedHost = null;
+      _probeNote = null;
+    });
+    try {
+      final r = await pairDiscoveredBridge(
+        found,
+        onProgress: _onProgress,
+        onPhase: progress.go,
+      ).timeout(
+        _connectBudget,
+        onTimeout: () =>
+            throw HostConnectException(L10n.tr('sessions.s27')),
+      );
+      if (!mounted) {
+        r.gateway.dispose();
+        return;
+      }
+      setState(() => _probeNote = r.note);
+      progress.allDone();
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      await sheet.close();
+      if (!mounted) {
+        r.gateway.dispose();
+        return;
+      }
+      await _enterWith(
+        r.gateway,
+        r.gateway.baseUrl,
+        token: r.host.token,
+        host: r.host,
+      );
+    } on Object catch (e) {
+      // 失败留在面板里（progress.fail），登录页不再写 _error。
+      progress.fail(e);
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      await sheet.close();
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _failedHost = null;
+        _error = null;
+        _probeNote = null;
+      });
+    }
+  }
+
   /// 删除单条历史主机（二次确认，避免误触）。刷新内存列表与错误提示。
   Future<void> _confirmRemove(DshHost host) async {
     final ok = await showDialog<bool>(
@@ -380,78 +444,6 @@ class _ConnectPageState extends State<ConnectPage> {
       _host.text = host.baseUrl;
       setState(() => _open = _ConnectSection.manual);
     }
-  }
-
-  /// 地址全不通时的最后一手：用会合点的 iroh ticket 起隧道，在本地回环上自动配对。
-  ///
-  /// 开关关着也试——设置里的「iroh」管的是优先顺序，不是「允许不允许」；
-  /// 不试的话，只有 iroh 的桥永远拿不到设备令牌（用户 2026-12-10 的现场）。
-  Future<({String baseUrl, String token})?> _autoPairOverIroh(
-    GiteeDiscovery found,
-  ) async {
-    if (!canAutoPairOverIroh(found.irohTicket)) return null;
-    _onProgress(L10n.tr('sessions.s34'));
-    try {
-      return await autoPairOverIroh(
-        found.irohTicket!,
-        key: found.autoPairKey,
-        deviceName: DshDevice.displayName,
-        onProgress: _onProgress,
-      );
-    } on Object catch (e) {
-      _onProgress(L10n.tr('sessions.s35', {'error': '$e'}));
-      return null;
-    }
-  }
-
-  /// 先探活再排序：谁快用谁。IPv6 可直连时给一点偏好（同城/同网通常快于绕隧道的
-  /// 公网往返）：只要 IPv6 的 RTT 不比最快的慢超过 60ms，就排到前面。
-  /// 全部不可达时保持原顺序返回，让后续逐条尝试并报每条的原因。
-  Future<List<String>> _orderAddresses(List<String> addresses) async {
-    final probed = await Future.wait(
-      addresses.map((address) async {
-        final watch = Stopwatch()..start();
-        var ok = false;
-        final client = HttpClient()
-          ..connectionTimeout = const Duration(milliseconds: 1200);
-        try {
-          final base = address.replaceFirst(RegExp(r'/+$'), '');
-          final request = await client
-              .getUrl(Uri.parse('$base/api/v1/healthz'))
-              .timeout(const Duration(milliseconds: 1500));
-          final response = await request.close().timeout(
-            const Duration(milliseconds: 1500),
-          );
-          ok = response.statusCode == 200;
-          await response.drain<void>();
-        } on Object {
-          ok = false;
-        } finally {
-          client.close(force: true);
-        }
-        return (address: address, ok: ok, ms: watch.elapsedMilliseconds);
-      }),
-    );
-    final usable = [
-      for (final p in probed)
-        if (p.ok) p,
-    ]..sort((a, b) => a.ms.compareTo(b.ms));
-    final dead = [
-      for (final p in probed)
-        if (!p.ok) p.address,
-    ];
-    final isV6 = RegExp(r'://\[', caseSensitive: false);
-    if (usable.length > 1) {
-      final best = usable.first;
-      final v6 = usable.where((p) => isV6.hasMatch(p.address)).toList();
-      if (v6.isNotEmpty && v6.first.ms <= best.ms + 60) {
-        final fastV6 = v6.firstWhere((p) => p.ms <= best.ms + 60);
-        usable
-          ..remove(fastV6)
-          ..insert(0, fastV6);
-      }
-    }
-    return [...usable.map((p) => p.address), ...dead];
   }
 
   /// 多服务端：让用户从该账号下的桥里挑一台。返回 null 表示取消。
@@ -613,73 +605,9 @@ class _ConnectPageState extends State<ConnectPage> {
         );
         await _connectHost(merged);
       } else {
-        setState(() => _probeNote = L10n.tr('sessions.s43'));
-        String? token;
-        String? base;
-        final failures = <String>[];
-        // 隧道地址优先：局域网/IPv6 可能只是「桥能算出来、手机未必到得了」，
-        // 逐条试，第一条成功的就停，失败的记下来给用户看。
-        for (final address in await _orderAddresses(found.addresses)) {
-          try {
-            token = await autoPairWithBridge(
-              address,
-              found.autoPairKey,
-              DshDevice.displayName,
-            );
-            base = address;
-            break;
-          } on GiteeAccountException catch (e) {
-            failures.add('$address：${e.message}');
-          } on Object {
-            failures.add(L10n.tr('sessions.s44', {'address': address}));
-          }
-        }
-        // 另一台电脑的桥常常只开了 iroh（局域网/公网入口都不可达），
-        // 这时地址全灭但会合点带着 ticket —— 起隧道在回环上配对，别让用户卡死。
-        var overIroh = false;
-        if (token == null || base == null) {
-          final via = await _autoPairOverIroh(found);
-          if (via != null) {
-            token = via.token;
-            base = via.baseUrl;
-            overIroh = true;
-          }
-        }
-        if (!mounted) return;
-        if (token == null || base == null) {
-          setState(() {
-            _busy = false;
-            _error = failures.isEmpty
-                ? L10n.tr('sessions.s45')
-                : L10n.tr('sessions.s46', {
-                    'count': failures.length,
-                    'failures': failures.join('\n'),
-                  });
-          });
-          return;
-        }
-        // iroh 的 baseUrl 每次启动端口都变，不能拿它当主机 id：
-        // 用桥上报的第一条地址做稳定 id，下次启动仍落到同一条记录。
-        final idSeed = overIroh
-            ? (firstAddress.isEmpty ? found.deviceName : firstAddress)
-            : base;
-        final host = DshHost(
-          id: DshHost.stableId(idSeed),
-          displayName: found.deviceName.isEmpty
-              ? 'DSH Bridge'
-              : found.deviceName,
-          baseUrl: base,
-          token: token,
-          lastUsedAt: DateTime.now().millisecondsSinceEpoch,
-          endpoints: [
-            ...found.addresses,
-            if (overIroh && !found.addresses.contains(base)) base,
-          ],
-          preferredEndpoint: base,
-          rendezvousPath: found.manifestPath,
-          irohTicket: found.irohTicket,
-        );
-        await _connectHost(host);
+        // 无本机令牌：探活+配对+失败反馈全交给连接进度面板（issue IL3H6Q），
+        // 登录页不再自己探活、也不在登录页显示「都不通」的错误。
+        await _connectDiscovered(found);
       }
     } on GiteeAccountException catch (e) {
       if (!mounted) return;
