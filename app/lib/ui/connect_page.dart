@@ -44,6 +44,9 @@ class _ConnectPageState extends State<ConnectPage> {
   final _tokenFocus = FocusNode(); // 令牌已保存时，聚焦即全选，输入直接覆盖
   /// 令牌连接选哪家平台；账号授权那条路仍仅支持 Gitee。
   RendezvousPlatform _tokenPlatform = RendezvousPlatform.gitee;
+  /// Gitee 账号 OAuth 授权默认收起：令牌登录置顶，账号授权点开才出现
+  /// （用户 2026-12-16 定，issue IL3H0C）。
+  bool _oauthExpanded = false;
   final _config = TextEditingController(); // 会合码 / DSH1: / 「地址#配对码」
   final _deviceId =
       'dsh-chat-${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}';
@@ -743,17 +746,8 @@ class _ConnectPageState extends State<ConnectPage> {
               ),
               if (_open == _ConnectSection.rendezvous)
                 _sectionBody([
-                  FilledButton.icon(
-                    onPressed: _busy ? null : _giteeDiscover,
-                    icon: const Icon(Icons.account_circle_outlined, size: 20),
-                    label: Text(L10n.tr('sessions.s52')),
-                    style: _buttonStyle(),
-                  ),
-                  const SizedBox(height: 6),
-                  _hintLine(L10n.tr('sessions.s53')),
-                  const SizedBox(height: 16),
-                  _orDivider(),
-                  const SizedBox(height: 14),
+                  // 私人令牌登录置顶（用户 2026-12-16 定，issue IL3H0C）：
+                  // 三平台都能用；Gitee 账号 OAuth 授权退到下方折叠块、默认收起。
                   _hintLine(L10n.tr('sessions.s165')),
                   const SizedBox(height: 6),
                   _platformSelector(),
@@ -773,6 +767,46 @@ class _ConnectPageState extends State<ConnectPage> {
                   _hintLine(L10n.tr('sessions.s56') + L10n.tr('sessions.s57')),
                   const SizedBox(height: 6),
                   _hintLine(L10n.tr('sessions.s167')),
+                  const SizedBox(height: 12),
+                  _orDivider(),
+                  const SizedBox(height: 8),
+                  // Gitee 账号授权折叠入口：默认收起，点开才显示按钮与说明。
+                  InkWell(
+                    onTap: () => setState(() => _oauthExpanded = !_oauthExpanded),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Row(
+                        children: [
+                          Icon(
+                            _oauthExpanded ? Icons.expand_less : Icons.expand_more,
+                            size: 20,
+                            color: c.labelTertiary,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              L10n.tr('sessions.s168'),
+                              style: DsTypography.caption.copyWith(
+                                color: c.labelSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (_oauthExpanded) ...[
+                    const SizedBox(height: 6),
+                    FilledButton.icon(
+                      onPressed: _busy ? null : _giteeDiscover,
+                      icon: const Icon(Icons.account_circle_outlined, size: 20),
+                      label: Text(L10n.tr('sessions.s52')),
+                      style: _buttonStyle(),
+                    ),
+                    const SizedBox(height: 6),
+                    _hintLine(L10n.tr('sessions.s53')),
+                  ],
                 ]),
               _sectionHeader(
                 _ConnectSection.configCode,

@@ -2209,6 +2209,7 @@
   "sessions.s165": "令牌平台",
   "sessions.s166": "{platform} 令牌",
   "sessions.s167": "平台选择只用于令牌连接；账号授权仍仅支持 Gitee。",
+  "sessions.s168": "用 Gitee 账号授权（可选，点开）",
   "bridge-net.s205": "会合码仓库是私有的，需要 {platform} 令牌",
   "bridge-net.s206": "{platform} 令牌无效或没有仓库读权限",
   "bridge-feat.s207": "请填写 {platform} 令牌",

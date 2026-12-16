@@ -2209,6 +2209,7 @@
   "sessions.s165": "Token platform",
   "sessions.s166": "{platform} token",
   "sessions.s167": "Platform selection applies to token connect only; account authorization supports Gitee only.",
+  "sessions.s168": "Authorize with a Gitee account (optional, expand)",
   "bridge-net.s205": "The rendezvous repo is private and needs a {platform} token",
   "bridge-net.s206": "{platform} token is invalid or lacks repo read permission",
   "bridge-feat.s207": "Enter a {platform} token",
