@@ -3,7 +3,8 @@
 /// 桥把自己当前可达地址（隧道/LAN/虚拟网）用房间密钥加密后写进一个公开的
 /// Gitee 仓库文件；这里读回来解密，得到候选地址表。设计约束：
 /// - 仓库里只有密文，密钥只在二维码里；即使仓库公开也解不出地址。
-/// - 二维码内容是一段 JSON：`{v:1, repo, branch, path, key}`。
+/// - 二维码内容是一段 JSON：`{v:1, repo, branch, path, key}`；桥 2026-12-16 起
+///   可选多带 `p`（`gitee`|`github`|`atomgit`），缺省/不存在 = `gitee`（旧码兼容，v 不变）。
 /// - 解密参数必须与桥端 `src/host/rendezvous/crypto.ts` 逐字节一致：
 ///   HKDF-SHA256(ikm=roomKey, salt="dsh-rendezvous-v1", info="room-key")，
 ///   AAD = `dsh-rendezvous-v1|<seq>`，密文尾部 16 字节是 GCM tag。
@@ -21,6 +22,86 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'hosts.dart';
 import '../design/l10n.dart';
 
+/// 会合仓库所在的代码托管平台。
+///
+/// 缺省永远是 [gitee]：老配置码没有 `p` 字段，必须继续按 Gitee 工作。
+/// 三家的 contents API 都返回 base64 `content`，差别只在 host、鉴权头与 Accept。
+enum RendezvousPlatform {
+  gitee,
+  github,
+  atomgit;
+
+  /// 从配置码的 `p` 字段解析；未知/空值一律回落 gitee，绝不因新平台弄坏旧码。
+  static RendezvousPlatform fromWire(String? value) {
+    switch (value) {
+      case 'github':
+        return RendezvousPlatform.github;
+      case 'atomgit':
+        return RendezvousPlatform.atomgit;
+      default:
+        return RendezvousPlatform.gitee;
+    }
+  }
+
+  /// 界面用的大小写正确的名字。
+  String get label {
+    switch (this) {
+      case RendezvousPlatform.gitee:
+        return 'Gitee';
+      case RendezvousPlatform.github:
+        return 'GitHub';
+      case RendezvousPlatform.atomgit:
+        return 'AtomGit';
+    }
+  }
+
+  /// contents API 根（Gitee/AtomGit 带 `/api/v5`，GitHub 没有）。
+  String get apiBase {
+    switch (this) {
+      case RendezvousPlatform.gitee:
+        return 'https://gitee.com/api/v5';
+      case RendezvousPlatform.github:
+        return 'https://api.github.com';
+      case RendezvousPlatform.atomgit:
+        return 'https://api.atomgit.com/api/v5';
+    }
+  }
+
+  /// 鉴权值：Gitee 私人令牌用 `token`，GitHub/AtomGit 用 `Bearer`。
+  String authorization(String token) {
+    switch (this) {
+      case RendezvousPlatform.gitee:
+        return 'token $token';
+      case RendezvousPlatform.github:
+      case RendezvousPlatform.atomgit:
+        return 'Bearer $token';
+    }
+  }
+
+  /// contents API 的 Accept；GitHub 官方要求 `application/vnd.github+json`。
+  String get accept {
+    switch (this) {
+      case RendezvousPlatform.gitee:
+      case RendezvousPlatform.atomgit:
+        return 'application/json';
+      case RendezvousPlatform.github:
+        return 'application/vnd.github+json';
+    }
+  }
+
+  /// 公开仓库的 raw 地址。私有仓库三家都不可用（GitHub 一律走 contents API）。
+  String rawUrl(String repo, String branch, String path) {
+    switch (this) {
+      case RendezvousPlatform.gitee:
+        return 'https://gitee.com/$repo/raw/$branch/$path';
+      case RendezvousPlatform.github:
+        return 'https://raw.githubusercontent.com/$repo/$branch/$path';
+      case RendezvousPlatform.atomgit:
+        return 'https://atomgit.com/$repo/raw/$branch/$path';
+    }
+  }
+}
+
 /// 二维码里的仓库坐标与房间密钥。
 class RendezvousConfig {
   const RendezvousConfig({
@@ -31,6 +112,7 @@ class RendezvousConfig {
     this.login = '',
     this.publicKey = '',
     this.expiresAt,
+    this.platform = RendezvousPlatform.gitee,
   });
 
   /// 形如 `owner/name`。
@@ -50,9 +132,12 @@ class RendezvousConfig {
   /// 配置码过期时间；null 表示旧格式（不带过期）。
   final DateTime? expiresAt;
 
+  /// 会合仓库所在平台；旧配置码不带 `p`，缺省 gitee。
+  final RendezvousPlatform platform;
+
   bool get isExpired => expiresAt != null && DateTime.now().isAfter(expiresAt!);
 
-  String get rawUrl => 'https://gitee.com/$repo/raw/$branch/$path';
+  String get rawUrl => platform.rawUrl(repo, branch, path);
 
   Map<String, dynamic> toJson() => {
     'v': 1,
@@ -62,6 +147,7 @@ class RendezvousConfig {
     'key': roomKey,
     'login': login,
     'pub': publicKey,
+    'p': platform.name,
     if (expiresAt != null) 'expMs': expiresAt!.millisecondsSinceEpoch,
   };
 
@@ -98,6 +184,7 @@ class RendezvousConfig {
         roomKey: key,
         login: login is String ? login : '',
         publicKey: j['pub'] is String ? j['pub'] as String : '',
+        platform: RendezvousPlatform.fromWire(j['p'] as String?),
         expiresAt: expiresAt is int
             ? DateTime.fromMillisecondsSinceEpoch(expiresAt)
             : null,
@@ -143,6 +230,7 @@ class RendezvousConfig {
         roomKey: key,
         login: login,
         publicKey: pub,
+        platform: RendezvousPlatform.fromWire(j['p'] as String?),
         expiresAt: exp is int ? DateTime.fromMillisecondsSinceEpoch(exp) : null,
       );
     } on FormatException {
@@ -178,6 +266,7 @@ class RendezvousStore {
   static const String _configKey = 'dsh.rendezvous';
   static const String _lastKey = 'dsh.rendezvous.last';
   static const String _tokenKey = 'dsh.rendezvous.token';
+  static const String _tokenPlatformKey = 'dsh.rendezvous.token.platform';
   static const String _mapKey = 'dsh.rendezvous.map';
 
   /// 按文件路径索引：一个 Gitee 账号下可能有多台桥，每台一份配置。
@@ -186,8 +275,10 @@ class RendezvousStore {
   /// 最近导入的那份，兼容旧调用。
   static RendezvousConfig? config;
 
-  /// 私有仓库才需要：Gitee 私人令牌（只存本机 prefs，与房间密钥同级）。
+  /// 私有仓库才需要：当前平台令牌（只存本机 prefs，与房间密钥同级）。
+  /// 字段名保留 `giteeToken` 兼容旧调用；归属平台看 [tokenPlatform]。
   static String giteeToken = '';
+  static RendezvousPlatform tokenPlatform = RendezvousPlatform.gitee;
   static int lastSeq = 0;
   static List<String> lastAddresses = const [];
   static DateTime? _lastFetch;
@@ -223,6 +314,8 @@ class RendezvousStore {
     }
     if (config == null && _configs.isNotEmpty) config = _configs.values.last;
     giteeToken = sp.getString(_tokenKey) ?? '';
+    // 老版本只存过 Gitee 令牌，没有这个键 → fromWire(null) 正好回落 gitee。
+    tokenPlatform = RendezvousPlatform.fromWire(sp.getString(_tokenPlatformKey));
     final last = sp.getString(_lastKey);
     if (last != null) {
       try {
@@ -264,19 +357,26 @@ class RendezvousStore {
     return config;
   }
 
-  static Future<void> saveToken(String token) async {
+  static Future<void> saveToken(
+    String token, {
+    RendezvousPlatform platform = RendezvousPlatform.gitee,
+  }) async {
     giteeToken = token.trim();
+    tokenPlatform = platform;
     final sp = await SharedPreferences.getInstance();
     if (giteeToken.isEmpty) {
       await sp.remove(_tokenKey);
+      await sp.remove(_tokenPlatformKey);
     } else {
       await sp.setString(_tokenKey, giteeToken);
+      await sp.setString(_tokenPlatformKey, platform.name);
     }
   }
 
   static Future<void> clear() async {
     config = null;
     giteeToken = '';
+    tokenPlatform = RendezvousPlatform.gitee;
     lastSeq = 0;
     lastAddresses = const [];
     _lastFetch = null;
@@ -284,6 +384,7 @@ class RendezvousStore {
     await sp.remove(_configKey);
     await sp.remove(_lastKey);
     await sp.remove(_tokenKey);
+    await sp.remove(_tokenPlatformKey);
   }
 
   static Future<void> _saveLast(RendezvousSnapshot snapshot) async {
@@ -320,15 +421,18 @@ Future<List<int>> _deriveKey(String roomKey) async {
 }
 
 /// 拉取、验签（GCM）并解出地址表；网络/格式错误抛 [RendezvousException]。
-/// 私有仓库的 API 取文件地址（公开仓库走 `raw`，不需要令牌）。
+/// 私有仓库的 API 取文件地址（公开仓库走 `raw`，不需要令牌）；
+/// GitHub 私有仓 raw 不可用，无令牌时也强制走 contents API。
 Uri _apiUrl(RendezvousConfig config) {
   final path = config.path.split('/').map(Uri.encodeComponent).join('/');
   return Uri.parse(
-    'https://gitee.com/api/v5/repos/${config.repo}/contents/$path?ref=${Uri.encodeComponent(config.branch)}',
+    '${config.platform.apiBase}/repos/${config.repo}/contents/$path'
+    '?ref=${Uri.encodeComponent(config.branch)}',
   );
 }
 
-/// Gitee contents API 的响应 → 会合信封（`content` 是 base64，可能带换行）。
+/// 三平台 contents API 的响应 → 会合信封（`content` 是 base64，可能带换行）。
+/// Gitee / GitHub / AtomGit 的 `content` 形状一致，这里按空白剥离 + 补 padding 通用处理。
 Map<dynamic, dynamic> decodeContentsEnvelope(String body) {
   final decoded = jsonDecode(body);
   if (decoded is! Map) throw RendezvousException(L10n.tr('bridge-net.s108'));
@@ -350,23 +454,34 @@ Future<RendezvousSnapshot> fetchSnapshot(
   final owned = client == null;
   final httpClient = client ?? http.Client();
   final auth = token.trim().isEmpty ? '' : token.trim();
+  final platform = config.platform;
+  // GitHub 私有仓没有可用的 raw 地址：即使没带令牌也走 contents API
+  // （公开仓无鉴权同样可读，失败会落到下面明确的 401/404 分支）。
+  final useApi = auth.isNotEmpty || platform == RendezvousPlatform.github;
   try {
     final response = await httpClient
         .get(
-          auth.isEmpty ? Uri.parse(config.rawUrl) : _apiUrl(config),
+          useApi ? _apiUrl(config) : Uri.parse(config.rawUrl),
           headers: {
-            'accept': 'application/json',
-            if (auth.isNotEmpty) 'authorization': 'token $auth',
+            'accept': platform.accept,
+            if (auth.isNotEmpty)
+              'authorization': platform.authorization(auth),
           },
         )
         .timeout(timeout);
     // 桥建会合仓库时固定用私有仓库（bridge `service.ts` completeLogin），
-    // 无令牌走 raw 地址会 404/403，直接把原因说清楚。
+    // 无令牌走 raw 地址会 404/403，直接把原因说清楚；文案按平台区分。
     if (response.statusCode == 401 ||
         response.statusCode == 403 ||
         (auth.isEmpty && response.statusCode == 404)) {
       throw RendezvousException(
-        auth.isEmpty ? L10n.tr('bridge-net.s116') : L10n.tr('bridge-net.s117'),
+        auth.isEmpty
+            ? (platform == RendezvousPlatform.gitee
+                ? L10n.tr('bridge-net.s116')
+                : L10n.tr('bridge-net.s205', {'platform': platform.label}))
+            : (platform == RendezvousPlatform.gitee
+                ? L10n.tr('bridge-net.s117')
+                : L10n.tr('bridge-net.s206', {'platform': platform.label})),
       );
     }
     if (response.statusCode != 200) {
@@ -375,9 +490,9 @@ Future<RendezvousSnapshot> fetchSnapshot(
       );
     }
     final body = utf8.decode(response.bodyBytes);
-    final envelope = auth.isEmpty
-        ? (jsonDecode(body) as Object?)
-        : decodeContentsEnvelope(body) as Object?;
+    final envelope = useApi
+        ? decodeContentsEnvelope(body) as Object?
+        : (jsonDecode(body) as Object?);
     if (envelope is! Map) throw RendezvousException(L10n.tr('bridge-net.s110'));
     return await decryptEnvelope(config, envelope);
   } on TimeoutException {
@@ -492,9 +607,14 @@ Future<List<String>> resolveRendezvousAddresses({
     return RendezvousStore.lastAddresses;
   }
   try {
+    // 令牌只属于存它时的平台；拿 Gitee 令牌去读 GitHub 会徒劳失败，
+    // 不如不带令牌走公开路径（私有仓则落到明确的「需要令牌」提示）。
+    final token = RendezvousStore.tokenPlatform == config.platform
+        ? RendezvousStore.giteeToken
+        : '';
     final snapshot = await fetchSnapshot(
       config,
-      token: RendezvousStore.giteeToken,
+      token: token,
     );
     return snapshot.addresses;
   } on RendezvousException {

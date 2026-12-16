@@ -1,4 +1,5 @@
 import 'package:dshchat/bridge/gitee_account.dart';
+import 'package:dshchat/bridge/rendezvous.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -29,6 +30,22 @@ void main() {
     expect(
       giteeRedirectUri,
       'http://127.0.0.1:3090/manage/rendezvous/oauth/callback',
+    );
+  });
+
+  test('令牌平台持久化：新数据记住平台，老数据缺省 gitee', () {
+    final tokens = GiteeTokens(
+      accessToken: 'a',
+      refreshToken: 'r',
+      expiresAt: 123,
+      login: 'westanke',
+      platform: RendezvousPlatform.github,
+    );
+    expect(GiteeTokens.tryParse(_encode(tokens))?.platform,
+        RendezvousPlatform.github);
+    expect(
+      GiteeTokens.tryParse('{"access":"a","refresh":"","login":"o"}')?.platform,
+      RendezvousPlatform.gitee,
     );
   });
 }

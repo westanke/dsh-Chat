@@ -2205,5 +2205,17 @@
   "ds-bot.s120": "Open",
   "ds-bot.s121": "{count} members",
   "ds-bot.s122": "Bots",
-  "ds-bot.s123": "Everyone"
+  "ds-bot.s123": "Everyone",
+  "sessions.s165": "Token platform",
+  "sessions.s166": "{platform} token",
+  "sessions.s167": "Platform selection applies to token connect only; account authorization supports Gitee only.",
+  "bridge-net.s205": "The rendezvous repo is private and needs a {platform} token",
+  "bridge-net.s206": "{platform} token is invalid or lacks repo read permission",
+  "bridge-feat.s207": "Enter a {platform} token",
+  "bridge-feat.s208": "{platform} token is invalid or lacks private repo read access",
+  "bridge-feat.s209": "{platform} returned 404",
+  "bridge-feat.s210": "{platform} API returned {status}",
+  "bridge-feat.s211": "Unexpected {platform} response format",
+  "bridge-feat.s212": "Rendezvous repo {login}/{repo} not found on {platform}; sign in with the same account in the bridge panel first",
+  "bridge-feat.s213": "No auto-pairing key in the rendezvous file; sign in to {platform} again in the bridge panel"
 }

@@ -42,6 +42,8 @@ class _ConnectPageState extends State<ConnectPage> {
   final _code = TextEditingController();
   final _giteeToken = TextEditingController();
   final _tokenFocus = FocusNode(); // 令牌已保存时，聚焦即全选，输入直接覆盖
+  /// 令牌连接选哪家平台；账号授权那条路仍仅支持 Gitee。
+  RendezvousPlatform _tokenPlatform = RendezvousPlatform.gitee;
   final _config = TextEditingController(); // 会合码 / DSH1: / 「地址#配对码」
   final _deviceId =
       'dsh-chat-${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}';
@@ -81,9 +83,13 @@ class _ConnectPageState extends State<ConnectPage> {
     // 直接输入就是覆盖旧令牌。main() 里的 RendezvousStore.load() 是异步的，
     // 这里再读一次，避免首帧时静态字段还是空的。
     _giteeToken.text = RendezvousStore.giteeToken;
+    _tokenPlatform = RendezvousStore.tokenPlatform;
     RendezvousStore.load().then((_) {
       if (!mounted || _giteeToken.text.isNotEmpty) return;
-      setState(() => _giteeToken.text = RendezvousStore.giteeToken);
+      setState(() {
+        _giteeToken.text = RendezvousStore.giteeToken;
+        _tokenPlatform = RendezvousStore.tokenPlatform;
+      });
     });
     _tokenFocus.addListener(() {
       if (!_tokenFocus.hasFocus) return;
@@ -501,11 +507,16 @@ class _ConnectPageState extends State<ConnectPage> {
   /// 首次仍要配对一次（桥面板的配对码），之后地址变了自动跟上。
   Future<void> _giteeDiscover() => _discoverConnect(useToken: false);
 
-  Future<void> _giteeTokenConnect() => _discoverConnect(useToken: true);
+  Future<void> _giteeTokenConnect() =>
+      _discoverConnect(useToken: true, platform: _tokenPlatform);
 
-  /// 会合服务的两条路二选一：[useToken] 为真用粘贴的 Gitee 令牌直接读
-  /// 私有会合仓库；否则走 Gitee 账号 OAuth 授权。
-  Future<void> _discoverConnect({required bool useToken}) async {
+  /// 会合服务的两条路二选一：[useToken] 为真用粘贴的令牌直接读
+  /// 私有会合仓库（[platform] 决定 Gitee/GitHub/AtomGit 的 API 与鉴权头）；
+  /// 否则走 Gitee 账号 OAuth 授权（仅 Gitee）。
+  Future<void> _discoverConnect({
+    required bool useToken,
+    RendezvousPlatform platform = RendezvousPlatform.gitee,
+  }) async {
     if (_busy) return;
     setState(() {
       _busy = true;
@@ -515,8 +526,14 @@ class _ConnectPageState extends State<ConnectPage> {
     try {
       late final List<GiteeDiscovery> foundHosts;
       if (useToken) {
-        foundHosts = await loginWithGiteeTokenHosts(_giteeToken.text);
-        await RendezvousStore.saveToken(_giteeToken.text.trim());
+        foundHosts = await loginWithGiteeTokenHosts(
+          _giteeToken.text,
+          platform: platform,
+        );
+        await RendezvousStore.saveToken(
+          _giteeToken.text.trim(),
+          platform: platform,
+        );
       } else {
         final saved = await GiteeAccountStore.load();
         if (saved == null) {
@@ -737,9 +754,16 @@ class _ConnectPageState extends State<ConnectPage> {
                   const SizedBox(height: 16),
                   _orDivider(),
                   const SizedBox(height: 14),
+                  _hintLine(L10n.tr('sessions.s165')),
+                  const SizedBox(height: 6),
+                  _platformSelector(),
+                  const SizedBox(height: 10),
                   _field(
                     controller: _giteeToken,
-                    hint: L10n.tr('sessions.s54'),
+                    hint: L10n.tr(
+                      'sessions.s166',
+                      {'platform': _tokenPlatform.label},
+                    ),
                     obscure: true,
                     focusNode: _tokenFocus,
                   ),
@@ -747,6 +771,8 @@ class _ConnectPageState extends State<ConnectPage> {
                   _actionButton(L10n.tr('sessions.s55'), _giteeTokenConnect),
                   const SizedBox(height: 6),
                   _hintLine(L10n.tr('sessions.s56') + L10n.tr('sessions.s57')),
+                  const SizedBox(height: 6),
+                  _hintLine(L10n.tr('sessions.s167')),
                 ]),
               _sectionHeader(
                 _ConnectSection.configCode,
@@ -927,6 +953,39 @@ class _ConnectPageState extends State<ConnectPage> {
           horizontal: 14,
           vertical: maxLines > 1 ? 12 : 14,
         ),
+      ),
+    );
+  }
+
+  /// 令牌连接的三平台选择框：沿用输入框同一套填充/描边样式，不引入新 token。
+  Widget _platformSelector() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: c.inputFill,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: c.inputBorder),
+      ),
+      child: DropdownButton<RendezvousPlatform>(
+        value: _tokenPlatform,
+        isExpanded: true,
+        underline: const SizedBox.shrink(),
+        onChanged: _busy
+            ? null
+            : (value) {
+                if (value == null) return;
+                setState(() => _tokenPlatform = value);
+              },
+        items: [
+          for (final p in RendezvousPlatform.values)
+            DropdownMenuItem<RendezvousPlatform>(
+              value: p,
+              child: Text(
+                p.label,
+                style: DsTypography.base.copyWith(color: c.labelPrimary),
+              ),
+            ),
+        ],
       ),
     );
   }

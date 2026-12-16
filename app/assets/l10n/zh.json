@@ -2205,5 +2205,17 @@
   "ds-bot.s120": "去处理",
   "ds-bot.s121": "{count} 位成员",
   "ds-bot.s122": "Bots",
-  "ds-bot.s123": "所有人"
+  "ds-bot.s123": "所有人",
+  "sessions.s165": "令牌平台",
+  "sessions.s166": "{platform} 令牌",
+  "sessions.s167": "平台选择只用于令牌连接；账号授权仍仅支持 Gitee。",
+  "bridge-net.s205": "会合码仓库是私有的，需要 {platform} 令牌",
+  "bridge-net.s206": "{platform} 令牌无效或没有仓库读权限",
+  "bridge-feat.s207": "请填写 {platform} 令牌",
+  "bridge-feat.s208": "{platform} 令牌无效或没有私有仓库读权限",
+  "bridge-feat.s209": "{platform} 返回 404",
+  "bridge-feat.s210": "{platform} 接口返回 {status}",
+  "bridge-feat.s211": "{platform} 返回格式不对",
+  "bridge-feat.s212": "找不到 {platform} 会合仓库 {login}/{repo}，先在桥面板登录同一账号",
+  "bridge-feat.s213": "会合文件里没有自动配对密钥：在桥面板重新登录一次 {platform}"
 }

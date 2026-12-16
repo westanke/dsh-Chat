@@ -297,6 +297,111 @@ void main() {
     });
     expect((await decryptEnvelope(cfg, emptyTicket)).irohTicket, isNull);
   });
+
+  test('三平台 p 字段：缺省 gitee，未知值回落 gitee', () {
+    RendezvousConfig cfg(String? p, {bool code = false}) {
+      final m = <String, dynamic>{
+        'v': 1,
+        'k': 'rdv',
+        'repo': 'westanke/dsh-rendezvous',
+        'branch': 'master',
+        'path': 'rooms/abc.json',
+        'key': 'bagz8oHHXyaiTSa1cw2VlQ',
+        'login': 'westanke',
+        'pub': 'Fv411hGnd4vwkjXMw0X6X8GJbDv9UyKJpuBJS1p0WSo',
+        'p': ?p,
+      };
+      final raw = code
+          ? 'DSH1:${base64Url.encode(utf8.encode(jsonEncode(m)))}'
+          : jsonEncode(m);
+      return RendezvousConfig.tryParse(raw)!;
+    }
+
+    // 老配置码没有 p：必须照旧按 gitee 走。
+    expect(cfg(null).platform, RendezvousPlatform.gitee);
+    expect(cfg('github').platform, RendezvousPlatform.github);
+    expect(cfg('atomgit', code: true).platform, RendezvousPlatform.atomgit);
+    expect(cfg('unknown').platform, RendezvousPlatform.gitee);
+    expect(
+      cfg('github').rawUrl,
+      'https://raw.githubusercontent.com/westanke/dsh-rendezvous/master/rooms/abc.json',
+    );
+    expect(
+      cfg('atomgit').rawUrl,
+      'https://atomgit.com/westanke/dsh-rendezvous/raw/master/rooms/abc.json',
+    );
+    expect(cfg('github').toJson()['p'], 'github');
+  });
+
+  test('GitHub/AtomGit 走各自 contents API 与 Bearer 鉴权', () async {
+    final envelopeJson = jsonEncode(_envelope);
+    Future<void> check(
+      RendezvousPlatform platform, {
+      required String host,
+      required String pathPrefix,
+      required String authorization,
+      required String accept,
+    }) async {
+      final withPlatform = RendezvousConfig(
+        repo: 'westanke/dsh-rendezvous',
+        branch: 'master',
+        path: 'rooms/abc.json',
+        roomKey: 'bagz8oHHXyaiTSa1cw2VlQ',
+        platform: platform,
+      );
+      final client = MockClient((request) async {
+        expect(request.url.host, host);
+        expect(
+          request.url.path,
+          '$pathPrefix/repos/westanke/dsh-rendezvous/contents/rooms/abc.json',
+        );
+        expect(request.url.queryParameters['ref'], 'master');
+        expect(request.headers['authorization'], authorization);
+        expect(request.headers['accept'], accept);
+        return http.Response(
+          jsonEncode({'content': base64Encode(utf8.encode(envelopeJson))}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      expect((await fetchSnapshot(withPlatform, token: 'gt', client: client)).seq, 7);
+    }
+
+    await check(
+      RendezvousPlatform.github,
+      host: 'api.github.com',
+      pathPrefix: '',
+      authorization: 'Bearer gt',
+      accept: 'application/vnd.github+json',
+    );
+    await check(
+      RendezvousPlatform.atomgit,
+      host: 'api.atomgit.com',
+      pathPrefix: '/api/v5',
+      authorization: 'Bearer gt',
+      accept: 'application/json',
+    );
+  });
+
+  test('GitHub 没令牌也走 contents API，不碰 raw 地址', () async {
+    const config = RendezvousConfig(
+      repo: 'westanke/dsh-rendezvous',
+      branch: 'master',
+      path: 'rooms/abc.json',
+      roomKey: 'bagz8oHHXyaiTSa1cw2VlQ',
+      platform: RendezvousPlatform.github,
+    );
+    final client = MockClient((request) async {
+      expect(request.url.host, 'api.github.com');
+      expect(request.headers.containsKey('authorization'), isFalse);
+      return http.Response(
+        jsonEncode({'content': base64Encode(utf8.encode(jsonEncode(_envelope)))}),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    });
+    expect((await fetchSnapshot(config, client: client)).seq, 7);
+  });
 }
 
 /// 按桥端同样的参数封一个信封：HKDF-SHA256(salt=dsh-rendezvous-v1, info=room-key)

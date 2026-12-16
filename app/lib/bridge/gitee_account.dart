@@ -19,6 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../design/l10n.dart';
 import 'hosts.dart';
 import 'platform.dart';
+import 'rendezvous.dart';
 
 /// 与桥端共用同一个 Gitee OAuth 应用（个人自用；client_secret 随包分发）。
 const String giteeClientId =
@@ -45,6 +46,7 @@ class GiteeTokens {
     required this.refreshToken,
     required this.expiresAt,
     required this.login,
+    this.platform = RendezvousPlatform.gitee,
   });
 
   final String accessToken;
@@ -52,11 +54,15 @@ class GiteeTokens {
   final int expiresAt;
   final String login;
 
+  /// 令牌属于哪家平台（OAuth 登录只能是 gitee；令牌登录可选三家）。
+  final RendezvousPlatform platform;
+
   Map<String, Object> toJson() => {
     'access': accessToken,
     'refresh': refreshToken,
     'expiresAt': expiresAt,
     'login': login,
+    'platform': platform.name,
   };
 
   static GiteeTokens? tryParse(String raw) {
@@ -72,6 +78,8 @@ class GiteeTokens {
         refreshToken: refresh,
         expiresAt: (m['expiresAt'] as num?)?.toInt() ?? 0,
         login: login,
+        // 老版本只存过 Gitee：没有这个键就继续按 Gitee 走。
+        platform: RendezvousPlatform.fromWire(m['platform'] as String?),
       );
     } on FormatException {
       return null;
@@ -185,14 +193,21 @@ Future<GiteeTokens> giteeLogin() async {
   return _exchangeCode(code);
 }
 
-/// 令牌模式：用户直接粘 Gitee 令牌（不跳 OAuth），读同一个私有会合仓库。
+/// 令牌模式：用户直接粘令牌（不跳 OAuth），读同一个私有会合仓库。
 ///
 /// 与「用 Gitee 账号自动获取地址」二选一；粘贴的令牌多为长期令牌，所以不存
 /// refresh_token、把过期时间放远，避免 `_ensureFresh` 误触发续期失败。
-Future<GiteeDiscovery> loginWithGiteeToken(String token) async {
+Future<GiteeDiscovery> loginWithGiteeToken(
+  String token, {
+  RendezvousPlatform platform = RendezvousPlatform.gitee,
+}) async {
   final access = token.trim();
-  if (access.isEmpty) throw GiteeAccountException(L10n.tr('bridge-feat.s141'));
-  final login = await _fetchLogin(access);
+  if (access.isEmpty) {
+    throw GiteeAccountException(
+      L10n.tr('bridge-feat.s207', {'platform': platform.label}),
+    );
+  }
+  final login = await _fetchLogin(access, platform);
   final tokens = GiteeTokens(
     accessToken: access,
     refreshToken: '',
@@ -200,6 +215,7 @@ Future<GiteeDiscovery> loginWithGiteeToken(String token) async {
         .add(const Duration(days: 3650))
         .millisecondsSinceEpoch,
     login: login,
+    platform: platform,
   );
   final hosts = await _fetchHostList(tokens);
   await GiteeAccountStore.save(tokens);
@@ -207,10 +223,17 @@ Future<GiteeDiscovery> loginWithGiteeToken(String token) async {
 }
 
 /// 令牌模式：一次拿回该账号下全部桥（多服务端），按更新时间从新到旧。
-Future<List<GiteeDiscovery>> loginWithGiteeTokenHosts(String token) async {
+Future<List<GiteeDiscovery>> loginWithGiteeTokenHosts(
+  String token, {
+  RendezvousPlatform platform = RendezvousPlatform.gitee,
+}) async {
   final access = token.trim();
-  if (access.isEmpty) throw GiteeAccountException(L10n.tr('bridge-feat.s141'));
-  final login = await _fetchLogin(access);
+  if (access.isEmpty) {
+    throw GiteeAccountException(
+      L10n.tr('bridge-feat.s207', {'platform': platform.label}),
+    );
+  }
+  final login = await _fetchLogin(access, platform);
   final tokens = GiteeTokens(
     accessToken: access,
     refreshToken: '',
@@ -218,6 +241,7 @@ Future<List<GiteeDiscovery>> loginWithGiteeTokenHosts(String token) async {
         .add(const Duration(days: 3650))
         .millisecondsSinceEpoch,
     login: login,
+    platform: platform,
   );
   final hosts = await _fetchHostList(tokens);
   await GiteeAccountStore.save(tokens);
@@ -321,7 +345,7 @@ Future<GiteeTokens> _exchangeCode(String code) async {
     if (access.isEmpty) {
       throw GiteeAccountException(L10n.tr('bridge-feat.s148'));
     }
-    final login = await _fetchLogin(access);
+    final login = await _fetchLogin(access, RendezvousPlatform.gitee);
     final tokens = GiteeTokens(
       accessToken: access,
       refreshToken: refresh,
@@ -397,14 +421,18 @@ Future<GiteeTokens> _ensureFresh(GiteeTokens tokens) async {
           DateTime.now().millisecondsSinceEpoch +
           ((json['expires_in'] as num?)?.toInt() ?? 86400) * 1000,
       login: tokens.login,
+      platform: tokens.platform,
     );
   } finally {
     client.close(force: true);
   }
 }
 
-Future<String> _fetchLogin(String access) async {
-  final json = await _giteeGet('/api/v5/user', access);
+Future<String> _fetchLogin(
+  String access,
+  RendezvousPlatform platform,
+) async {
+  final json = await _apiGet(platform, '/user', access);
   final login = json['login'] as String? ?? '';
   if (login.isEmpty) throw GiteeAccountException(L10n.tr('bridge-feat.s153'));
   return login;
@@ -451,11 +479,12 @@ class _RendezvousState {
 /// `state.json` 只有一份、会被后发布的桥覆盖，所以它只当「还没升级的老桥」兜底；
 /// 按 `deviceId` 去重时它不会顶掉 `hosts/` 里的同一条。
 Future<List<GiteeDiscovery>> _fetchHostList(GiteeTokens tokens) async {
-  final base = '/api/v5/repos/${tokens.login}/$giteeRendezvousRepo/contents';
+  final platform = tokens.platform;
+  final base = '/repos/${tokens.login}/$giteeRendezvousRepo/contents';
   Map<String, dynamic>? legacy;
   GiteeAccountException? legacyError;
   try {
-    legacy = await _giteeGet('$base/state.json', tokens.accessToken);
+    legacy = await _apiGet(platform, '$base/state.json', tokens.accessToken);
   } on GiteeAccountException catch (e) {
     legacyError = e;
   }
@@ -464,7 +493,7 @@ Future<List<GiteeDiscovery>> _fetchHostList(GiteeTokens tokens) async {
   final seen = <String>{};
   dynamic dir;
   try {
-    dir = await _giteeGetRaw('$base/hosts', tokens.accessToken);
+    dir = await _apiGetRaw(platform, '$base/hosts', tokens.accessToken);
   } on GiteeAccountException {
     dir = null; // 老账号还没有 hosts/：正常回落 state.json
   }
@@ -475,8 +504,12 @@ Future<List<GiteeDiscovery>> _fetchHostList(GiteeTokens tokens) async {
       if (path == null || !path.endsWith('.json')) continue;
       if (type != null && type != 'file') continue;
       try {
-        final file = await _giteeGet('$base/$path', tokens.accessToken);
-        final state = _stateFromContent(file, manifestPath: path);
+        final file = await _apiGet(platform, '$base/$path', tokens.accessToken);
+        final state = _stateFromContent(
+          file,
+          manifestPath: path,
+          platform: platform,
+        );
         if (state.deviceId.isNotEmpty && !seen.add(state.deviceId)) continue;
         out.add(state.toDiscovery(tokens));
       } on GiteeAccountException {
@@ -486,7 +519,11 @@ Future<List<GiteeDiscovery>> _fetchHostList(GiteeTokens tokens) async {
   }
   if (legacy != null) {
     try {
-      final state = _stateFromContent(legacy, manifestPath: 'state.json');
+      final state = _stateFromContent(
+        legacy,
+        manifestPath: 'state.json',
+        platform: platform,
+      );
       if (state.deviceId.isEmpty || seen.add(state.deviceId)) {
         out.add(state.toDiscovery(tokens));
       }
@@ -497,7 +534,7 @@ Future<List<GiteeDiscovery>> _fetchHostList(GiteeTokens tokens) async {
   if (out.isEmpty) {
     if (legacyError != null && legacyError.message.contains('404')) {
       throw GiteeAccountException(
-        L10n.tr('bridge-feat.s154', {
+        _apiError(platform, 'bridge-feat.s154', 'bridge-feat.s212', {
           'login': tokens.login,
           'repo': giteeRendezvousRepo,
         }),
@@ -513,9 +550,14 @@ Future<List<GiteeDiscovery>> _fetchHostList(GiteeTokens tokens) async {
 _RendezvousState _stateFromContent(
   Map<String, dynamic> json, {
   required String manifestPath,
+  RendezvousPlatform platform = RendezvousPlatform.gitee,
 }) {
   final content = json['content'] as String? ?? '';
-  final decoded = utf8.decode(base64.decode(content.replaceAll('\n', '')));
+  // 三家 contents API 的 base64 都可能夹换行/空格，按空白统一剥离。
+  final clean = content.replaceAll(RegExp(r'\s'), '');
+  final decoded = utf8.decode(
+    base64.decode(clean.padRight((clean.length + 3) & ~3, '=')),
+  );
   final state = jsonDecode(decoded);
   if (state is! Map) throw GiteeAccountException(L10n.tr('bridge-feat.s156'));
   final raw = state['addresses'];
@@ -527,7 +569,9 @@ _RendezvousState _stateFromContent(
   }
   final autoPairKey = state['autoPairKey'] as String? ?? '';
   if (autoPairKey.isEmpty) {
-    throw GiteeAccountException(L10n.tr('bridge-feat.s158'));
+    throw GiteeAccountException(
+      _apiError(platform, 'bridge-feat.s158', 'bridge-feat.s213'),
+    );
   }
   final rawIroh = state['iroh'];
   final irohTicket = rawIroh is Map
@@ -545,20 +589,61 @@ _RendezvousState _stateFromContent(
   );
 }
 
-dynamic _giteeGetRaw(String path, String access) async {
+/// Gitee 沿用旧文案（s159 带 projects 提示），其余平台用带 {platform} 的通版。
+String _apiError(
+  RendezvousPlatform platform,
+  String giteeKey,
+  String genericKey, [
+  Map<String, Object?> params = const {},
+]) =>
+    L10n.tr(
+      platform == RendezvousPlatform.gitee ? giteeKey : genericKey,
+      {'platform': platform.label, ...params},
+    );
+
+/// 鉴权/路径失败统一转成带平台名的文案；令牌本身永不进消息。
+String _apiStatusError(RendezvousPlatform platform, int status) {
+  if (status == 401) {
+    return _apiError(platform, 'bridge-feat.s159', 'bridge-feat.s208');
+  }
+  if (status == 404) {
+    return _apiError(platform, 'bridge-feat.s160', 'bridge-feat.s209');
+  }
+  return _apiError(
+    platform,
+    'bridge-feat.s161',
+    'bridge-feat.s210',
+    {'status': status},
+  );
+}
+
+void _applyApiHeaders(
+  HttpClientRequest request,
+  RendezvousPlatform platform,
+  String access,
+) {
+  request.headers
+    ..set('Authorization', platform.authorization(access))
+    ..set('Accept', platform.accept);
+}
+
+dynamic _apiGetRaw(
+  RendezvousPlatform platform,
+  String path,
+  String access,
+) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
   try {
-    final request = await client.getUrl(Uri.parse('https://gitee.com$path'));
-    request.headers.set('Authorization', 'token $access');
+    final request = await client.getUrl(
+      Uri.parse('${platform.apiBase}$path'),
+    );
+    _applyApiHeaders(request, platform, access);
     final response = await request.close();
     final body = await response.transform(utf8.decoder).join();
     if (response.statusCode != 200) {
-      final message = response.statusCode == 401
-          ? L10n.tr('bridge-feat.s159')
-          : response.statusCode == 404
-          ? L10n.tr('bridge-feat.s160')
-          : L10n.tr('bridge-feat.s161', {'status': response.statusCode});
-      throw GiteeAccountException(message);
+      throw GiteeAccountException(
+        _apiStatusError(platform, response.statusCode),
+      );
     }
     return jsonDecode(body);
   } finally {
@@ -566,20 +651,23 @@ dynamic _giteeGetRaw(String path, String access) async {
   }
 }
 
-Future<Map<String, dynamic>> _giteeGet(String path, String access) async {
+Future<Map<String, dynamic>> _apiGet(
+  RendezvousPlatform platform,
+  String path,
+  String access,
+) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
   try {
-    final request = await client.getUrl(Uri.parse('https://gitee.com$path'));
-    request.headers.set('Authorization', 'token $access');
+    final request = await client.getUrl(
+      Uri.parse('${platform.apiBase}$path'),
+    );
+    _applyApiHeaders(request, platform, access);
     final response = await request.close();
     final body = await response.transform(utf8.decoder).join();
     if (response.statusCode != 200) {
-      final message = response.statusCode == 401
-          ? L10n.tr('bridge-feat.s159')
-          : response.statusCode == 404
-          ? L10n.tr('bridge-feat.s160')
-          : L10n.tr('bridge-feat.s161', {'status': response.statusCode});
-      throw GiteeAccountException(message);
+      throw GiteeAccountException(
+        _apiStatusError(platform, response.statusCode),
+      );
     }
     final json = jsonDecode(body);
     if (json is List) {
@@ -587,7 +675,9 @@ Future<Map<String, dynamic>> _giteeGet(String path, String access) async {
       throw GiteeAccountException(L10n.tr('bridge-feat.s162'));
     }
     if (json is! Map<String, dynamic>) {
-      throw GiteeAccountException(L10n.tr('bridge-feat.s163'));
+      throw GiteeAccountException(
+        _apiError(platform, 'bridge-feat.s163', 'bridge-feat.s211'),
+      );
     }
     return json;
   } finally {
