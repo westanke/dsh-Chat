@@ -274,12 +274,44 @@ android context was not initialized`，netdev 自己 catch 了所以进程活着
 - 设备：HUAWEI Mate X6（`ICL-AL10`，HarmonyOS 6），`hdc list targets` 拿 serial（当前 `192.168.1.211:33039`）；
   hdc 在 `tools/ohos-sdk/sdk/default/openharmony/toolchains/`。
 - 装/启：`hdc -t <serial> install -r <hap>`；`hdc shell aa start -a EntryAbility -b com.dsh.dshchat`。
+  **HAP 必须先签名、且 debug profile 含本机 UDID 才装得上**，见下方坑位。
 - 截图：`hdc shell snapshot_display -f /data/local/tmp/x.jpeg` + `hdc file recv`（没有 `adb screencap`）。
 - 交互：`hdc shell uitest uiInput click|swipe|keyEvent|inputText|text`。**`inputText`/`text` 对长串不落库**
   （只进剪贴板，IME 会显示「来自剪贴板」chip）→ 长文本要「点中输入框 → inputText 塞剪贴板 → 点 chip」，
   短串才行。锁屏后 `keyEvent 2` 只亮屏，解锁要 PIN（自动化别在锁屏上点坐标）。
 - 屏幕 1080×2440；`snapshot_display` 出的预览图按 837×1890 展示时，设备坐标 = 预览坐标 × 1.29。
 - 日志：`/data/app/el2/100/base/com.dsh.dshchat/files/dsh.log`（`tail -c` + `grep -a`，含 `[flutter]` 异常摘要）。
+
+### HAP 直接签名装机（debug profile 绑 UDID）
+
+**踩坑**（2026-12-17，v3.0.0 装 Mate X6）：把 `flutter build hap` 出的 unsigned HAP 直接
+`hdc install` 装不上 —— 鸿蒙真机只认华为证书签过的 HAP，且 **debug 签名把设备 UDID 写死在
+profile（`.p7b`）里**，UDID 不在白名单就签名校验失败。unsigned 包装机报 `9568269`。
+
+**根因**：`flutter build hap` 默认停在 unsigned（本机没配 AGC 自动签名，`--no-codesign`
+只是跳过卡 AGC login）；真机安装走「签名 → 推送 → 安装」三步，跟 Android 的
+`adb install -r` 一步到位完全不同。
+
+**装法（已实测可用）**：
+1. 签名：`HAP_KEYSTORE_PWD=<口令> HAP_KEY_PWD=<口令> HAP_PROFILE_KIND=debug \
+   bash scripts/sign-hap.sh app/build/ohos/hap/entry-default-unsigned.hap \
+   artifacts/dsh-Chat-v<ver>-harmony-debug.hap`。脚本封装 `hap-sign-tool sign-app -mode localSign`，
+   并用 `verify-app` 验签；材料在 `harmony/signing/`（p12 + 调试证书 `.cer` + debug `.p7b`），
+   口令见该目录 README.txt；先 `source tools/env.sh` 才有 `hap-sign-tool.jar`。
+2. 推送 + 安装：`hdc file send <signed.hap> /data/local/tmp/x.hap` →
+   `hdc shell bm install -p /data/local/tmp/x.hap`（或用一步式 `hdc install -r <signed.hap>`）。
+3. 启动：`hdc shell aa start -a EntryAbility -b com.dsh.dshchat`；前台用 `aa dump -a` 看
+   `state #FOREGROUND`。
+
+**装前先判断能不能装**：`hdc shell bm get --udid` 拿设备 UDID，再从 p7b 提取登记的 UDID
+（CMS 里是 64 位十六进制，正则 `rb'[0-9A-F]{64}'` 直接搜 p7b 字节即可），两者一致才装得上。
+本次 debug p7b 里只有 `EC9673…DB7` 一个 UDID、正好是本机，所以直接装上。
+
+**换设备 / 发布**：换另一台设备会失败，要在 AGC 把新 UDID 加进 debug profile、重新出 p7b 再签；
+公开发布走发布证书 + `.app`（`scripts/harmony-release.sh`，不绑 UDID）。
+
+**顺带一坑**：`snapshot_display` 出的图 `hdc file recv` 可能只拉一半（本次 227 KB 只拉到
+147 KB，`read_image` 报图损坏）——拉完比对设备端 `ls -la` 的字节数，差了就重拉。
 
 ## 7. 发版 / AGC
 
