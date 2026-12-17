@@ -324,13 +324,6 @@ extension GatewayApi on GatewayClient {
     return r['trashId'] as String?;
   }
 
-  /// REST POST /api/v1/chat/workspaces（登记工作区，实现拆 gateway_rest.dart）。
-  /// body.path 是授权根内相对路径（WirePath）；目录必须已存在，幂等。
-  Future<String> createWorkspaceRest({
-    required String rootId,
-    required String path,
-  }) => gatewayCreateWorkspace(this, rootId: rootId, path: path);
-
   /// REST PATCH /api/v1/chat/workspaces/{id}（改工作区名，见 gateway_rest.dart）。
   Future<void> renameWorkspaceRest(String workspaceId, String title) =>
       gatewayRenameWorkspace(this, workspaceId, title);

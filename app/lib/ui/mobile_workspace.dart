@@ -7,6 +7,7 @@ library;
 
 import '../bridge/dlog.dart';
 import '../bridge/gateway.dart';
+import '../bridge/workspace_manage.dart';
 import '../design/l10n.dart';
 
 const mobileWorkspaceDir = '.dsh-mobile';
@@ -14,8 +15,8 @@ String get mobileWorkspaceTitle => L10n.tr('shell.s34');
 
 /// 找到或创建「手机会话」工作区：
 /// 1) 已知（本连接内缓存）直接用；2) workspaces 里 title 含「手机」的；
-/// 3) 在首个已知工作区的授权根下建 `.dsh-mobile` 目录（幂等）+ REST 登记，
-/// 并把名字 PATCH 成「手机会话」。失败返回 null（回落到未分组，不阻断发送）。
+/// 3) 在首个已知工作区的授权根下建 `.dsh-mobile` 目录（幂等）+ `workspace-create`
+/// 帧登记，并把名字 PATCH 成「手机会话」。失败返回 null（回落到未分组，不阻断发送）。
 Future<String?> ensureMobileWorkspace(
   GatewayClient gateway,
   String? cachedId,
@@ -43,13 +44,9 @@ Future<String?> ensureMobileWorkspace(
       // 409 = 目录已存在（幂等），其余错误也继续试登记（登记幂等）。
       DshLog.w('ui mobile-dir create ${e.code}');
     }
-    // 登记仍走 REST：`workspace-create` 帧只收**宿主绝对路径**（ws-sessions.ts
-    // 用 resolvePath + matchAuthorizedRootResolved），而客户端只有 rootId +
-    // 根内相对 path，REST /roots 也不下发绝对路径 —— 换不成帧，保留 REST。
-    final wsId = await gateway.createWorkspaceRest(
-      rootId: rootId,
-      path: mobileWorkspaceDir,
-    );
+    // 登记走 `workspace-create` 帧（3.0）：桥侧已支持 rootId + 根内相对 path。
+    final created = await gateway.createWorkspace(mobileWorkspaceDir, rootId: rootId);
+    final wsId = created.workspace.id;
     try {
       // 改名优先 workspace-update 帧（带 name），老桥回退 REST PATCH（title）。
       await gateway.renameWorkspace(wsId, mobileWorkspaceTitle);

@@ -1,10 +1,8 @@
-/// GatewayClient 的工作区管理 REST 通道（真机反馈 2026-11-04 第 7 项）。
+/// GatewayClient 的 REST 兜底通道（真机反馈 2026-11-04 第 7 项）。
 /// 拆出原因：宪法 §7 单文件 ≤500 行（gateway.dart 已超线）。
 ///
-/// 为什么走 REST 而不是 WS workspace-create 帧：那帧要宿主**绝对路径**
-/// （matchAuthorizedRootResolved），客户端拿不到授权根绝对路径；REST
-/// POST /chat/workspaces 的 body.path 是根内相对路径（WirePath），
-/// bridge 内部换算——这是纯手机端可用的建工作区通道。
+/// 3.0 起工作区创建已改走 `workspace-create` 帧（见 workspace_manage.dart，
+/// 桥侧支持 rootId + 根内相对 path）；本文件不再含 POST /chat/workspaces。
 library;
 
 import 'dart:async';
@@ -22,27 +20,6 @@ import 'gateway.dart';
 /// REST POST /api/v1/chat/workspaces（登记工作区；chat.write scope）。
 /// [path] 是授权根内相对路径；目录必须已存在（createWorkspace lstat 校验），
 /// 幂等返回既有工作区。返回 workspaceId。
-Future<String> gatewayCreateWorkspace(
-  GatewayClient gateway, {
-  required String rootId,
-  required String path,
-}) async {
-  final resp = await _restJson(
-    gateway,
-    method: 'POST',
-    path: '/api/v1/chat/workspaces',
-    body: {'rootId': rootId, 'path': path},
-    fail: L10n.tr('bridge-net.s75'),
-    timeout: L10n.tr('bridge-net.s76'),
-  );
-  final ws = resp is Map ? resp['workspace'] : null;
-  final id = ws is Map ? ws['workspaceId'] ?? ws['id'] : null;
-  if (id is! String || id.isEmpty) {
-    throw RequestException('BAD_REPLY', L10n.tr('bridge-net.s77'));
-  }
-  return id;
-}
-
 /// REST PATCH /api/v1/chat/workspaces/{id}（改工作区名，chat.write scope）。
 /// 内核自定的 title 不合意时用来落成「手机会话」。
 Future<void> gatewayRenameWorkspace(

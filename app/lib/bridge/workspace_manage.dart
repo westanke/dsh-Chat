@@ -47,11 +47,13 @@ class WorkspaceCreateResult {
 extension WorkspaceManageFrames on GatewayClient {
   /// 新建（或幂等命中）工作区。
   ///
-  /// [path] 必须是**宿主绝对路径**且在授权根内（桥先做双侧 realpath 归一，
-  /// 根外直接 403 `PATH_OUTSIDE_ROOTS`）；这一步客户端不做预判，让桥说原因。
-  Future<WorkspaceCreateResult> createWorkspace(String path) async {
+  /// [rootId] + [path]（根内相对路径）是 3.0 起的主路径：桥按 id 选根、逐段
+  /// realpath 复核防逃逸。不传 [rootId] 时 [path] 按宿主绝对路径处理（老桥兼容）。
+  Future<WorkspaceCreateResult> createWorkspace(String path, {String? rootId}) async {
     _requireWorkspaceManage(L10n.tr('bridge-core.s62'));
-    final r = await request('workspace-create', {'path': path});
+    final body = <String, dynamic>{'path': path};
+    if (rootId != null) body['rootId'] = rootId;
+    final r = await request('workspace-create', body);
     return WorkspaceCreateResult.fromJson(r);
   }
 
