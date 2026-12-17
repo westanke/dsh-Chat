@@ -246,7 +246,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('connection section shows hello device scopes read-only', (
+  testWidgets('connection section shows device info, no permission chips', (
     tester,
   ) async {
     final gw = GatewayClient(baseUrl: 'http://192.168.1.10:3090')
@@ -258,10 +258,10 @@ void main() {
     await pump(tester, gateway: gw);
     expect(find.text('My Bridge'), findsOneWidget);
     expect(find.text('dev-1'), findsOneWidget);
-    expect(find.text('聊天读取'), findsOneWidget);
-    expect(find.text('设置读取'), findsOneWidget);
-    // 未识别 scope 原样保留，不假装成中文。
-    expect(find.text('mystery.scope'), findsOneWidget);
+    // 3.0.0 取消设备权限体系：配对即全权限，不再消费/展示 scopes。
+    expect(find.text('聊天读取'), findsNothing);
+    expect(find.text('设置读取'), findsNothing);
+    expect(find.text('mystery.scope'), findsNothing);
     // HTTP 明文警告出现。
     expect(find.textContaining('HTTP 明文连接'), findsOneWidget);
     // 诚实说明授权前提，不摆无法生效的开关。

@@ -14,6 +14,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../design/l10n.dart';
 import 'release_check.dart';
 
 const String _giteeLatest =
@@ -47,6 +48,30 @@ Future<String?> fetchRunningBridgeVersion(
   } finally {
     if (own) c.close();
   }
+}
+
+/// 连接成功的判据（用户 2026-12-16 口径）：**拿到服务端的桥版本才算连上**。
+///
+/// WS hello 通了只说明握手成功；只有 healthz 把 pluginVersion 读回来，
+/// 才能确认这台桥真的在提供服务。读不到就抛这个异常，调用方把它显示在
+/// 连接进度面板上（失败原因必须可见，面板不能靠定时器自己消失）。
+class BridgeVersionUnavailableException implements Exception {
+  const BridgeVersionUnavailableException();
+
+  String get message => L10n.tr('shell.s37');
+
+  @override
+  String toString() => message;
+}
+
+/// 拿到桥版本则返回版本号；读不到抛 [BridgeVersionUnavailableException]。
+Future<String> requireBridgeVersion(
+  String baseUrl, {
+  http.Client? client,
+}) async {
+  final v = await fetchRunningBridgeVersion(baseUrl, client: client);
+  if (v == null || v.isEmpty) throw const BridgeVersionUnavailableException();
+  return v;
 }
 
 /// 已发布的最新桥版本（如 `2.19.0`）；拉不到返回 null。

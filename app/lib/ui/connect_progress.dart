@@ -30,6 +30,11 @@ class ConnectProgress extends ChangeNotifier {
   bool finished = false;
   Object? error;
 
+  /// 面板被关掉后，调用方那条连接异步链可能还在往下走（用户点了 X，
+  /// 但 connectHost 没被取消）。此时所有状态写入都作废，避免 notifyListeners
+  /// 打到已 dispose 的 ChangeNotifier 上。
+  bool _disposed = false;
+
   bool get failed => error != null;
 
   bool isDone(ConnectPhase p) => finished || p.index < phase.index;
@@ -37,25 +42,35 @@ class ConnectProgress extends ChangeNotifier {
   bool isCurrent(ConnectPhase p) =>
       !finished && !failed && p.index == phase.index;
 
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
   void go(ConnectPhase p, [String? text]) {
+    if (_disposed) return;
     phase = p;
     if (text != null && text.isNotEmpty) detail = text;
     notifyListeners();
   }
 
   void setVersionLine(String line) {
+    if (_disposed) return;
     if (line == versionLine) return;
     versionLine = line;
     notifyListeners();
   }
 
   void allDone() {
+    if (_disposed) return;
     finished = true;
     detail = null;
     notifyListeners();
   }
 
   void fail(Object e) {
+    if (_disposed) return;
     error = e;
     notifyListeners();
   }
@@ -92,11 +107,16 @@ class ConnectProgressSheet extends StatelessWidget {
     super.key,
     required this.colors,
     required this.progress,
+    this.title,
     this.onCancel,
   });
 
   final DsColors colors;
   final ConnectProgress progress;
+
+  /// 面板标题：从「切换主机」入口进来显示切换主机，从连接/登录页进来显示连接主机。
+  /// 不传时退回「切换主机」（兼容旧调用与单测）。
+  final String? title;
 
   /// 右上角的关闭（只关面板，不打断已发出的连接）。
   final VoidCallback? onCancel;
@@ -128,7 +148,7 @@ class ConnectProgressSheet extends StatelessWidget {
                   children: [
                     const Spacer(),
                     Text(
-                      L10n.tr('sessions.s72'),
+                      title ?? L10n.tr('sessions.s72'),
                       style: DsTypography.baseStrong.copyWith(
                         color: colors.labelPrimary,
                       ),
@@ -303,11 +323,17 @@ class ConnectProgressSheet extends StatelessWidget {
 
 /// 打开进度面板并返回控制器；调用方在连接结束后 `close()`。
 class ConnectProgressHost {
-  ConnectProgressHost(this._context, this.colors, {required String hostName})
+  ConnectProgressHost(
+    this._context,
+    this.colors, {
+    required String hostName,
+    this.title,
+  })
     : progress = ConnectProgress(hostName: hostName);
 
   final BuildContext _context;
   final DsColors colors;
+  final String? title;
   final ConnectProgress progress;
   BuildContext? _sheet;
   bool _closed = false;
@@ -338,8 +364,11 @@ class ConnectProgressHost {
           return ConnectProgressSheet(
             colors: colors,
             progress: progress,
+            title: title,
             onCancel: () {
-              if (ctx.mounted) Navigator.of(ctx).pop();
+              // 用户点 X 是唯一的手动取消入口：不靠任何定时器，
+              // 走 close() 统一收面板并释放 progress（后续异步链写入会被守卫拦下）。
+              unawaited(close());
             },
           );
         },
@@ -352,6 +381,8 @@ class ConnectProgressHost {
     if (_closed) return;
     _closed = true;
     // 等面板真的建起来（最多 2s）：快连接下 pop 不会丢，慢连接不额外拖延。
+    // 这里的 timeout 只兜「面板还没建起来」，不是靠时间决定面板何时消失——
+    // 消失只由两件事触发：拿到桥版本（成功）或用户点 X（取消）。
     await _opened.future.timeout(const Duration(seconds: 2), onTimeout: () {});
     final sheet = _sheet;
     if (sheet != null && sheet.mounted) {

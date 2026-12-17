@@ -16,7 +16,6 @@ class _ConnectionSection extends StatelessWidget {
     final device = gw?.device;
     final deviceName = _deviceName(device);
     final deviceId = _asString(device?['id']);
-    final scopes = _scopes(device);
     return _Section(
       colors: c,
       title: L10n.tr('settings.s1'),
@@ -55,20 +54,6 @@ class _ConnectionSection extends StatelessWidget {
             value: appSettings.clientBrief,
             onChanged: appSettings.setClientBrief,
           ),
-          if (scopes.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: DsSpacing.settingsCardPadH,
-                vertical: DsSpacing.settingsCardPadV,
-              ),
-              child: Wrap(
-                spacing: DsSpacing.settingsChipGap,
-                runSpacing: DsSpacing.settingsChipGap,
-                children: [
-                  for (final s in scopes) _ScopeChip(colors: c, label: s),
-                ],
-              ),
-            ),
           Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: DsSpacing.settingsCardPadH,
@@ -90,14 +75,6 @@ class _ConnectionSection extends StatelessWidget {
       _asString(device?['name']);
 
   static String _asString(Object? value) => value is String ? value.trim() : '';
-
-  static List<String> _scopes(Map<String, dynamic>? device) {
-    final raw = device?['scopes'];
-    if (raw is List) {
-      return List<String>.unmodifiable(raw.map((e) => e.toString()));
-    }
-    return const <String>[];
-  }
 
   static String _stateLabel(GatewayState s) => switch (s) {
     GatewayState.idle => L10n.tr('settings.s2'),

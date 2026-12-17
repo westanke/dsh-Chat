@@ -328,31 +328,38 @@ class _AppRootState extends State<_AppRoot> {
   ///
   /// 进度不是定时器猜的：`ConnectPhase` 由 `connectHost`/`pairDiscoveredBridge`
   /// 在探活、选中地址、握手、iroh 隧道处真实回调；最后一步「读取工作区」
-  /// 等 `loadSessions()` 真跑完才算完成（用户 2026-12-10：切换服务端要能看到卡在哪）。
+  /// 以**读到服务端桥版本**为成功判据（用户 2026-12-16 口径），再拉会话。
+  /// 面板不再靠固定延时消失：成功由版本读到驱动，失败留着显示原因等用户点 X。
   Future<void> _connectWithProgress(
     String hostName,
-    Future<HostConnectResult> Function(ConnectPhaseSink onPhase) run,
-  ) async {
+    Future<HostConnectResult> Function(ConnectPhaseSink onPhase) run, {
+    String? title,
+  }) async {
     final sheet = ConnectProgressHost(
       context,
       widget.colors,
       hostName: hostName,
+      title: title,
     )..open();
     final progress = sheet.progress;
     try {
-      // 兜底超时：换主机要探活 + 逐条重试，慢网络下能拖几分钟；
-      // 面板不能无限挂着（真机反馈 2026-12-12：会话已拉完，面板还卡在第三步）。
+      // 兜底超时只是网络保护：超时会变成一条可见的失败原因，面板照样留着。
       final result = await run(progress.go).timeout(
         const Duration(seconds: 90),
         onTimeout: () => throw HostConnectException(L10n.tr('shell.s1')),
       );
       if (!mounted) {
         result.gateway.dispose();
+        await sheet.close();
         return;
       }
-      _replaceConnection(result.gateway, host: result.host);
       progress.go(ConnectPhase.loadWorkspace);
-      unawaited(_fillBridgeVersion(progress, result.gateway.baseUrl));
+      // 成功判据：必须读到服务端桥版本。读不到抛异常 → 走下面的失败分支，
+      // 面板停在失败态并显示原因；此时还没替换当前连接，不会出现
+      // 「面板说失败、聊天页却已经切过去」的错位。
+      final version = await requireBridgeVersion(result.gateway.baseUrl);
+      progress.setVersionLine(L10n.tr('shell.s2', {'v': version}));
+      _replaceConnection(result.gateway, host: result.host);
       try {
         // 会话列表是「读取工作区」这一步的内容，它卡住同样不该把面板拖住。
         final state = _chatState;
@@ -364,25 +371,13 @@ class _AppRootState extends State<_AppRoot> {
       }
       if (!mounted) return;
       progress.allDone();
-      await Future<void>.delayed(const Duration(milliseconds: 450));
+      // 版本读到即收面板，不用时间卡。
+      await sheet.close();
     } on Object catch (e) {
       progress.fail(e);
-      // 停一下让用户看清卡在哪一步，再交给调用方弹 SnackBar。
-      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      // 失败面板留在屏幕上（不自动关、不延时消失），用户点右上角 X 才走。
+      if (!mounted) await sheet.close();
       rethrow;
-    } finally {
-      await sheet.close();
-    }
-  }
-
-  /// 版本行是锦上添花：读不到就留空，不阻塞连接。
-  Future<void> _fillBridgeVersion(
-    ConnectProgress progress,
-    String baseUrl,
-  ) async {
-    final v = await fetchRunningBridgeVersion(baseUrl);
-    if (v != null && v.isNotEmpty) {
-      progress.setVersionLine(L10n.tr('shell.s2', {'v': v}));
     }
   }
 
@@ -392,15 +387,19 @@ class _AppRootState extends State<_AppRoot> {
         ? L10n.tr('shell.s3')
         : found.deviceName;
     try {
-      await _connectWithProgress(name, (onPhase) async {
-        final r = await pairDiscoveredBridge(found, onPhase: onPhase);
-        await DshCredentials.save(
-          baseUrl: r.host.baseUrl,
-          token: r.host.token ?? '',
-        );
-        await DshHosts.upsert(r.host);
-        return r;
-      });
+      await _connectWithProgress(
+        name,
+        (onPhase) async {
+          final r = await pairDiscoveredBridge(found, onPhase: onPhase);
+          await DshCredentials.save(
+            baseUrl: r.host.baseUrl,
+            token: r.host.token ?? '',
+          );
+          await DshHosts.upsert(r.host);
+          return r;
+        },
+        title: L10n.tr('sessions.s72'),
+      );
     } on Object catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -422,15 +421,19 @@ class _AppRootState extends State<_AppRoot> {
         ? L10n.tr('shell.s6')
         : host.displayName;
     try {
-      await _connectWithProgress(name, (onPhase) async {
-        final r = await connectHost(
-          host.copyWith(token: token),
-          onPhase: onPhase,
-        );
-        await DshCredentials.save(baseUrl: r.host.baseUrl, token: token);
-        await DshHosts.upsert(r.host);
-        return r;
-      });
+      await _connectWithProgress(
+        name,
+        (onPhase) async {
+          final r = await connectHost(
+            host.copyWith(token: token),
+            onPhase: onPhase,
+          );
+          await DshCredentials.save(baseUrl: r.host.baseUrl, token: token);
+          await DshHosts.upsert(r.host);
+          return r;
+        },
+        title: L10n.tr('sessions.s72'),
+      );
     } on Object catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

@@ -8,6 +8,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../bridge/bridge_version.dart';
 import '../bridge/credentials.dart';
 import '../bridge/device.dart';
 import '../bridge/gitee_account.dart';
@@ -251,6 +252,7 @@ class _ConnectPageState extends State<ConnectPage> {
       hostName: host.displayName.isEmpty
           ? L10n.tr('sessions.s26')
           : host.displayName,
+      title: L10n.tr('sessions.s169'),
     )..open();
     _progressSheet = sheet;
     final progress = sheet.progress;
@@ -268,13 +270,17 @@ class _ConnectPageState extends State<ConnectPage> {
           );
       if (!mounted) {
         r.gateway.dispose();
+        await sheet.close();
         return;
       }
       setState(() => _probeNote = r.note);
+      progress.go(ConnectPhase.loadWorkspace);
+      // 成功判据：拿到服务端桥版本才算连上（用户 2026-12-16 口径）。
+      // 读不到抛异常 → 面板留在失败态并显示原因，不靠定时消失。
+      final version = await requireBridgeVersion(r.gateway.baseUrl);
+      progress.setVersionLine(L10n.tr('shell.s2', {'v': version}));
       progress.allDone();
-      // 让「已连接」露一下再进聊天页：进页后会话列表由 ChatState 自己拉，
-      // 这里不再重复等一次往返。
-      await Future<void>.delayed(const Duration(milliseconds: 400));
+      // 版本读到即收面板，不用时间卡。
       await sheet.close();
       if (!mounted) {
         r.gateway.dispose();
@@ -288,9 +294,11 @@ class _ConnectPageState extends State<ConnectPage> {
       );
     } on HostConnectException catch (e) {
       progress.fail(e);
-      await Future<void>.delayed(const Duration(milliseconds: 1200));
-      await sheet.close();
-      if (!mounted) return;
+      // 失败面板留着显示原因，用户点 X 才关。
+      if (!mounted) {
+        await sheet.close();
+        return;
+      }
       setState(() {
         _busy = false;
         _failedHost = host;
@@ -299,9 +307,10 @@ class _ConnectPageState extends State<ConnectPage> {
       });
     } on Object catch (e) {
       progress.fail(e);
-      await Future<void>.delayed(const Duration(milliseconds: 1200));
-      await sheet.close();
-      if (!mounted) return;
+      if (!mounted) {
+        await sheet.close();
+        return;
+      }
       setState(() {
         _busy = false;
         _failedHost = host;
@@ -323,6 +332,7 @@ class _ConnectPageState extends State<ConnectPage> {
       hostName: found.deviceName.isEmpty
           ? L10n.tr('sessions.s26')
           : found.deviceName,
+      title: L10n.tr('sessions.s169'),
     )..open();
     _progressSheet = sheet;
     final progress = sheet.progress;
@@ -344,11 +354,15 @@ class _ConnectPageState extends State<ConnectPage> {
       );
       if (!mounted) {
         r.gateway.dispose();
+        await sheet.close();
         return;
       }
       setState(() => _probeNote = r.note);
+      progress.go(ConnectPhase.loadWorkspace);
+      // 成功判据：拿到服务端桥版本；读不到就是失败，面板留着显示原因。
+      final version = await requireBridgeVersion(r.gateway.baseUrl);
+      progress.setVersionLine(L10n.tr('shell.s2', {'v': version}));
       progress.allDone();
-      await Future<void>.delayed(const Duration(milliseconds: 400));
       await sheet.close();
       if (!mounted) {
         r.gateway.dispose();
@@ -361,11 +375,12 @@ class _ConnectPageState extends State<ConnectPage> {
         host: r.host,
       );
     } on Object catch (e) {
-      // 失败留在面板里（progress.fail），登录页不再写 _error。
+      // 失败留在面板里（progress.fail），不自动关；登录页不再写 _error。
       progress.fail(e);
-      await Future<void>.delayed(const Duration(milliseconds: 1200));
-      await sheet.close();
-      if (!mounted) return;
+      if (!mounted) {
+        await sheet.close();
+        return;
+      }
       setState(() {
         _busy = false;
         _failedHost = null;

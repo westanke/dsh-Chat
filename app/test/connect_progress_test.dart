@@ -4,11 +4,16 @@ import 'package:dshchat/ui/connect_progress.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-Widget _host(ConnectProgress p, {VoidCallback? onCancel}) => MaterialApp(
+Widget _host(
+  ConnectProgress p, {
+  VoidCallback? onCancel,
+  String? title,
+}) => MaterialApp(
   home: Scaffold(
     body: ConnectProgressSheet(
       colors: const DsColors(false),
       progress: p,
+      title: title,
       onCancel: onCancel,
     ),
   ),
@@ -78,5 +83,27 @@ void main() {
     await tester.pump();
     expect(find.text('连接失败'), findsOneWidget);
     expect(find.text('连接超时'), findsOneWidget);
+  });
+
+  testWidgets('标题随入口变化：连接页显示「连接主机」', (tester) async {
+    final p = ConnectProgress(hostName: 'wangke-PC');
+    await tester.pumpWidget(_host(p, title: '连接主机'));
+    expect(find.text('连接主机'), findsOneWidget);
+    expect(find.text('切换主机'), findsNothing);
+  });
+
+  test('面板关掉后异步链继续写入也不会 notify 已 dispose 的 notifier', () {
+    final p = ConnectProgress(hostName: 'x');
+    p.go(ConnectPhase.pickRoute, '命中地址');
+    p.dispose();
+    // 用户点了 X 后底层 connectHost 还在跑，下面这些写入必须静默作废。
+    expect(() {
+      p.go(ConnectPhase.secureChannel);
+      p.setVersionLine('桥 3.0.3');
+      p.allDone();
+      p.fail('迟到的失败');
+    }, returnsNormally);
+    expect(p.failed, isFalse);
+    expect(p.versionLine, isEmpty);
   });
 }

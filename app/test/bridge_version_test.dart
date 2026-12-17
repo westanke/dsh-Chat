@@ -74,4 +74,28 @@ void main() {
       expect(await fetchRunningBridgeVersion('', client: MockClient((_) async => http.Response('{}', 200))), isNull);
     });
   });
+
+  group('requireBridgeVersion（连接成功判据）', () {
+    test('读到版本 → 返回版本号', () async {
+      final client = MockClient((_) async => http.Response(
+            '{"ok":true,"pluginVersion":"3.0.3"}',
+            200,
+          ));
+      expect(await requireBridgeVersion('http://x', client: client), '3.0.3');
+    });
+
+    test('读不到 → 抛带原因的异常（面板据此显示失败原因）', () async {
+      final client = MockClient((_) async => http.Response('{"ok":true}', 200));
+      expect(
+        () => requireBridgeVersion('http://x', client: client),
+        throwsA(
+          isA<BridgeVersionUnavailableException>().having(
+            (e) => e.message,
+            'message',
+            contains('读不到桥版本'),
+          ),
+        ),
+      );
+    });
+  });
 }

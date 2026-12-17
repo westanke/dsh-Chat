@@ -359,44 +359,6 @@ class _SegmentedRow<T extends Enum> extends StatelessWidget {
   }
 }
 
-class _ScopeChip extends StatelessWidget {
-  const _ScopeChip({required this.colors, required this.label});
-
-  final DsColors colors;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = colors;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: DsSpacing.settingsChipPadH,
-        vertical: DsSpacing.settingsChipPadV,
-      ),
-      decoration: BoxDecoration(
-        color: c.settingsField,
-        borderRadius: BorderRadius.circular(DsSpacing.settingsChipRadius),
-      ),
-      child: Text(
-        _labelFor(label),
-        style: DsTypography.caption.copyWith(color: c.labelSecondary),
-      ),
-    );
-  }
-
-  static String _labelFor(String scope) =>
-      {
-        'chat.read': L10n.tr('settings.s52'),
-        'chat.write': L10n.tr('settings.s53'),
-        'files.read': L10n.tr('settings.s54'),
-        'files.write': L10n.tr('settings.s55'),
-        'files.delete': L10n.tr('settings.s56'),
-        'settings.read': L10n.tr('settings.s57'),
-        'settings.write': L10n.tr('settings.s58'),
-      }[scope] ??
-      scope;
-}
-
 class _WarningBanner extends StatelessWidget {
   const _WarningBanner({required this.colors, required this.text, this.title});
 
