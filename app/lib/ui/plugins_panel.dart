@@ -208,7 +208,7 @@ class _PluginsPanelState extends State<PluginsPanel> {
         gateway.settingsWriteAvailable;
   }
 
-  /// 打开插件配置页（读 REST、写 `plugin-settings-mutate`）。
+  /// 打开插件配置页（读写均走 `/ws/mobile` 帧）。
   Future<void> _openSettings() async {
     await showPluginSettingsPage(
       context,

@@ -1,6 +1,6 @@
 /// 「插件配置」页：列出并编辑内核设置里 `ui-*` / `*locale` 两个命名空间。
 ///
-/// 协议依据见 `bridge/settings_namespaces.dart` 的头注释：**读 REST、写帧**。
+/// 协议依据见 `bridge/settings_namespaces.dart` 的头注释：读写均走帧。
 /// 页面只做三件事：筛出可写命名空间、把当前值摊成 JSON 文本框、保存时发
 /// 顶层 diff（`plugin-settings-mutate`，CAS 带 `expectedRevision`）。
 ///

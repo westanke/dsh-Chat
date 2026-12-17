@@ -218,18 +218,6 @@ void main() {
     gw.dispose();
   });
 
-  group('hasScope（hello.device.scopes 快照判权）', () {
-    test('快照缺失不当「缺权」处理，缺了才报缺', () {
-      final gw = _FakeGateway()..device = null;
-      expect(gw.hasScope('settings.write'), isTrue, reason: '老桥不发 device，误拦比放过糟');
-      gw.device = <String, dynamic>{'scopes': <String>['chat.read', 'chat.write']};
-      expect(gw.hasScope('settings.write'), isFalse);
-      gw.device = <String, dynamic>{'scopes': <String>['chat.read', 'settings.write']};
-      expect(gw.hasScope('settings.write'), isTrue);
-      gw.dispose();
-    });
-  });
-
   group('运行时版本提取（内核报错里抠真实版本）', () {
     test('认得出内核原文里的 this application runs DSH X', () {
       expect(

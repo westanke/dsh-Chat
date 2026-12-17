@@ -11,9 +11,7 @@
 /// 2. body 构造与 `sendText` 共用 `messageFrameBody`，字段漏一个就会红。
 library;
 
-import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:dshchat/bridge/content.dart';
 import 'package:dshchat/bridge/gateway.dart';
@@ -112,72 +110,78 @@ void main() {
     expect(hint, contains('分批'));
   });
 
-  test('gatewaySendMessage：POST 到 /messages，body 与 WS 帧同形，202 即成功', () async {
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    final captured = Completer<Map<String, dynamic>>();
-    var seenMethod = '';
-    var seenSegments = <String>[];
-    var seenAuth = '';
-    server.listen((req) async {
-      seenMethod = req.method;
-      seenSegments = req.uri.pathSegments;
-      seenAuth = req.headers.value('authorization') ?? '';
-      captured.complete(
-        jsonDecode(await utf8.decodeStream(req)) as Map<String, dynamic>,
-      );
-      req.response.statusCode = 202;
-      req.response.write('{}');
-      await req.response.close();
-    });
-    final gw = GatewayClient(baseUrl: 'http://127.0.0.1:${server.port}')
-      ..token = 't0k3n';
+  test('gatewaySendMessage：走分块帧，组包后与原始 content 一致', () async {
+    final gw = _ChunkRecordingGateway();
     await gatewaySendMessage(
       gw,
       sessionId: 'sess 1',
       parts: [
         PromptPart.text('看图'),
-        PromptPart.image('image/jpeg', 'QUJD', name: 'a.jpg'),
+        PromptPart.image('image/jpeg', _b64(700 * 1024), name: 'a.jpg'),
       ],
     );
-    final body = await captured.future;
-    await server.close(force: true);
 
-    expect(seenMethod, 'POST');
-    // sessionId 必须 percent-encode（带空格的 id 不能拼坏路径）
-    expect(seenSegments, ['api', 'v1', 'chat', 'sessions', 'sess 1', 'messages']);
-    expect(seenAuth, 'Bearer t0k3n');
-    expect(body['mode'], 'queue');
-    expect(body['clientTimeZone'], isNotEmpty);
-    expect(body['clientRequestId'], isA<String>());
-    expect((body['clientRequestId'] as String), startsWith('c'));
-    final content = body['content'] as List;
+    expect(gw.frames.map((f) => f.$1), [
+      'message-open',
+      'message-chunk',
+      'message-chunk',
+      'message-finish',
+    ]);
+    final open = gw.frames.first.$2;
+    expect(open['sessionId'], 'sess 1');
+    expect(open['mode'], 'queue');
+    expect(open['clientTimeZone'], isNotEmpty);
+    expect(open['clientRequestId'], isA<String>());
+    expect((open['clientRequestId'] as String), startsWith('c'));
+    expect(open['totalBytes'], isA<int>());
+
+    final chunks = gw.frames.where((f) => f.$1 == 'message-chunk').toList();
+    for (var i = 0; i < chunks.length; i += 1) {
+      expect(chunks[i].$2['index'], i);
+      expect((chunks[i].$2['data'] as String).length, lessThanOrEqualTo(512 * 1024));
+    }
+    final joined = chunks.map((f) => f.$2['data'] as String).join();
+    final content = jsonDecode(utf8.decode(base64.decode(joined))) as List;
     expect(content, hasLength(2));
-    expect((content[1] as Map)['data'], 'QUJD');
+    expect((content[0] as Map)['text'], '看图');
+    expect((content[1] as Map)['data'], _b64(700 * 1024));
     expect((content[1] as Map)['mediaType'], 'image/jpeg');
+
+    final finish = gw.frames.last.$2;
+    expect(finish['uploadId'], 'u-1');
+    expect(finish['clientRequestId'], open['clientRequestId']);
   });
 
-  test('gatewaySendMessage：服务端 413 映射成带状态码的 RequestException', () async {
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    server.listen((req) async {
-      await utf8.decodeStream(req); // 吃完请求体再回，避免对端写失败
-      req.response.statusCode = 413;
-      req.response.write('{"error":"too large"}');
-      await req.response.close();
-    });
-    final gw = GatewayClient(baseUrl: 'http://127.0.0.1:${server.port}')
-      ..token = 't0k3n';
+  test('gatewaySendMessage：超 12 MB 直接拒绝，不发任何帧', () async {
+    final gw = _ChunkRecordingGateway();
     await expectLater(
       gatewaySendMessage(
         gw,
         sessionId: 's1',
-        parts: [PromptPart.text('x')],
+        parts: [PromptPart.text(_b64(13 * 1024 * 1024))],
       ),
       throwsA(
         isA<RequestException>()
-            .having((e) => e.code, 'code', 'HTTP_413')
-            .having((e) => e.message, 'message', contains('发送失败')),
+            .having((e) => e.code, 'code', 'PAYLOAD_TOO_LARGE'),
       ),
     );
-    await server.close(force: true);
+    expect(gw.frames, isEmpty);
   });
+}
+
+/// 只录制帧、不起真实 WS 的假网关。
+class _ChunkRecordingGateway extends GatewayClient {
+  _ChunkRecordingGateway() : super(baseUrl: 'http://127.0.0.1:3090');
+
+  final List<(String, Map<String, dynamic>)> frames = [];
+
+  @override
+  Future<Map<String, dynamic>> request(
+    String type,
+    Map<String, dynamic> payload,
+  ) async {
+    frames.add((type, Map<String, dynamic>.from(payload)));
+    if (type == 'message-open') return <String, dynamic>{'uploadId': 'u-1'};
+    return <String, dynamic>{'ok': true, 'uploadId': 'u-1'};
+  }
 }

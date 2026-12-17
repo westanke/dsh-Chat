@@ -115,7 +115,7 @@ class _PluginsExemptionsTabState extends State<PluginsExemptionsTab> {
         builder: (dialogContext) => _GrantDialog(
           colors: widget.colors,
           runtime: runtime,
-          scopeMissing: !widget.center.gateway.hasScope('settings.write'),
+          scopeMissing: false,
         ),
       );
       if (input == null) return;

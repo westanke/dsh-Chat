@@ -1,12 +1,8 @@
-/// 插件设置命名空间：读走 REST，写走 `plugin-settings-mutate` 帧。
+/// 插件设置命名空间：读写都走 `/ws/mobile` 帧（3.0.0 REST 退役）。
 ///
-/// 这个不对称是桥的既定契约，不是客户端偷懒：
-/// - 读：`GET /api/v1/settings/namespaces`（`settings-namespaces-v1`）。桥的
-///   `plugin-settings` **帧名**从 2.x 起就被「启用/停用 bundle」占用了，按
-///   「能力位只增不撤」不能改名，所以读侧不另开帧
-///   （bridge `src/host/ws-plugin-settings.ts:10-28`）。
-/// - 写：`plugin-settings-mutate` 帧，带 `expectedRevision` 做 CAS（同文件
-///   `:58-72`：缺 revision 即拒）。这是手机上唯一能改插件配置的通道。
+/// - 读：`settings-namespaces` 帧（`settings-namespaces-v1`，与退役的
+///   `GET /api/v1/settings/namespaces` 同形：secret 脱敏、逐条标 writable）。
+/// - 写：`plugin-settings-mutate` 帧，带 `expectedRevision` 做 CAS（缺 revision 即拒）。
 ///
 /// 内核的命名空间写入只放行两类：`ui-*` 与 `*locale`（bridge
 /// `src/host/bridge/kernel-allowlist.ts` 的 `settings/mutate` 白名单）。
@@ -23,7 +19,7 @@ import 'gateway.dart';
 import 'plugin_frames.dart' show PluginFrames;
 import 'plugin_models.dart' show PluginSettingsOp;
 
-/// 一个设置命名空间的当前值（`GET /settings/namespaces` 的条目）。
+/// 一个设置命名空间的当前值（`settings-namespaces` 帧的条目）。
 class SettingsNamespaceEntry {
   const SettingsNamespaceEntry({
     required this.ns,
@@ -75,7 +71,7 @@ class SettingsNamespaceEntry {
   }
 }
 
-/// `GET /api/v1/settings/namespaces` 的应答（`{writable, namespaces}`）。
+/// `settings-namespaces` 帧的应答（`{writable, namespaces}`）。
 class SettingsNamespacesView {
   const SettingsNamespacesView({
     required this.writable,
@@ -128,19 +124,16 @@ extension SettingsNamespacesApi on GatewayClient {
   bool get settingsNamespacesAvailable =>
       hasCapability(DsCapabilities.settingsNamespaces);
 
-  /// 设备是否被授予 `settings.write`（写帧判据，缺了必 403）。
-  bool get settingsWriteAvailable => hasScope('settings.write');
+  /// 3.0.0 起配对即全权限，不再按 scope 置灰；写帧判据由主机裁决。
+  bool get settingsWriteAvailable => true;
 
   /// 列出设置命名空间。
   Future<SettingsNamespacesView> settingsNamespaces() async {
     if (!settingsNamespacesAvailable) {
       throw RequestException('NOT_SUPPORTED', L10n.tr('bridge-feat.s195'));
     }
-    final raw = await gatewaySettingsNamespaces(this);
-    if (raw is! Map) {
-      throw RequestException('BAD_REPLY', L10n.tr('bridge-feat.s196'));
-    }
-    return SettingsNamespacesView.fromJson(Map<String, dynamic>.from(raw));
+    final raw = await request('settings-namespaces', const <String, dynamic>{});
+    return SettingsNamespacesView.fromJson(raw);
   }
 
   /// 把一个命名空间写回内核（CAS），返回写入后的条目。

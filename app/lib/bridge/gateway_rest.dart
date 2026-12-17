@@ -99,37 +99,51 @@ String gatewayRestMessageLimitHint(int bytes) {
       });
 }
 
-/// REST POST /api/v1/chat/sessions/{sessionId}/messages（chat.write）。
-///
-/// 这是桥本来就有的**大消息通道**（routes/chat.ts:219-245，body 12 MB），字段
-/// 与 WS `message` 帧同形：content / mode / clientTimeZone / clientRequestId
-/// （后者给桥做幂等）。手机端发相册原图（base64 后 2.5–9 MB）只能走这里 ——
-/// WS 单帧上限默认 1 MiB（server.ts DEFAULT_MAX_PAYLOAD_BYTES），发出去必吃
-/// close(1009)。选通道的判据在 ui/chat_state.send()，不是「失败再回退」：
-/// 大图一开始就选 REST（dsh-companion issue #15 的结论，本仓对齐）。
+/// 大消息发送（3.0.0）：REST `POST /chat/sessions/{id}/messages` 退役，改走
+/// `message-open` / `message-chunk` / `message-finish` 三分块帧。整份 content JSON
+/// 编成 base64 按 ≤512 KB 切开，绕过 WS 单帧 1 MiB 上限；桥按 index 拼回后走
+/// 与 `message` 帧同一个 chat.prompt 路径。签名不变，chat_state.dart 不用动。
 Future<void> gatewaySendMessage(
   GatewayClient gateway, {
   required String sessionId,
   required List<PromptPart> parts,
   String mode = 'queue',
 }) async {
-  await _restJson(
-    gateway,
-    method: 'POST',
-    path: '/api/v1/chat/sessions/${Uri.encodeComponent(sessionId)}/messages',
-    body: {
-      'content': parts.map((p) => p.toJson()).toList(),
-      'mode': mode,
-      'clientTimeZone': DshDevice.ianaZone,
-      // 幂等键：桥按它去重，重试不会发两条。
-      'clientRequestId':
-          'c${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 32)}',
-    },
-    fail: L10n.tr('bridge-net.s82'),
-    timeout: L10n.tr('bridge-net.s83'),
-    okCodes: const [200, 202],
-    timeoutDuration: const Duration(seconds: 120),
-  );
+  final bytes = utf8.encode(jsonEncode(parts.map((p) => p.toJson()).toList()));
+  if (bytes.isEmpty || bytes.length > 12_000_000) {
+    throw RequestException('PAYLOAD_TOO_LARGE', L10n.tr('bridge-net.s83'));
+  }
+  // 幂等键：桥按 (deviceId, clientRequestId) 去重，重试不会发两条。
+  final clientRequestId =
+      'c${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 32)}';
+  final opened = await gateway.request('message-open', <String, dynamic>{
+    'sessionId': sessionId,
+    'mode': mode,
+    'clientTimeZone': DshDevice.ianaZone,
+    'clientRequestId': clientRequestId,
+    'totalBytes': bytes.length,
+    'locale': L10n.acceptLanguage,
+  });
+  final uploadId = opened['uploadId'];
+  if (uploadId is! String || uploadId.isEmpty) {
+    throw RequestException('BAD_REPLY', L10n.tr('bridge-feat.s196'));
+  }
+  final encoded = base64.encode(bytes);
+  const chunkChars = 512 * 1024; // base64 字符数 = 字节数（ASCII）
+  var index = 0;
+  for (var i = 0; i < encoded.length; i += chunkChars) {
+    final end = (i + chunkChars < encoded.length) ? i + chunkChars : encoded.length;
+    await gateway.request('message-chunk', <String, dynamic>{
+      'uploadId': uploadId,
+      'index': index,
+      'data': encoded.substring(i, end),
+    });
+    index += 1;
+  }
+  await gateway.request('message-finish', <String, dynamic>{
+    'uploadId': uploadId,
+    'clientRequestId': clientRequestId,
+  });
 }
 
 /// REST GET /api/v1/roots/resolve?path=<绝对路径>（openapi.yaml:151-177，
@@ -465,24 +479,8 @@ Future<String?> gatewaySelectAgentPreset(
   return preset is String ? preset : null;
 }
 
-/// REST GET /api/v1/settings/namespaces（`settings-namespaces-v1`，只读）。
+/// 设置命名空间 REST 兜底已随 3.0.0 退役；读走 `settings-namespaces` 帧。
 ///
-/// 手机端读插件设置命名空间只能走这条 REST：桥把「列插件设置」的**帧名**
-/// `plugin-settings` 一直留给旧义（启用/停用 bundle），读侧没有新帧
-/// （bridge `src/host/ws-plugin-settings.ts` 头注释）。写侧才是帧
-/// `plugin-settings-mutate` —— 读 REST、写帧，这一对不能各走一半。
-Future<Object?> gatewaySettingsNamespaces(GatewayClient gateway) {
-  return _restJson(
-    gateway,
-    method: 'GET',
-    path: '/api/v1/settings/namespaces',
-    body: null,
-    fail: L10n.tr('bridge-net.s201'),
-    timeout: L10n.tr('bridge-net.s202'),
-    okCodes: const [200],
-  );
-}
-
 /// REST GET /api/v1/settings/plugins（`plugin-inventory-v1`，只读）。
 ///
 /// 这是桥最早的插件清单面（`src/host/plugin-inventory.ts`）：只回

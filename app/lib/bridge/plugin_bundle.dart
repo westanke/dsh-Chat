@@ -140,7 +140,6 @@ class PluginBundle {
     final error = _mapValue(json['error']);
     final permissions = <String>[
       ..._stringList(json['permissions']),
-      ..._stringList(json['scopes']),
     ];
 
     final id = _firstNonEmpty(<Object?>[
