@@ -89,6 +89,9 @@ class NativeSpeechRecorder implements SpeechRecorder {
 
   @override
   Future<void> start({required int maxBytes}) async {
+    if (!platformSupported) {
+      throw SpeechException('mic/unsupported', L10n.tr('bridge-core.s184'));
+    }
     try {
       final error = await _channel.invokeMethod<String>(
         'start',
@@ -109,6 +112,9 @@ class NativeSpeechRecorder implements SpeechRecorder {
 
   @override
   Future<SpeechRecording> stop() async {
+    if (!platformSupported) {
+      throw SpeechException('mic/unsupported', L10n.tr('bridge-core.s184'));
+    }
     try {
       final map = await _channel.invokeMapMethod<String, Object?>('stop');
       if (map == null) {
@@ -127,6 +133,7 @@ class NativeSpeechRecorder implements SpeechRecorder {
 
   @override
   Future<void> cancel() async {
+    if (!platformSupported) return;
     try {
       await _channel.invokeMethod<void>('cancel');
     } on MissingPluginException {

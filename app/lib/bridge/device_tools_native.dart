@@ -277,8 +277,20 @@ class DeviceToolsNative implements DeviceToolsNativeChannel {
 
   Stream<DeviceNativeEvent>? _events;
 
+  /// 原生 device-tools 通道目前只在 Android / iOS 实现
+  /// （见 `app/android/.../DeviceToolsChannel.kt`；鸿蒙 / 桌面 / Web 未接入）。
+  /// 这些平台上直接降级，不发起注定落空的 MethodChannel 调用——否则 ohos 每次
+  /// 连接都会刷 `No registered handler for dshchat/device_tools`（真机实证）。
+  /// 与 speech.dart 的 NativeSpeechRecorder.platformSupported 同一口径。
+  static bool get platformSupported =>
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
+
   @override
   Future<DeviceNativeDescription> describe() async {
+    if (!platformSupported) {
+      return const DeviceNativeDescription.unsupported();
+    }
     try {
       final raw = await _methods.invokeMethod<Object?>('describe');
       final parsed = DeviceNativeDescription.fromJson(raw);
@@ -300,6 +312,7 @@ class DeviceToolsNative implements DeviceToolsNativeChannel {
     required Map<String, dynamic> arguments,
     required int timeoutMs,
   }) async {
+    if (!platformSupported) return;
     try {
       await _methods.invokeMethod<void>('invoke', <String, dynamic>{
         'invocationId': invocationId,
@@ -315,6 +328,7 @@ class DeviceToolsNative implements DeviceToolsNativeChannel {
 
   @override
   Future<bool> cancel(String invocationId) async {
+    if (!platformSupported) return false;
     try {
       final ok = await _methods.invokeMethod<bool>('cancel', <String, dynamic>{
         'invocationId': invocationId,
@@ -330,6 +344,7 @@ class DeviceToolsNative implements DeviceToolsNativeChannel {
 
   @override
   Future<bool> requestPermission(String module) async {
+    if (!platformSupported) return false;
     try {
       final ok = await _methods.invokeMethod<bool>(
         'requestPermission',
@@ -345,7 +360,9 @@ class DeviceToolsNative implements DeviceToolsNativeChannel {
   }
 
   @override
-  Stream<DeviceNativeEvent> get events => _events ??= _openEvents();
+  Stream<DeviceNativeEvent> get events => platformSupported
+      ? (_events ??= _openEvents())
+      : const Stream<DeviceNativeEvent>.empty();
 
   Stream<DeviceNativeEvent> _openEvents() {
     return _eventChannel
