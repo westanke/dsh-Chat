@@ -632,14 +632,23 @@ dynamic _apiGetRaw(
   String path,
   String access,
 ) async {
+  // connectionTimeout 只管 TCP/TLS 建连；建连成功后若响应迟迟不回（弱网、CDN
+  // 卡顿、被代理挂起），request.close() 会无限等待 —— 界面就永久卡在
+  // 「正在读会合仓库…」既不成功也不报错。这里对整个请求加一道 deadline。
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
   try {
     final request = await client.getUrl(
       Uri.parse('${platform.apiBase}$path'),
     );
     _applyApiHeaders(request, platform, access);
-    final response = await request.close();
-    final body = await response.transform(utf8.decoder).join();
+    final response = await request.close().timeout(
+      const Duration(seconds: 20),
+      onTimeout: () => throw const SocketException('gitee API response timeout'),
+    );
+    final body = await response.transform(utf8.decoder).join().timeout(
+      const Duration(seconds: 20),
+      onTimeout: () => throw const SocketException('gitee API body timeout'),
+    );
     if (response.statusCode != 200) {
       throw GiteeAccountException(
         _apiStatusError(platform, response.statusCode),
@@ -662,8 +671,14 @@ Future<Map<String, dynamic>> _apiGet(
       Uri.parse('${platform.apiBase}$path'),
     );
     _applyApiHeaders(request, platform, access);
-    final response = await request.close();
-    final body = await response.transform(utf8.decoder).join();
+    final response = await request.close().timeout(
+      const Duration(seconds: 20),
+      onTimeout: () => throw const SocketException('gitee API response timeout'),
+    );
+    final body = await response.transform(utf8.decoder).join().timeout(
+      const Duration(seconds: 20),
+      onTimeout: () => throw const SocketException('gitee API body timeout'),
+    );
     if (response.statusCode != 200) {
       throw GiteeAccountException(
         _apiStatusError(platform, response.statusCode),
