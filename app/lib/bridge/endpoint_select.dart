@@ -17,8 +17,19 @@ import 'dart:io';
 import '../design/l10n.dart';
 
 /// 地址类型，同时也是择优的档位（值越小越优先）：
-/// `lan` 局域网 → `virtualNet` 虚拟网（100.64/10）→ `ipv6` IPv6 直连 → `tunnel` 隧道 → `other` 公网。
-enum EndpointKind { lan, virtualNet, ipv6, tunnel, other }
+/// `lan` 局域网 → `virtualNet` 虚拟网（100.64/10）→ `ipv6` IPv6 直连 → `tunnel` 隧道 →
+/// `other` 公网 → `devbridge` 华为隧道（**最后一位，托底**）。
+///
+/// 华为 DevBridge 单列一档而不是并进 `tunnel`：用户口径「华为要设置为最后一个，
+/// 这是托底的」——它经公网中转，只有当局域网/虚拟网/IPv6/其它隧道都不通时才用。
+enum EndpointKind { lan, virtualNet, ipv6, tunnel, other, devbridge }
+
+/// 慢链路隧道（Cloudflare / ngrok / 华为 DevBridge）统一判定：
+/// 宽超时、单条也要探活、历史记录不落库，三处消费者共用这一个口径。
+bool isTunnelLike(String baseUrl) {
+  final kind = classifyEndpoint(baseUrl);
+  return kind == EndpointKind.tunnel || kind == EndpointKind.devbridge;
+}
 
 /// 探活超时（单条）：桥的 healthz 是纯内存应答，2.5s 足够；
 /// 再长会让「两条都不通」的等待变得难以忍受。
@@ -77,6 +88,10 @@ Future<InternetAddress?> lookupIpv4(
 
 EndpointKind classifyEndpoint(String baseUrl) {
   final host = Uri.tryParse(baseUrl)?.host ?? '';
+  // 必须排在通用 'tunnel' 判断之前：hwtunnel.com 里也含 tunnel 子串。
+  if (host.contains('hwtunnel.com') || host.contains('devbridge')) {
+    return EndpointKind.devbridge;
+  }
   if (host.contains('trycloudflare.com') ||
       host.contains('ngrok') ||
       host.contains('tunnel')) {
@@ -191,7 +206,7 @@ class ClientNetworkCapabilities {
   /// - 局域网：要有同 /24 的本机地址（有网卡但不同网段也走不通）；
   /// - 虚拟网：本机得先有 100.64/10；
   /// - IPv6：本机得有非 link-local 的 IPv6；
-  /// - 隧道与公网永远保留（最后的兜底）。
+  /// - 隧道（含华为 DevBridge）与公网永远保留（最后的兜底）。
   List<String> filter(List<String> candidates) {
     final kept = <String>[];
     for (final url in candidates) {
@@ -215,6 +230,7 @@ class ClientNetworkCapabilities {
           if (hasIpv6) kept.add(url);
         case EndpointKind.tunnel:
         case EndpointKind.other:
+        case EndpointKind.devbridge:
           kept.add(url);
       }
     }
@@ -377,7 +393,7 @@ Future<List<EndpointProbe>> probeEndpoints(
   }
 }
 
-/// 在可达的候选里择优：先按档位（局域网 → 虚拟网 → 隧道 → 其它），
+/// 在可达的候选里择优：先按档位（局域网 → 虚拟网 → 隧道 → 其它 → 华为托底），
 /// 同档按延迟，并列时上次成功过的地址优先。全不可达返回 null。
 String? pickEndpoint(List<EndpointProbe> probes, {String? preferred}) {
   final ok = probes.where((p) => p.ok).toList();
@@ -423,6 +439,7 @@ class EndpointSelection {
       EndpointKind.ipv6 => L10n.tr('bridge-net.s104'),
       EndpointKind.tunnel => L10n.tr('bridge-net.s105'),
       EndpointKind.other => L10n.tr('bridge-net.s106'),
+      EndpointKind.devbridge => L10n.tr('bridge-net.s105'),
     };
     return L10n.tr('bridge-net.s107', {
       'count': probes.length,

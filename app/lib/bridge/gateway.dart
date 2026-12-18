@@ -1318,7 +1318,7 @@ class GatewayClient {
   /// 这只是兜底：桥侧同时给 WS 开了 permessage-deflate（同一份 JSON 压到 19.5%），
   /// 客户端也把首屏页从 200 条降到 80 条 —— 正常网络下不该再走到这个上限。
   Duration get historyTimeout =>
-      classifyEndpoint(baseUrl) == EndpointKind.tunnel
+      isTunnelLike(baseUrl)
       ? const Duration(seconds: 90)
       : const Duration(seconds: 30);
 

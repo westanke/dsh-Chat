@@ -246,7 +246,7 @@ class EndpointTimeouts {
 /// 为什么按端点类型分：现场实测手机到 trycloudflare 的 ICMP RTT 288ms、本机 wss 握手
 /// 2.2s；同一个 10s 预算在弱网下会把「慢」判成「不通」，而局域网没有这个必要。
 EndpointTimeouts timeoutsFor(String baseUrl) =>
-    classifyEndpoint(baseUrl) == EndpointKind.tunnel
+    isTunnelLike(baseUrl)
     ? const EndpointTimeouts(
         connect: Duration(seconds: 20),
         hello: Duration(seconds: 15),
@@ -264,7 +264,7 @@ EndpointTimeouts timeoutsFor(String baseUrl) =>
 bool shouldProbeCandidates(List<String> candidates) {
   if (candidates.length > 1) return true;
   if (candidates.isEmpty) return false;
-  return classifyEndpoint(candidates.first) == EndpointKind.tunnel;
+  return isTunnelLike(candidates.first);
 }
 
 /// 探活择优后连接；失败按候选表轮换重试（每条最多试一次）。

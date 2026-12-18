@@ -330,10 +330,10 @@ List<String> mergeEndpointTable(
   }
   final merged = <String>[...freshList];
   final freshHasTunnel = freshList.any(
-    (u) => classifyEndpoint(u) == EndpointKind.tunnel,
+    (u) => isTunnelLike(u),
   );
   for (final v in stale) {
-    if (freshHasTunnel && classifyEndpoint(v) == EndpointKind.tunnel) {
+    if (freshHasTunnel && isTunnelLike(v)) {
       continue;
     }
     merged.add(v);

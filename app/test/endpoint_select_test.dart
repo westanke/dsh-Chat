@@ -48,6 +48,11 @@ void main() {
         classifyEndpoint('https://abc-def.trycloudflare.com'),
         EndpointKind.tunnel,
       );
+      // 华为 DevBridge 单独一档、排在所有档位最后（托底）。
+      expect(
+        classifyEndpoint('https://47aned2d-52634.devbridge-s2.hwtunnel.com'),
+        EndpointKind.devbridge,
+      );
       expect(classifyEndpoint('http://192.168.1.5:3090'), EndpointKind.lan);
       // 虚拟网（100.64/10，Tailscale 之类）单独一档，排在隧道前面。
       expect(
@@ -69,6 +74,26 @@ void main() {
         _ok('http://192.168.1.5:3090', 40),
       ]);
       expect(picked, 'http://192.168.1.5:3090');
+    });
+
+    test('华为 DevBridge 排最后作托底，但仍可在只剩它时选中', () {
+      expect(
+        pickEndpoint([
+          _ok('https://x.devbridge-s2.hwtunnel.com', 10),
+          _ok('http://example.com:3090', 200),
+        ]),
+        'http://example.com:3090',
+      );
+      expect(
+        pickEndpoint([_ok('https://x.devbridge-s2.hwtunnel.com', 10)]),
+        'https://x.devbridge-s2.hwtunnel.com',
+      );
+    });
+
+    test('华为地址仍按慢链路隧道对待（宽超时、探活、不落库）', () {
+      expect(isTunnelLike('https://x.devbridge-s2.hwtunnel.com'), isTrue);
+      expect(isTunnelLike('https://x.trycloudflare.com'), isTrue);
+      expect(isTunnelLike('http://192.168.1.5:3090'), isFalse);
     });
 
     test('IPv6 排在虚拟网之后、隧道之前', () {
