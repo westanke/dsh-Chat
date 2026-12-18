@@ -6,6 +6,13 @@
 
 part of 'composer.dart';
 
+/// 8MiB 遗留拦截：只在不走 image-binary-v1 时生效。
+///
+/// 内联 base64 把原图放大 4/3，8MiB 后约 11.2MB，已贴着桥 12MB 的 content 上限；
+/// 二进制通道把字节放进二进制帧（上限 512MB），不需要这道限制。
+bool shouldRejectLargeImageByLegacyLimit(int bytes, {required bool binaryImages}) =>
+    !binaryImages && bytes > 8 * 1024 * 1024;
+
 extension _ComposerAttachments on ComposerState {
   /// controller 变化监听：识别「一次插入超阈值的长文本」并把它转成附件。
   ///
@@ -84,10 +91,15 @@ extension _ComposerAttachments on ComposerState {
     if (imgs.isEmpty && files.isEmpty) {
       widget.onSend(text);
     } else if (files.isEmpty) {
-      // 每张图上限 8MiB 原始字节（companion MAX_SOURCE_IMAGE_BYTES 口径）。
+      // 8MiB 是内联 base64 的遗留口径（base64 后约 11.2MB，贴着桥 12MB content 上限）。
+      // 桥支持 image-binary-v1 时图片走二进制帧（上限 512MB），不受此限；只有老桥
+      // 或宿主不支持二进制、会回落内联时才保留这道拦截（与 chat_state.send 同判据）。
+      final binaryImages = widget.gateway?.imageBinaryEnabled ?? false;
       for (final img in imgs) {
-        final bytes = File(img.path).lengthSync();
-        if (bytes > 8 * 1024 * 1024) {
+        if (shouldRejectLargeImageByLegacyLimit(
+          File(img.path).lengthSync(),
+          binaryImages: binaryImages,
+        )) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(L10n.tr('composer.s67', {'name': img.name})),

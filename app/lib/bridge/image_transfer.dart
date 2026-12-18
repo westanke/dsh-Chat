@@ -29,11 +29,26 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:image/image.dart' as img;
 
 import '../design/l10n.dart';
 import 'binary_frames.dart';
 import 'capabilities.dart';
 import 'gateway.dart';
+
+/// 大图降级第二级：把图片重新编码成 JPEG（质量 [quality]，默认 80）。
+///
+/// 纯 Dart 实现，三端共用；PNG 透明通道在降级压缩时会丢失，属可接受代价。
+/// 返回 null 表示解码失败，调用方应继续下一级（附件分片）。
+Uint8List? compressImageForSend(Uint8List bytes, {int quality = 80}) {
+  try {
+    final decoded = img.decodeImage(bytes);
+    if (decoded == null) return null;
+    return Uint8List.fromList(img.encodeJpg(decoded, quality: quality));
+  } catch (_) {
+    return null;
+  }
+}
 
 /// 图片上传已完成的结果（桥 `image-upload-completed`）。
 class ImageUploadCompleted {

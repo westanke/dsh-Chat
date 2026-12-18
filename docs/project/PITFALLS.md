@@ -54,6 +54,15 @@ AGP 9.3.1 / KGP 2.4.20（error 线 9.3.1 / 9.1.1 / 更低）。现为 Gradle 9.5
 （固定顺序、缺省省略、值裁剪、整包缓存），WS 与全部 REST 共用，设置页可关，**组装失败一律降级为不带头**。
 桥侧别每轮重写 system prompt（毁前缀缓存）。
 
+**大于 8MiB 图片被 composer 硬拦 / 大图三级降级** —— 触发词：大图发不出去、「超过 8MB，请换一张」。
+`composer_attachments.dart` 的 8MiB 是从 companion 搬来的内联 base64 遗留口径（base64 后约
+11.2MB 贴着桥 12MB content 上限）。三个通道上限不同：二进制图片 8MiB（`DEFAULT_IMAGE_MAX_BYTES`）、
+附件分片 512MiB（`DEFAULT_FILE_UPLOAD_MAX_BYTES`）、内联 12MB。用户 2026-12-18 定「先不压缩、
+再压缩 80%、最后附件」，`chat_state.send` 已实现三级降级：①原图二进制 →②纯 Dart 压 JPEG 质量 80
+（`compressImageForSend`，`image` 包）再试 →③附件分片 →④内联兜底，任一级成功即停。
+入口 `shouldRejectLargeImageByLegacyLimit(bytes, {binaryImages})` 只在老桥无二进制通道时拦。
+回归 `app/test/composer_large_image_test.dart`；勿把 8MiB 当全局上限。
+
 **`file-upload-chunk-accepted` 必须结算在途请求** —— 真机症状：发文本附件 30s 后报
 `请求 file-upload-chunk 超时`，而桥明明回了同 rid 的 ack。根因：该帧在桥的 `REQUEST_ID_ECHO_EXCLUDED` 里
 （requestId 由 handler 写进 `data`），`gateway._onFrame` 该分支只喂 `FileFrameRouter` 就 `break`，

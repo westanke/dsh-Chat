@@ -841,6 +841,30 @@ class ChatState extends ChangeNotifier
     mediaType: mediaType,
   );
 
+  /// 试走一次二进制图片上传；成功返回 receiptId，失败（含宿主回落）返回 null。
+  Future<String?> _tryBinaryImage(
+    Uint8List bytes,
+    String sessionId,
+    String name,
+    String mediaType,
+  ) async {
+    try {
+      final uploaded = await _uploadImage(
+        bytes,
+        sessionId: sessionId,
+        name: name,
+        mediaType: mediaType,
+      );
+      final receiptId = uploaded.receiptId;
+      if (uploaded.needsInlineFallback || receiptId == null) return null;
+      DshLog.w('ui image binary ok $name -> $receiptId');
+      return receiptId;
+    } on RequestException catch (e) {
+      DshLog.w('ui image binary FAIL ${e.code} ${e.message}');
+      return null;
+    }
+  }
+
   Future<void> send(
     String text, {
     List<PromptPart>? imageParts,
@@ -963,42 +987,57 @@ class ChatState extends ChangeNotifier
           fileParts.add(PromptPart.file(receiptId));
         }
       }
-      // 图片先试二进制通道（`image-binary-v1`）：字节走 kind=4 二进制帧，文本帧
-      // 只做控制，大图不必把 base64 塞进 JSON，也就不用整条消息切 REST。
-      // 三种情况回落到内联 base64：主机没有这条通道、宿主不收流式图
-      // （`fallback: 'inline-base64'`）、或上传途中失败——**回落不报错**，
-      // 内联那路一定还在，没必要让用户重发一次。
+      // 大图三级降级（2026-12-18）：①原图走二进制 → ②压成 JPEG 质量 80 再走二进制
+      // → ③走附件分片（512MB）→ ④内联 base64 兜底。任一级成功即停；失败不报错、
+      // 也不让用户重发。老桥没有二进制通道时直接落内联（仍受 12MB content 限制）。
       final binaryImages = <PromptPart>[];
       final inlineImages = <PromptPart>[];
       if (hasImages) {
         final uploadSid = sessionId ?? await ensureSessionOpen();
-        final usable =
-            uploadSid != null &&
-            uploadSid.isNotEmpty &&
-            _gateway.imageBinaryEnabled;
+        final sidOk = uploadSid != null && uploadSid.isNotEmpty;
+        final binaryUsable = sidOk && _gateway.imageBinaryEnabled;
+        final attachmentUsable = sidOk && _gateway.hasFrame('file-upload-open');
         for (final part in imageParts) {
-          if (!usable) {
-            inlineImages.add(part);
-            continue;
-          }
-          try {
-            final uploaded = await _uploadImage(
-              base64Decode(part.data ?? ''),
-              sessionId: uploadSid,
-              name: part.name ?? 'image',
-              mediaType: part.mediaType ?? 'image/png',
-            );
-            final receiptId = uploaded.receiptId;
-            if (uploaded.needsInlineFallback || receiptId == null) {
-              inlineImages.add(part);
-            } else {
-              DshLog.w('ui image binary ok ${uploaded.name} -> $receiptId');
-              binaryImages.add(PromptPart.file(receiptId));
+          final name = part.name ?? 'image';
+          final mediaType = part.mediaType ?? 'image/png';
+          final original = base64Decode(part.data ?? '');
+
+          // ① 原图直发（不压缩）
+          if (binaryUsable) {
+            final receipt = await _tryBinaryImage(original, uploadSid, name, mediaType);
+            if (receipt != null) {
+              binaryImages.add(PromptPart.file(receipt));
+              continue;
             }
-          } on RequestException catch (e) {
-            DshLog.w('ui image binary FAIL ${e.code} ${e.message}');
-            inlineImages.add(part);
+            // ② 压缩 80% 再试二进制
+            final compressed = compressImageForSend(original, quality: 80);
+            if (compressed != null) {
+              final receipt2 = await _tryBinaryImage(compressed, uploadSid, name, 'image/jpeg');
+              if (receipt2 != null) {
+                binaryImages.add(PromptPart.file(receipt2));
+                continue;
+              }
+            }
           }
+
+          // ③ 附件分片（不受 12MB content 上限）
+          if (attachmentUsable) {
+            try {
+              final receipt = await uploadAttachmentWs(
+                _gateway,
+                sessionId: uploadSid,
+                name: name,
+                bytes: original,
+              );
+              binaryImages.add(PromptPart.file(receipt));
+              continue;
+            } on RequestException catch (e) {
+              DshLog.w('ui image attachment FAIL ${e.code} ${e.message}');
+            }
+          }
+
+          // ④ 内联 base64 兜底
+          inlineImages.add(part);
         }
       }
       final allParts = [...binaryImages, ...inlineImages, ...fileParts];

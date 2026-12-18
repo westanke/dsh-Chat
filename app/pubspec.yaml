@@ -62,6 +62,8 @@ dependencies:
   # 会合服务（Gitee 地址上报）解密：AES-256-GCM + HKDF，纯 Dart 实现，
   # 三端（Android/iOS/鸿蒙）共用，不引入平台插件。
   cryptography: ^2.7.0
+  # 大图发送降级链第二级：纯 Dart JPEG 压缩（质量 80），三端共用不引入平台插件。
+  image: ^4.1.0
   # 助手回复里的视频块（桥 media-blocks-v1）内嵌播放：Android 走 ExoPlayer、
   # iOS 走 AVFoundation，都是官方实现；鸿蒙没有 video_player_ohos，按平台闸
   # 降级成文件行（判据只在 lib/ui/media_player.dart 的 inlineVideoSupported）。
