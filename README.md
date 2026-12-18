@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <a href="https://gitee.com/westanke/dsh-Chat/releases/tag/v3.0.2"><code>下载 v3.0.2 · APK / HAP</code></a>
+  <a href="https://gitee.com/westanke/dsh-Chat/releases/tag/v3.0.3"><code>下载 v3.0.3 · APK / HAP</code></a>
 </p>
 
 <p align="center">
   <a href="./README.en.md">English</a> ·
-  <img alt="Version" src="https://img.shields.io/badge/version-3.0.2-087f8c">
+  <img alt="Version" src="https://img.shields.io/badge/version-3.0.3-087f8c">
   <img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-2da44e">
   <img alt="Platforms" src="https://img.shields.io/badge/platform-Android%20%7C%20iOS%20%7C%20HarmonyOS-586069">
   <img alt="Built with Flutter" src="https://img.shields.io/badge/built%20with-Flutter-02569B">
@@ -103,13 +103,13 @@ DSH 最低版本：**`0.3.0-rc.1`**（本版与 bridge `3.0.0` 配套）。内�
 
 ## 下载安装
 
-最新版 **v3.0.2**（Gitee 主站；GitHub 镜像同步同一 tag）：
+最新版 **v3.0.3**（Gitee 主站；GitHub 镜像同步同一 tag）：
 
 | 产物 | 大小 | SHA-256 |
 |---|---|---|
-| [APK](https://gitee.com/westanke/dsh-Chat/releases/download/v3.0.2/dsh-Chat-v3.0.2.apk) | 18,225,655 字节 | `a7bbded6189ecf8fd898e6669b72e780f1215521de4c95a10640873bde51f6e7` |
-| [HAP](https://gitee.com/westanke/dsh-Chat/releases/download/v3.0.2/dsh-Chat-v3.0.2-unsigned.hap) | 45,114,842 字节 | `d58ae85238006834cc6ac8a3ba8ab2d7fec17c5a4061bc9cb3918c959e8a1408`（未签名，本机验证用） |
-| [APP](https://gitee.com/westanke/dsh-Chat/releases/download/v3.0.2/dsh-Chat-v3.0.2-harmony.app) | 21,158,196 字节 | `5bab33b7934c621604f64a42faecec5ef9feb2c745b4357a826b02711bb72eb4` |
+| [APK](https://gitee.com/westanke/dsh-Chat/releases/download/v3.0.3/dsh-Chat-v3.0.3.apk) | 18,640,511 字节 | `38b89ff0bfa9cf895f57c67e7f48af15e621ebec12bd2a4e1687ca8c9d8ebc48` |
+| [HAP](https://gitee.com/westanke/dsh-Chat/releases/download/v3.0.3/dsh-Chat-v3.0.3-unsigned.hap) | 46,185,051 字节 | `b2da09d98db2d25e0eb5090adc96d3532ee95ea4eb10b15afd9bcefab0259ab8`（未签名，本机验证用） |
+| [APP](https://gitee.com/westanke/dsh-Chat/releases/download/v3.0.3/dsh-Chat-v3.0.3-harmony.app) | 21,605,906 字节 | `3ce3c73e9e34c09e0d11513a43d7e37c332da08bd0cdf230653e881aa75635a3` |
 
 - Android：直接安装 APK；部分机型会弹风险拦截页，勾选确认后继续。
 - HarmonyOS：`.app` 是上架包（发布证书签名，AppGallery 侧发布）；`.hap` 是安装包，
