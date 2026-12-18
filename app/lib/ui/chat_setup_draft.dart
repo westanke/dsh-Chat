@@ -10,6 +10,7 @@ library;
 import '../design/l10n.dart';
 import '../bridge/gateway.dart';
 import '../bridge/models_view.dart';
+import '../bridge/team_frames.dart';
 
 /// 建会话前先选好的配置。
 class ChatSetupDraft {
@@ -34,12 +35,18 @@ class ChatSetupDraft {
   /// 建会话后由 [applyChatSetup] 补发一次 `/plan`。
   bool? plan;
 
+  /// 待应用的会话级「智能体团队动作」开关（null = 没选过）。
+  ///
+  /// `team-mode-set` 帧要会话号，新建会话时先存着，建好后补应用。
+  bool? teamMode;
+
   /// 是否还有没落地的配置。
   bool get isEmpty =>
       model == null &&
       permissionValue == null &&
       agentPresetId == null &&
-      plan == null;
+      plan == null &&
+      teamMode == null;
 
   /// 清空草稿（已经补应用过）。
   void clear() {
@@ -49,13 +56,15 @@ class ChatSetupDraft {
     agentPresetId = null;
     agentPresetName = null;
     plan = null;
+    teamMode = null;
   }
 }
 
 /// 把草稿补应用到一个已经建好的会话。
 ///
 /// 会话维度只有三帧能落配置：`select-model`（模型）、`permission`（权限档位）
-/// 与 `command-execute`（`/plan`，计划模式）。
+/// 与 `command-execute`（`/plan`，计划模式）。团队动作另有 `team-mode-set` 帧，
+/// 也在这里补应用（同一批草稿，会话建好后一次性落地）。
 /// 模式（Agent 预设）**不在这里补**：它随 `session-create` 的 `agentPreset`
 /// 字段下发（bridge ws-sessions.ts:49-95），建会话那一步已经带上了；再补一次
 /// 反而会在非空白会话上撞 409 `AGENT_PRESET_LOCKED`。
@@ -70,6 +79,7 @@ Future<void> applyChatSetup(
   final model = draft.model;
   final permission = draft.permissionValue;
   final plan = draft.plan;
+  final teamMode = draft.teamMode;
   draft.clear();
   if (model != null) {
     try {
@@ -107,6 +117,13 @@ Future<void> applyChatSetup(
       }
     } on RequestException catch (e) {
       onError?.call(L10n.tr('chatui.s64', {'error': e.message}));
+    }
+  }
+  if (teamMode != null) {
+    try {
+      await gateway.teamModeSet(sessionId, teamMode);
+    } on RequestException catch (e) {
+      onError?.call(L10n.tr('composer.s81', {'message': e.message}));
     }
   }
 }

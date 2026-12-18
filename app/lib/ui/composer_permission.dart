@@ -8,6 +8,25 @@ extension _ComposerPermission on ComposerState {
   /// 「+」圆钮：弹附件面板（2026-11-22，对齐 dsh-Go `plus_panel.dart`）。
   /// 面板里选「相册」再走回 [_pickImage]、「文件」走 `@` 提及插入。
   Future<void> _openPlusPanel() async {
+    // 「智能体团队动作」开关行只在桥支持 team-mode-set 帧时出现（能力位
+    // team-mode-v1；老桥没有该帧，宁可不显示也不给点了没反应的假开关）。
+    // 当前值：有会话现场读 agent-team 投影的 enabled，读不到按关；无会话用草稿。
+    final gw = widget.gateway;
+    final sid = widget.sessionId;
+    final supportsTeamMode = gw != null && gw.supportsTeamMode;
+    bool? teamModeOn;
+    if (supportsTeamMode) {
+      if (sid != null && sid.isNotEmpty) {
+        try {
+          teamModeOn = (await gw.agentTeam(sid)).enabled;
+        } on RequestException {
+          teamModeOn = false;
+        }
+      } else {
+        teamModeOn = widget.pendingTeamMode ?? false;
+      }
+    }
+    if (!mounted) return;
     final action = await showPlusPanel(
       context,
       colors: c,
@@ -28,14 +47,100 @@ extension _ComposerPermission on ComposerState {
               widget.onPickPreset!();
             },
       planOn: widget.pendingPlan ?? false,
+      teamModeOn: teamModeOn,
+      onTeamModeChanged: supportsTeamMode ? _setTeamMode : null,
     );
     if (!mounted || action == null) return;
     switch (action) {
       case PlusAction.album:
         await _pickImages();
       case PlusAction.files:
-        _focus.requestFocus();
-        insertAtMention(_controller, _onChanged);
+        await _pickFile();
+    }
+  }
+
+  /// 「+」面板「文件」：选手机本地文档（原生 pickFile）→ 读字节 → 加进待发送
+  /// 附件条，随下一条消息走 `file-upload-*` 分片上传（上限 512MB）。
+  ///
+  /// 2026-12-18 前这一格走 `@` 工作区提及（只引用电脑上工作区里的文件，
+  /// 手机上根本选不了本地文件）——用户报「文件发不出来」的根因就在这。
+  /// 工作区文件引用仍可从输入框手敲 `@` 唤起，不再占这一格。
+  Future<void> _pickFile() async {
+    if (_pendingAttachments.length >= ComposerState._maxAttachments) {
+      _toast(L10n.tr('composer.s64', {'count': ComposerState._maxAttachments}));
+      return;
+    }
+    final picked = await DshPlatform.pickFile();
+    if (picked == null || !mounted) return;
+    final error = picked['error'];
+    if (error != null && error.isNotEmpty) {
+      _toast(error);
+      return;
+    }
+    final path = picked['path'];
+    if (path == null || path.isEmpty) return;
+    final name = picked['name'] ?? path.split(RegExp(r'[\\/]')).last;
+    try {
+      final bytes = await File(path).readAsBytes();
+      if (!mounted) return;
+      // 分片上传上限 512MB；这里守一道更保守的本地闸，避免一次读爆内存。
+      const maxFileBytes = 512 * 1024 * 1024;
+      if (bytes.length > maxFileBytes) {
+        _toast(L10n.tr('composer.s82'));
+        return;
+      }
+      _refresh(() => _pendingAttachments.add(
+            TextAttachment(name: name, bytes: bytes),
+          ));
+      _toast(
+        '${L10n.tr('composer.s66', {'name': name})}（${attachmentSizeLabel(bytes.length)}）',
+      );
+    } on FileSystemException catch (_) {
+      if (mounted) _toast(L10n.tr('composer.s83'));
+    }
+  }
+  /// 「智能体团队动作」开关：会话维度走 team-mode-set 帧；没有会话时存草稿
+  /// （帧要会话号，建会话后由 applyChatSetup 补应用）。真值以服务端回帧为准，
+  /// 失败还原面板初值并给明确提示（面板内已即时切了本地值，这里不回滚 UI，
+  /// 只提示，避免用户以为点中了）。
+  Future<void> _setTeamMode(bool on) async {
+    final sid = widget.sessionId;
+    if (sid == null || sid.isEmpty) {
+      widget.onPendingTeamMode?.call(on);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              L10n.tr(on ? 'composer.s77' : 'composer.s78'),
+            ),
+          ),
+        );
+      }
+      return;
+    }
+    final gw = widget.gateway;
+    if (gw == null) return;
+    try {
+      await gw.teamModeSet(sid, on);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              L10n.tr(on ? 'composer.s79' : 'composer.s80'),
+            ),
+          ),
+        );
+      }
+    } on RequestException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              L10n.tr('composer.s81', {'message': e.message}),
+            ),
+          ),
+        );
+      }
     }
   }
 

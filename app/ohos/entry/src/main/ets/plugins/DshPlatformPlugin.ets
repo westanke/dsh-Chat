@@ -9,6 +9,8 @@
  * - speak/stopSpeak → CoreSpeechKit（platform/Tts.ets）；
  * - share → ShareKit（platform/Share.ets）；
  * - pickImage → 系统相册 picker，读字节嗅探后复制进 cacheDir（platform/PhotoPick.ets）；
+ * - pickFile → 系统文档 picker（DocumentViewPicker.select），fd 复制进 cacheDir，
+ *   回 {path,name,size}（platform/FilePick.ets，契约 A）；
  * - appVersion → bundleManager 读 versionName/versionCode（由 Flutter 工具链从 pubspec 注入）；
  * - downloadApk/downloadStatus/installApk → 鸿蒙是应用市场分发制，不能自更新，
  *   返回失败占位（Dart 侧 supportsInAppUpdate=false 不会走到这里）；
@@ -33,6 +35,7 @@ import {
   MethodResult
 } from '@ohos/flutter_ohos';
 import { pickImage, pickImages, PickedPhoto } from '../platform/PhotoPick';
+import { pickFile, PickedFile } from '../platform/FilePick';
 import {
   downloadToCache,
   saveBytesToPicker,
@@ -106,6 +109,9 @@ export default class DshPlatformPlugin implements FlutterPlugin, AbilityAware {
         break;
       case 'pickImages':
         this.handlePickImages(call, result);
+        break;
+      case 'pickFile':
+        this.handlePickFile(result);
         break;
       case 'downloadApk':
         // 鸿蒙不允许应用自更新（应用市场审核制）。
@@ -204,6 +210,25 @@ export default class DshPlatformPlugin implements FlutterPlugin, AbilityAware {
         Dlog.warn('pickImage failed: ' + JSON.stringify(e));
         const map: Map<string, Object> = new Map<string, Object>();
         map.set('error', '图片读取失败');
+        result.success(map);
+      });
+  }
+
+  /** 本地文件选择（契约 A）：系统文档 picker → cacheDir → {path,name,size}。 */
+  private handlePickFile(result: MethodResult): void {
+    const ctx: common.UIAbilityContext | null = this.uiContext;
+    if (ctx === null) {
+      result.success(null);
+      return;
+    }
+    pickFile(ctx)
+      .then((file: PickedFile | null) => {
+        result.success(pickedFileMapOf(file));
+      })
+      .catch((e: Object) => {
+        Dlog.warn('pickFile failed: ' + JSON.stringify(e));
+        const map: Map<string, Object> = new Map<string, Object>();
+        map.set('error', '文件读取失败');
         result.success(map);
       });
   }
@@ -535,5 +560,21 @@ function pickedMapOf(photo: PickedPhoto | null): Map<string, Object> | null {
   map.set('path', photo.path);
   map.set('name', photo.name);
   map.set('mediaType', photo.mediaType);
+  return map;
+}
+
+/** PickedFile → Dart 侧约定的 Map；取消回 null。 */
+function pickedFileMapOf(file: PickedFile | null): Map<string, Object> | null {
+  if (file === null) {
+    return null;
+  }
+  const map: Map<string, Object> = new Map<string, Object>();
+  if (file.error.length > 0) {
+    map.set('error', file.error);
+    return map;
+  }
+  map.set('path', file.path);
+  map.set('name', file.name);
+  map.set('size', file.size);
   return map;
 }

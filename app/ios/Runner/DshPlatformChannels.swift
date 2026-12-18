@@ -9,6 +9,8 @@ import UniformTypeIdentifiers
 enum DshPlatformChannels {
   private static let tts = DshTts()
   private static var imagePicker: DshImagePicker?
+  /// 系统文件选择器（契约 A：手机本地文件发送）；强引用保活到回调。
+  private static var documentPicker: DshDocumentPicker?
   private static var documentController: UIDocumentInteractionController?
 
   static func register(_ registry: FlutterPluginRegistry) {
@@ -108,6 +110,9 @@ enum DshPlatformChannels {
       case "pickImages":
         pickImages(arguments: call.arguments, result: result)
 
+      case "pickFile":
+        pickFile(result: result)
+
       case "downloadApk":
         // iOS 不允许 App 内下载并安装可执行包；Dart 侧 supportsInAppUpdate
         // 已只在 Android 为 true，这里保持与平台能力一致的降级返回。
@@ -195,6 +200,30 @@ enum DshPlatformChannels {
     picker.present(from: host, result: result) { [weak picker] in
       if imagePicker === picker {
         imagePicker = nil
+      }
+    }
+  }
+
+  // MARK: - 选本地文件（契约 A）
+
+  /// 系统文件选择器：UIDocumentPickerViewController(forOpeningContentTypes: [.data])，
+  /// 选中 URL 启动安全作用域后复制字节进缓存，回 {path,name,size}。
+  /// 具体 picker 实现见 DshFileShare.swift（该文件已在 Xcode 工程里，避免新增文件
+  /// 要动 pbxproj；同样遵守单文件 ≤500 行的宪法 §7）。
+  private static func pickFile(result: @escaping FlutterResult) {
+    guard documentPicker == nil else {
+      result(["error": "已有一个选文件操作在进行，请稍候"])
+      return
+    }
+    guard let host = topViewController() else {
+      result(["error": "无法打开系统文件选择器"])
+      return
+    }
+    let picker = DshDocumentPicker()
+    documentPicker = picker
+    picker.present(from: host, result: result) { [weak picker] in
+      if documentPicker === picker {
+        documentPicker = nil
       }
     }
   }

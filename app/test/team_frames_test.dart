@@ -8,7 +8,8 @@
 /// - 投影行里的未知字段不能被解析丢掉（raw 原样保留），否则桥加字段就炸。
 library;
 
-import 'package:dshchat/bridge/gateway_events.dart';
+import 'package:dshchat/bridge/capabilities.dart';
+import 'package:dshchat/bridge/gateway.dart';
 import 'package:dshchat/bridge/team_frames.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -21,6 +22,7 @@ Map<String, dynamic> _readyTeamJson() => <String, dynamic>{
   'futureTopLevelKey': '顶层未知字段应被忽略而不是抛异常',
   'agentTeam': <String, dynamic>{
     'failure': '一个成员失败了',
+    'enabled': true,
     'members': <dynamic>[
       <String, dynamic>{
         'id': 'm1',
@@ -116,6 +118,8 @@ void main() {
       expect(view.isMigrationRequired, isFalse);
       expect(view.stateNote, isEmpty);
       expect(view.failure, '一个成员失败了');
+      // 会话级「智能体团队动作」开关随投影 enabled 透传（2026-12-18）。
+      expect(view.enabled, isTrue);
 
       expect(view.members, hasLength(2));
       expect(view.leadCount, 1);
@@ -152,7 +156,18 @@ void main() {
       expect(back.members.map((m) => m.id).toList(), <String>['m1', 'm2']);
       expect(back.tasks.map((t) => t.id).toList(), <String>['t1', 't2']);
       expect(back.members.first.raw['futureMemberKey'], '保留我');
+      expect(back.enabled, isTrue);
+      expect(json['agentTeam']['enabled'], isTrue);
       expect(back.toJson(), equals(json));
+    });
+
+    test('enabled 缺省 / 非 bool 一律回 false（老桥与畸形投影防御）', () {
+      final base = _readyTeamJson();
+      (base['agentTeam'] as Map<String, dynamic>).remove('enabled');
+      expect(AgentTeamView.fromJson(base).enabled, isFalse);
+
+      (base['agentTeam'] as Map<String, dynamic>)['enabled'] = 'true';
+      expect(AgentTeamView.fromJson(base).enabled, isFalse);
     });
   });
 
@@ -455,6 +470,46 @@ void main() {
       expect(
         teamFrameError(RequestException('WEIRD', '')).message,
         contains('WEIRD'),
+      );
+    });
+  });
+
+  group('supportsTeamMode 能力门控', () {
+    GatewayClient gwWith({
+      required List<String> capabilities,
+      required List<String> frames,
+    }) =>
+        GatewayClient(baseUrl: 'http://127.0.0.1:1')
+          ..capabilities = capabilities
+          ..supportedFrames = frames;
+
+    test('能力位 + 帧都在才为真', () {
+      expect(
+        gwWith(
+          capabilities: <String>[DsCapabilities.teamMode],
+          frames: <String>[teamModeSetFrame],
+        ).supportsTeamMode,
+        isTrue,
+      );
+    });
+
+    test('缺能力位（内核没装 agentTeams）→ false，即使帧在词表里', () {
+      expect(
+        gwWith(
+          capabilities: const <String>[],
+          frames: <String>[teamModeSetFrame],
+        ).supportsTeamMode,
+        isFalse,
+      );
+    });
+
+    test('缺帧的老桥 → false，即使能力位在', () {
+      expect(
+        gwWith(
+          capabilities: <String>[DsCapabilities.teamMode],
+          frames: const <String>[],
+        ).supportsTeamMode,
+        isFalse,
       );
     });
   });

@@ -2220,5 +2220,15 @@
   "bridge-feat.s210": "{platform} 接口返回 {status}",
   "bridge-feat.s211": "{platform} 返回格式不对",
   "bridge-feat.s212": "找不到 {platform} 会合仓库 {login}/{repo}，先在桥面板登录同一账号",
-  "bridge-feat.s213": "会合文件里没有自动配对密钥：在桥面板重新登录一次 {platform}"
+  "bridge-feat.s213": "会合文件里没有自动配对密钥：在桥面板重新登录一次 {platform}",
+  "bridge-feat.s214": "当前桥不支持智能体团队动作开关（请升级桥）",
+  "bridge-feat.s215": "需要会话 id 才能切换智能体团队动作",
+  "composer.s76": "智能体团队动作",
+  "composer.s77": "已开启智能体团队动作，创建会话后生效",
+  "composer.s78": "已关闭智能体团队动作，创建会话后生效",
+  "composer.s79": "智能体团队动作已开启",
+  "composer.s80": "智能体团队动作已关闭",
+  "composer.s81": "智能体团队动作切换失败：{message}",
+  "composer.s82": "文件超过 512MB，无法发送",
+  "composer.s83": "读取所选文件失败，请重试"
 }

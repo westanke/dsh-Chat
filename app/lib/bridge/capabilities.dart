@@ -89,6 +89,9 @@ class DsCapabilities {
   // ── DS Bot ──
   static const String dsBot = 'ds-bot-v1';
   static const String dsBotWrite = 'ds-bot-write-v1';
+  /// 会话级「智能体团队动作」开关（team-mode-set 帧 + 内核 agentTeams/setEnabled）。
+  /// 桥在内核没装 dsh-agent-team 时不发此位 → 入口隐藏，与「功能不存在」区分开。
+  static const String teamMode = 'team-mode-v1';
   /// 思考与回复翻译（issue #33）。比 [kernelCall] 更严：翻译 bundle 是内核可选
   /// 插件，没装它时 kernelCall 仍为真 —— 翻译入口只认这一位。
   static const String translation = 'translation-v1';

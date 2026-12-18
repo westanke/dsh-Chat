@@ -9,7 +9,7 @@
 ///
 /// 分组卡片：
 /// - `本对话`：`模型` + `模式` + `权限`（叠一层既有档位 sheet）+
-///   `计划模式`（`/plan` / `/plan off`）。
+///   `智能体团队动作`（会话级 team-mode 开关）+ `计划模式`（`/plan` / `/plan off`）。
 ///
 /// 「模型」「模式」「权限」「计划模式」四行在没有会话时也能点：协议层没有
 /// 「建会话时带模型 / 权限」的帧，客户端走「先选 → 建会话 → 补应用」
@@ -60,6 +60,8 @@ Future<PlusAction?> showPlusPanel(
   Future<void> Function()? onPickModel,
   Future<void> Function()? onPickPreset,
   bool planOn = false,
+  bool? teamModeOn,
+  ValueChanged<bool>? onTeamModeChanged,
 }) {
   return showModalBottomSheet<PlusAction>(
     context: context,
@@ -82,6 +84,8 @@ Future<PlusAction?> showPlusPanel(
       onPickModel: onPickModel,
       onPickPreset: onPickPreset,
       planOn: planOn,
+      teamModeOn: teamModeOn,
+      onTeamModeChanged: onTeamModeChanged,
     ),
   );
 }
@@ -98,6 +102,8 @@ class _PlusPanelBody extends StatefulWidget {
     required this.onPickModel,
     required this.onPickPreset,
     required this.planOn,
+    required this.teamModeOn,
+    required this.onTeamModeChanged,
   });
 
   final DsColors colors;
@@ -121,6 +127,12 @@ class _PlusPanelBody extends StatefulWidget {
   /// 「计划模式」开关的初值（没有会话时：待应用的那个；有会话时：上次口径）。
   final bool planOn;
 
+  /// 「智能体团队动作」开关：null = 本桥不支持（整行不显示）。
+  final bool? teamModeOn;
+
+  /// 「智能体团队动作」切换回调（面板不关，当场发帧/存草稿）。
+  final ValueChanged<bool>? onTeamModeChanged;
+
   @override
   State<_PlusPanelBody> createState() => _PlusPanelBodyState();
 }
@@ -131,6 +143,10 @@ class _PlusPanelBodyState extends State<_PlusPanelBody> {
   late bool _plan = widget.sessionId == null
       ? widget.planOn
       : _planMemoValue && _planMemoSession == widget.sessionId;
+
+  /// 团队动作开关：初值由上层按「有会话=服务端 enabled / 无会话=草稿」算出，
+  /// null = 桥不支持（不显示该行）。切换后本地即时更新，真值以回调结果为准。
+  late bool _teamMode = widget.teamModeOn ?? false;
 
   @override
   Widget build(BuildContext context) {
@@ -210,6 +226,16 @@ class _PlusPanelBodyState extends State<_PlusPanelBody> {
                   if (mounted) setState(() {});
                 },
               ),
+              if (widget.teamModeOn != null)
+                _PlusSwitchRow(
+                  colors: c,
+                  title: L10n.tr('composer.s76'),
+                  value: _teamMode,
+                  onChanged: (next) {
+                    setState(() => _teamMode = next);
+                    widget.onTeamModeChanged?.call(next);
+                  },
+                ),
               _PlusSwitchRow(
                 colors: c,
                 title: L10n.tr('composer.s38'),

@@ -222,6 +222,31 @@ class MainActivity : FlutterActivity() {
                             result.success(null)
                         }
                     }
+                    "pickFile" -> {
+                        // 本地文件选择（契约 A：手机本地文件发送）：SAF
+                        // ACTION_OPEN_DOCUMENT + "*/*"，持久读授权；字节落
+                        // cacheDir 后回 {path,name,size}。复用独立结果槽，
+                        // 不与选图共用，避免两个选择器互相顶掉。
+                        if (pickFileResult != null) {
+                            result.success(null)
+                            return@setMethodCallHandler
+                        }
+                        pickFileResult = result
+                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            type = "*/*"
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            addFlags(
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                            )
+                        }
+                        try {
+                            startActivityForResult(intent, pickFileRequest)
+                        } catch (e: Exception) {
+                            pickFileResult = null
+                            result.success(null)
+                        }
+                    }
                     // iroh sidecar：只把系统解压好的 nativeLibraryDir 报给 Dart 侧。
                     // 可执行文件是 APK 里 jniLibs/arm64-v8a/libiroh_bridge.so，
                     // 靠 useLegacyPackaging=true 解压到这里（745/755，可直接 exec）。
@@ -478,9 +503,29 @@ class MainActivity : FlutterActivity() {
     private var pickImagesLimit = 0
     private var pickImageResult: MethodChannel.Result? = null
 
+    // 选本地文件（契约 A）：SAF ACTION_OPEN_DOCUMENT 请求码 + 独立结果槽。
+    private val pickFileRequest = 4203
+    private var pickFileResult: MethodChannel.Result? = null
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (deviceToolsChannel?.onActivityResult(requestCode, resultCode, data) == true) return
+        if (requestCode == pickFileRequest) {
+            val result = pickFileResult
+            pickFileResult = null
+            if (result == null) return
+            if (resultCode != RESULT_OK) {
+                result.success(null)
+                return
+            }
+            val uri: Uri? = data?.data
+            if (uri == null) {
+                result.success(null)
+                return
+            }
+            result.success(cachePickedFile(uri))
+            return
+        }
         if (requestCode != pickImageRequest && requestCode != pickImagesRequest) return
         val multi = requestCode == pickImagesRequest
         val limit = pickImagesLimit
@@ -572,6 +617,42 @@ class MainActivity : FlutterActivity() {
             if (idx >= 0 && c.moveToFirst()) return c.getString(idx)
         }
         return null
+    }
+
+    /**
+     * 把 SAF 选中的文件字节复制进应用 cacheDir（content:// URI 跨进程读不稳定），
+     * 返回 {path,name,size}；size 为十进制字节字符串。失败只回 {error}，
+     * 由 Dart 侧按 pickImage 同风格透出给 UI。
+     */
+    private fun cachePickedFile(uri: Uri): Map<String, String> {
+        return try {
+            // 持久读授权（部分 DocumentsProvider 不支持，忽略即可）。
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            } catch (_: Exception) {
+                // 不支持持久授权时，本次 startActivityForResult 的临时授权已够读。
+            }
+            val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            if (bytes == null) {
+                mapOf("error" to "读取文件失败，请重新选择")
+            } else {
+                val name = queryDisplayName(uri)?.takeIf { it.isNotBlank() } ?: "file"
+                val safeName = name.replace('/', '_').replace('\\', '_')
+                val cacheFile = File(cacheDir, "pick-${System.currentTimeMillis()}-$safeName")
+                cacheDir.mkdirs()
+                cacheFile.writeBytes(bytes)
+                mapOf(
+                    "path" to cacheFile.absolutePath,
+                    "name" to name,
+                    "size" to bytes.size.toString(),
+                )
+            }
+        } catch (e: Exception) {
+            mapOf("error" to "读取文件失败：${e.message ?: "未知错误"}")
+        }
     }
 
     private fun ensureTts() {

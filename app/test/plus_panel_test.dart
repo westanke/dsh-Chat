@@ -4,7 +4,7 @@
 /// 1. **不做假按钮**——只列本仓真能跑的格子（相册 / 文件）；dsh-Go 的拍照、
 ///    生成、语音通话、手机操控·确认方式本仓没有对应能力，一个都不许出现；
 /// 2. 卡片接线真实：`计划模式` → `runCommand('/plan')` / `'/plan off'`，
-///    `文件` → 输入条既有的 `@` 提及插入。
+///    `文件` → 原生 pickFile 选本地文档（2026-12-18 起，不再插 `@` 提及）。
 library;
 
 import 'package:dshchat/design/tokens.dart';
@@ -125,14 +125,17 @@ void main() {
     expect(pending, [true]);
   });
 
-  testWidgets('「文件」格走输入条既有的 @ 提及插入', (tester) async {
+  testWidgets('「文件」格走手机本地文件选择，不再往输入框插 @', (tester) async {
     await openPanel(tester);
 
     await tester.tap(find.text('文件'));
     await tester.pumpAndSettle();
 
+    // 2026-12-18：文件格改为原生 pickFile 选本地文档（测试环境无原生实现，
+    // pickFile 吞 MissingPluginException 回 null），不再往输入框塞 @ 提及。
+    // 工作区文件引用仍可从输入框手敲 @ 唤起。
     final field = tester.widget<TextField>(find.byType(TextField));
-    expect(field.controller?.text, '@');
+    expect(field.controller?.text, isNot('@'));
     expect(tester.takeException(), isNull);
   });
 

@@ -2220,5 +2220,15 @@
   "bridge-feat.s210": "{platform} API returned {status}",
   "bridge-feat.s211": "Unexpected {platform} response format",
   "bridge-feat.s212": "Rendezvous repo {login}/{repo} not found on {platform}; sign in with the same account in the bridge panel first",
-  "bridge-feat.s213": "No auto-pairing key in the rendezvous file; sign in to {platform} again in the bridge panel"
+  "bridge-feat.s213": "No auto-pairing key in the rendezvous file; sign in to {platform} again in the bridge panel",
+  "bridge-feat.s214": "This bridge does not support the agent-team mode switch (please upgrade the bridge)",
+  "bridge-feat.s215": "A session id is required to switch agent-team mode",
+  "composer.s76": "Agent Team Mode",
+  "composer.s77": "Agent team mode on, takes effect after the session is created",
+  "composer.s78": "Agent team mode off, takes effect after the session is created",
+  "composer.s79": "Agent team mode turned on",
+  "composer.s80": "Agent team mode turned off",
+  "composer.s81": "Failed to switch agent team mode: {message}",
+  "composer.s82": "File exceeds 512MB and cannot be sent",
+  "composer.s83": "Failed to read the selected file, please retry"
 }

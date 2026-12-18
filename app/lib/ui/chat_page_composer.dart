@@ -102,6 +102,11 @@ Widget buildChatComposer({
       state.setup.plan = on;
       state.notifyUi();
     },
+    pendingTeamMode: state.setup.teamMode,
+    onPendingTeamMode: (on) {
+      state.setup.teamMode = on;
+      state.notifyUi();
+    },
   );
 
   final quote = state.quote;

@@ -17,11 +17,13 @@ import '../bridge/capability_gate.dart';
 import '../bridge/command_frames.dart';
 import '../bridge/gateway.dart';
 import '../bridge/image_media_type.dart';
+import '../bridge/image_transfer.dart';
 import '../bridge/models.dart';
 import '../bridge/permissions.dart';
 import '../bridge/platform.dart';
 import '../bridge/slash_commands.dart';
 import '../bridge/speech.dart';
+import '../bridge/team_frames.dart';
 import '../design/tokens.dart';
 import '../design/l10n.dart';
 import 'composer_status.dart';
@@ -80,6 +82,8 @@ class Composer extends StatefulWidget {
     this.onPendingPermission,
     this.pendingPlan,
     this.onPendingPlan,
+    this.pendingTeamMode,
+    this.onPendingTeamMode,
     this.topGap = DsSpacing.blockGap,
     this.hideDisclaimer = false,
   });
@@ -169,6 +173,13 @@ class Composer extends StatefulWidget {
   /// 「+」面板「计划模式」开关在没有会话时切换：交给上层存进草稿
   /// （`/plan` 是命令帧，要会话号，建会话后补发）。
   final ValueChanged<bool>? onPendingPlan;
+
+  /// 「+」面板「智能体团队动作」开关在没有会话时的待应用值（null = 没选过）。
+  final bool? pendingTeamMode;
+
+  /// 「+」面板「智能体团队动作」开关在没有会话时切换：交给上层存进草稿
+  /// （`team-mode-set` 帧要会话号，建会话后补应用）。
+  final ValueChanged<bool>? onPendingTeamMode;
 
   @override
   State<Composer> createState() => ComposerState();

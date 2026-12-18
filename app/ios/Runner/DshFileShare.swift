@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import UniformTypeIdentifiers
 
 /// 文件字节分享：写入 caches 后交给 UIActivityViewController。
 ///
@@ -176,5 +177,100 @@ extension DshPlatformChannels {
   private static func safeNameOf(_ name: String) -> String {
     let base = name.split(separator: "/").last.map(String.init) ?? "file"
     return base.isEmpty ? "file" : base
+  }
+}
+
+/// 系统文件选择器（契约 A：手机本地文件发送）。
+///
+/// 与选图分开：UIDocumentPickerViewController(forOpeningContentTypes: [.data])
+/// 覆盖所有文档类型；选中的 URL 先启动安全作用域，复制字节进 caches/picked
+/// 后停止访问，回调 {path,name,size}（size 为十进制字节字符串）；取消回 nil。
+final class DshDocumentPicker: NSObject, UIDocumentPickerDelegate {
+  private var result: FlutterResult?
+  private var onDone: (() -> Void)?
+
+  func present(
+    from host: UIViewController,
+    result: @escaping FlutterResult,
+    onDone: @escaping () -> Void
+  ) {
+    self.result = result
+    self.onDone = onDone
+    let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data], asCopy: false)
+    picker.delegate = self
+    picker.allowsMultipleSelection = false
+    host.present(picker, animated: true)
+  }
+
+  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    finish(nil)
+  }
+
+  func documentPicker(
+    _ controller: UIDocumentPickerViewController,
+    didPickDocumentsAt urls: [URL]
+  ) {
+    guard let url = urls.first else {
+      finish(nil)
+      return
+    }
+    let granted = url.startAccessingSecurityScopedResource()
+    defer {
+      if granted {
+        url.stopAccessingSecurityScopedResource()
+      }
+    }
+    finish(cache(url: url))
+  }
+
+  private func cache(url: URL) -> [String: String] {
+    guard let caches = FileManager.default.urls(
+      for: .cachesDirectory,
+      in: .userDomainMask
+    ).first else {
+      return ["error": "无法访问应用缓存目录"]
+    }
+    let dir = caches.appendingPathComponent("picked", isDirectory: true)
+    do {
+      try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+      let data = try Data(contentsOf: url)
+      let rawName = url.lastPathComponent
+      let name = rawName.isEmpty ? "file" : rawName
+      let dest = dir.appendingPathComponent(
+        "pick-\(Int(Date().timeIntervalSince1970 * 1000))-\(sanitize(name))"
+      )
+      try data.write(to: dest, options: .atomic)
+      return [
+        "path": dest.path,
+        "name": name,
+        "size": String(data.count),
+      ]
+    } catch {
+      return ["error": "文件读取或缓存失败"]
+    }
+  }
+
+  private func sanitize(_ raw: String) -> String {
+    let allowed = CharacterSet(
+      charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_. "
+    )
+    let cleaned = raw.unicodeScalars.map { scalar in
+      allowed.contains(scalar) ? String(scalar) : "_"
+    }.joined()
+    let compact = cleaned.replacingOccurrences(of: " ", with: "_")
+    let trimmed = compact.trimmingCharacters(in: CharacterSet(charactersIn: "._-"))
+    let base = trimmed.isEmpty ? "file" : trimmed
+    return String(base.prefix(120))
+  }
+
+  private func finish(_ value: Any?) {
+    let callback = result
+    let done = onDone
+    result = nil
+    onDone = nil
+    DispatchQueue.main.async {
+      callback?(value)
+      done?()
+    }
   }
 }

@@ -190,6 +190,32 @@ class DshPlatform {
     }
   }
 
+  /// 用系统文件选择器选一个本地文件（2026-12-18 契约 A：手机本地文件发送）。
+  ///
+  /// MethodChannel `dsh/platform` 的 `pickFile` 方法（无参数）；三端原生都把
+  /// SAF / 文档选择器给的 URI 字节复制进应用沙盒缓存后回本地可读绝对路径。
+  /// 成功返回 `{path, name, size}`（size 是十进制字节字符串），用户取消
+  /// 返回 null，失败返回 `{error: 中文原因}`（与 [pickImage] 同风格，异常吞掉）。
+  static Future<Map<String, String>?> pickFile() async {
+    try {
+      final r = await _channel.invokeMethod<Map<Object?, Object?>>('pickFile');
+      if (r == null) return null;
+      final error = r['error'] as String?;
+      if (error != null && error.isNotEmpty) {
+        return {'error': error};
+      }
+      final path = r['path'] as String?;
+      final name = r['name'] as String?;
+      final size = r['size'] as String?;
+      if (path == null || path.isEmpty) return null;
+      return {'path': path, 'name': name ?? '', 'size': size ?? '0'};
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   /// 用系统浏览器打开链接（Gitee OAuth 授权页）。返回是否成功调起。
   static Future<bool> openUrl(String url) async {
     if (url.trim().isEmpty) return false;

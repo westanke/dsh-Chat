@@ -19,7 +19,10 @@
 library;
 
 import '../design/l10n.dart';
+import 'capabilities.dart';
 import 'gateway.dart';
+
+part 'team_mode.dart';
 
 /// 团队投影帧名（`src/host/ws-team.ts:4-5`）。
 const String agentTeamFrame = 'agent-team';
@@ -277,6 +280,7 @@ class AgentTeamView {
     this.members = const <AgentTeamMember>[],
     this.tasks = const <AgentTeamTask>[],
     this.hasTeamPayload = false,
+    this.enabled = false,
   });
 
   factory AgentTeamView.fromJson(Map<String, dynamic> json) {
@@ -298,6 +302,7 @@ class AgentTeamView {
         for (final t in _objectArray(team['tasks'])) AgentTeamTask.fromJson(t),
       ],
       hasTeamPayload: rawTeam is Map,
+      enabled: team['enabled'] is bool ? team['enabled'] as bool : false,
     );
   }
 
@@ -316,6 +321,12 @@ class AgentTeamView {
 
   final List<AgentTeamMember> members;
   final List<AgentTeamTask> tasks;
+
+  /// 内核 `agentTeam.enabled`：会话级「智能体团队动作」开关状态。
+  ///
+  /// 桥 `agent-team` 帧原样透传投影里的这个键（`ws-team.ts`）。老桥/缺席时
+  /// 为 false；`isReady == false` 时这个值没有意义，UI 不要据此显示开关。
+  final bool enabled;
 
   /// 应答里 `agentTeam` 是不是一个对象（false = 键缺席或为 null）。
   final bool hasTeamPayload;
@@ -355,6 +366,7 @@ class AgentTeamView {
     if (state == TeamProjectionState.ready && hasTeamPayload)
       'agentTeam': <String, dynamic>{
         if (failure != null) 'failure': failure,
+        'enabled': enabled,
         'members': <Map<String, dynamic>>[for (final m in members) m.toJson()],
         'tasks': <Map<String, dynamic>>[for (final t in tasks) t.toJson()],
       },
@@ -442,7 +454,7 @@ RequestException teamFrameError(RequestException error) {
     'TIMEOUT' => L10n.tr('bridge-feat.s177'),
     'NOT_CONNECTED' => L10n.tr('bridge-feat.s126'),
     _ =>
-      error.message.isEmpty
+    error.message.isEmpty
           ? L10n.tr('bridge-feat.s178', {'code': error.code})
           : error.message,
   };
@@ -453,48 +465,4 @@ RequestException teamFrameError(RequestException error) {
     statusCode: error.statusCode,
     details: error.details,
   );
-}
-
-extension GatewayTeamFrames on GatewayClient {
-  /// 本桥是否支持 `agent-team`（`hello.frames`；老桥无字段即 false）。
-  bool get supportsAgentTeam => hasFrame(agentTeamFrame);
-
-  /// 本桥是否支持 `subagents`。
-  bool get supportsSubagents => hasFrame(subagentsFrame);
-
-  /// 读团队投影（`agent-team` 帧）。
-  ///
-  /// 返回模型始终可构造：`unavailable` / `migration-required` 时
-  /// [AgentTeamView.isReady] 为 false、[AgentTeamView.stateNote] 给出原因，
-  /// 调用方不要拿空 [AgentTeamView.members] 当「团队没人」。
-  Future<AgentTeamView> agentTeam(String sessionId) async {
-    if (!hasFrame(agentTeamFrame)) {
-      throw RequestException('NOT_SUPPORTED', L10n.tr('bridge-feat.s179'));
-    }
-    if (sessionId.trim().isEmpty) {
-      throw RequestException('MISSING_PARAMS', L10n.tr('bridge-feat.s180'));
-    }
-    try {
-      final data = await request(agentTeamFrame, {'sessionId': sessionId});
-      return AgentTeamView.fromJson(data);
-    } on RequestException catch (error) {
-      throw teamFrameError(error);
-    }
-  }
-
-  /// 读子会话目录（`subagents` 帧）。
-  Future<SubagentCatalogView> subagentCatalog(String sessionId) async {
-    if (!hasFrame(subagentsFrame)) {
-      throw RequestException('NOT_SUPPORTED', L10n.tr('bridge-feat.s181'));
-    }
-    if (sessionId.trim().isEmpty) {
-      throw RequestException('MISSING_PARAMS', L10n.tr('bridge-feat.s182'));
-    }
-    try {
-      final data = await request(subagentsFrame, {'sessionId': sessionId});
-      return SubagentCatalogView.fromJson(data);
-    } on RequestException catch (error) {
-      throw teamFrameError(error);
-    }
-  }
 }
