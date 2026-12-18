@@ -394,6 +394,12 @@ class GatewayClient {
   }
 
   /// 用已保存的 token 连接（子协议 dsh-auth，token 放子协议第二位）。
+  ///
+  /// **同时走 Bearer 头**：实测 DevBridge 网关转发 WS Upgrade 时只保留
+  /// `Sec-WebSocket-Protocol` 的第一个值，后面的 `dsh-auth.<token>` 会被丢掉，
+  /// 桥收不到凭据就回 4001 AUTH_REQUIRED（手机显示「这条记录没有令牌」）。
+  /// Authorization 头实测原样透传，桥的 `handleTokenConnection` 也认它 ——
+  /// 两条路都带，直连与隧道都能连。
   Future<void> connect() async {
     final t = token;
     if (t == null || t.isEmpty) {
@@ -405,6 +411,7 @@ class GatewayClient {
       headers: <String, String>{
         'Accept-Language': L10n.acceptLanguage,
         ...await ClientBrief.headers(),
+        'Authorization': 'Bearer $t',
         if (name.isNotEmpty)
           'X-DSH-Device-Name': base64Encode(utf8.encode(DshDevice.displayName)),
         ...channel.headers,
