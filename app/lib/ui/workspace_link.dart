@@ -52,6 +52,25 @@ final RegExp _hashLineSuffix = RegExp(r'#L\d+(?:-L?\d+)?$', caseSensitive: false
 /// 末尾的 `:12` / `:12-34`（行号或行范围）。
 final RegExp _colonLineSuffix = RegExp(r':\d+(?:-\d+)?$');
 
+/// 行尾标点（正文常把路径写在句子里），与 [workspacePathOf] 同口径。
+final RegExp _trailingPunct = RegExp(r'''[.,;:)\]}'"]+$''');
+
+/// 链接目标的前置清理：trim → 去 scheme（非 file 返回 null）→ 剥行尾标点。
+/// 返回清洗后的串；空串或含 `://`（非 file 且已处理）返回 null。
+String? _cleanLinkTarget(String raw) {
+  final text = raw.trim();
+  if (text.isEmpty) return null;
+  final scheme = RegExp(r'^([a-zA-Z][a-zA-Z0-9+.-]*)://').firstMatch(text);
+  String path = text;
+  if (scheme != null) {
+    if (scheme.group(1)!.toLowerCase() != 'file') return null;
+    path = Uri.tryParse(text)?.toFilePath() ?? text.substring(7);
+  }
+  if (path.contains('://')) return null;
+  path = path.replaceAll(_trailingPunct, '');
+  return path.isEmpty ? null : path;
+}
+
 /// 剥掉链接目标末尾的**位置后缀**，只留文件路径。
 ///
 /// 模型引用源码/文档时几乎总带位置：`src/iroh.tsx#L26`、`README.md#L235-L237`、
@@ -80,6 +99,29 @@ String stripLocationSuffix(String path) {
   return out;
 }
 
+/// 从链接目标里解析**位置后缀的起始/结束行**（1 基）；没有位置后缀返回 null。
+///
+/// 与 [stripLocationSuffix] 共用同一套清洗与正则，保证「能剥就能定位」：
+/// 先清洗目标 → 剥壳 → 用「原串减去剥壳结果」得到后缀串 → 从后缀里取数字。
+/// - `#L26` → start=26；`#L235-L237` → start=235, end=237；`#l7` → 7
+/// - `:12` → 12；`:12-34` → 12/34；`:12:5`（行:列）→ 12，第二个数是列不当结束行
+({int start, int? end})? locationOf(String raw) {
+  final cleaned = _cleanLinkTarget(raw);
+  if (cleaned == null) return null;
+  final stripped = stripLocationSuffix(cleaned);
+  if (stripped.length == cleaned.length) return null; // 没有位置后缀
+  final suffix = cleaned.substring(stripped.length);
+  final nums = RegExp(r'\d+')
+      .allMatches(suffix)
+      .map((m) => int.tryParse(m.group(0)!))
+      .whereType<int>()
+      .toList();
+  if (nums.isEmpty) return null;
+  // `:12:5` 的两个数字是「行:列」，中间是冒号；只有含 `-` 时第二个才是结束行。
+  final end = suffix.contains('-') && nums.length >= 2 ? nums[1] : null;
+  return (start: nums.first, end: end);
+}
+
 /// 把消息里的链接解析成「可 resolve 的工作区路径」；不是文件路径就返回 null。
 ///
 /// 判据（顺序即优先级）：
@@ -89,28 +131,10 @@ String stripLocationSuffix(String path) {
 /// 4. 相对路径：**必须命中 [kReadableExtensions]**，且给了 [cwd] 才拼；
 ///    否则一律 null（避免把 `a/b` 这种正文片段误当文件）。
 String? workspacePathOf(String raw, {String? cwd}) {
-  final text = raw.trim();
-  if (text.isEmpty) return null;
-
-  // 1) 有 scheme 但不是 file:// → 不是本模块的活。
-  final scheme = RegExp(r'^([a-zA-Z][a-zA-Z0-9+.-]*)://').firstMatch(text);
-  String path = text;
-  if (scheme != null) {
-    if (scheme.group(1)!.toLowerCase() != 'file') return null;
-    path = Uri.tryParse(text)?.toFilePath() ?? text.substring(7);
-  }
-  if (path.contains('://')) return null;
-
-  // 去掉行尾标点（句号、逗号、右括号、引号），正文里常把路径写在句子里。
-  path = path.replaceAll(
-    RegExp(
-      r'[.,;:)\]}'
-      "'"
-      r']+$',
-    ),
-    '',
-  );
-  if (path.isEmpty) return null;
+  // 1) scheme / 行尾标点清洗（非 file scheme 在这里就返回 null）。
+  final path0 = _cleanLinkTarget(raw);
+  if (path0 == null) return null;
+  String path = path0;
 
   // 剥掉行号/位置后缀（先剥行尾标点，再剥位置后缀：标点在后缀之外时才剥得到）。
   // 不剥的话 `iroh.tsx#L26` 整条被当路径送去 resolve → 404「文件不在授权目录内」。
@@ -164,6 +188,7 @@ Future<bool> openWorkspacePath(
   if (!context.mounted) return true;
 
   final name = path.split('/').where((s) => s.isNotEmpty).lastOrNull ?? path;
+  final loc = locationOf(raw);
   await Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => MdViewerPage(
@@ -171,6 +196,8 @@ Future<bool> openWorkspacePath(
         absolutePath: path,
         title: name,
         colors: colors,
+        startLine: loc?.start,
+        endLine: loc?.end,
       ),
     ),
   );

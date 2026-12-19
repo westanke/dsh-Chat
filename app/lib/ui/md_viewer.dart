@@ -15,6 +15,27 @@ import 'file_actions.dart';
 import 'md_view.dart';
 import 'window_class.dart';
 
+/// 源码视图固定行高：与 [DsTypography.codeBlock]（fontSize 13, height 22/13）一致，
+/// 用 itemExtent 钉死行高后 `jumpTo((startLine-1) * 行高)` 才能精确落到目标行，
+/// 不需要 GlobalKey（聊天页跨 sliver 搬迁那条红线在这里也不沾）。
+const double _codeLineHeight = 22.0;
+
+/// 源码视图滚到起始行的 offset（纯函数，便于单测钉住边界）。
+/// 行号 1 基；夹到 `[0, maxExtent]`，文件比一屏短时 maxExtent=0 → 停在顶部。
+double sourceScrollOffsetForLine(
+  int startLine,
+  int lineCount,
+  double lineHeight,
+  double maxExtent,
+) {
+  if (lineCount <= 0) return 0;
+  final idx = (startLine - 1).clamp(0, lineCount - 1);
+  return (idx.toDouble() * lineHeight).clamp(
+    0.0,
+    maxExtent < 0 ? 0.0 : maxExtent,
+  );
+}
+
 class MdViewerPage extends StatefulWidget {
   const MdViewerPage({
     super.key,
@@ -22,6 +43,8 @@ class MdViewerPage extends StatefulWidget {
     required this.absolutePath,
     required this.title,
     required this.colors,
+    this.startLine,
+    this.endLine,
   });
 
   final GatewayClient gateway;
@@ -31,21 +54,35 @@ class MdViewerPage extends StatefulWidget {
   final String title;
   final DsColors colors;
 
+  /// 链接锚点里的起始行（1 基）。非 null 时改用带行号的源码视图并定位到该行。
+  final int? startLine;
+
+  /// 结束行（1 基，可选）。与 [startLine] 之间整段高亮。
+  final int? endLine;
+
   @override
   State<MdViewerPage> createState() => _MdViewerPageState();
 }
 
 class _MdViewerPageState extends State<MdViewerPage> {
   String? _text;
+  List<String> _lines = const [];
   Uint8List? _bytes;
   String? _error;
   bool _loading = true;
   int _size = 0;
+  final ScrollController _codeScroll = ScrollController();
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _codeScroll.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -67,9 +104,14 @@ class _MdViewerPageState extends State<MdViewerPage> {
       setState(() {
         _bytes = Uint8List.fromList(bytes);
         _text = utf8.decode(bytes, allowMalformed: true);
+        _lines = LineSplitter.split(_text!).toList(growable: false);
         _size = bytes.length;
         _loading = false;
       });
+      // 定位到起始行：等首帧把 ListView 建好，ScrollController 才有 clients。
+      if (widget.startLine != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _jumpToStartLine());
+      }
     } on RequestException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -83,6 +125,19 @@ class _MdViewerPageState extends State<MdViewerPage> {
         _loading = false;
       });
     }
+  }
+
+  /// 把起始行滚到可视区顶部。itemExtent 固定，offset 直接算，夹到可滚范围。
+  void _jumpToStartLine() {
+    final start = widget.startLine;
+    if (start == null || !_codeScroll.hasClients || _lines.isEmpty) return;
+    final target = sourceScrollOffsetForLine(
+      start,
+      _lines.length,
+      _codeLineHeight,
+      _codeScroll.position.maxScrollExtent,
+    );
+    _codeScroll.jumpTo(target);
   }
 
   String get _sizeLabel {
@@ -117,9 +172,12 @@ class _MdViewerPageState extends State<MdViewerPage> {
               overflow: TextOverflow.ellipsis,
               style: DsTypography.pageTitle.copyWith(color: c.labelPrimary),
             ),
-            if (_size > 0)
+            if (_size > 0 || widget.startLine != null)
               Text(
-                _sizeLabel,
+                [
+                  if (widget.startLine != null) '第 ${widget.startLine} 行',
+                  if (_size > 0) _sizeLabel,
+                ].join(' · '),
                 style: DsTypography.caption.copyWith(color: c.labelTertiary),
               ),
           ],
@@ -149,6 +207,8 @@ class _MdViewerPageState extends State<MdViewerPage> {
                   ),
                 ),
               )
+            : widget.startLine != null
+            ? _sourceView(c)
             : Center(
                 child: ConstrainedBox(
                   // 二级页可读列（§4.16）：手机上就是屏宽，与会话页正文同一竖轴。
@@ -180,6 +240,56 @@ class _MdViewerPageState extends State<MdViewerPage> {
                 ),
               ),
       ),
+    );
+  }
+
+  /// 带行号的源码视图（链接带 `#L` 锚点时用）：逐行渲染，起始行落在视口顶部。
+  ///
+  /// 与 `chat_diff_page.dart` 的行号 gutter 同一套 token（等宽 codeBlock / 定宽右对齐
+  /// 行号列）；超长行用横向滚动看全，不换行——换行会破坏固定行高，定位就飘了。
+  Widget _sourceView(DsColors c) {
+    final start = widget.startLine;
+    final end = widget.endLine ?? start;
+    return ListView.builder(
+      controller: _codeScroll,
+      itemCount: _lines.length,
+      itemExtent: _codeLineHeight,
+      padding: const EdgeInsets.symmetric(vertical: DsSpacing.screenPad),
+      itemBuilder: (context, i) {
+        final lineNo = i + 1;
+        final highlighted = start != null && lineNo >= start && lineNo <= end!;
+        return Container(
+          color: highlighted ? c.brand.withValues(alpha: c.dark ? 0.18 : 0.10) : null,
+          padding: const EdgeInsets.symmetric(horizontal: DsSpacing.screenPad),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 34,
+                child: Text(
+                  '$lineNo',
+                  textAlign: TextAlign.right,
+                  style: DsTypography.codeBlockLabel.copyWith(
+                    color: c.labelTertiary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SelectableText(
+                    _lines[i].isEmpty ? ' ' : _lines[i],
+                    style: DsTypography.codeBlock.copyWith(
+                      color: c.mdCodeBlockText,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

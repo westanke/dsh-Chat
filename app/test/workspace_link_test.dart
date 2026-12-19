@@ -1,5 +1,6 @@
 // 消息内「工作区文件链接」的判定与解析（ui/workspace_link.dart）。
 import 'package:dshchat/ui/workspace_link.dart';
+import 'package:dshchat/ui/md_viewer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -105,6 +106,56 @@ void main() {
       test('没有扩展名的 Windows 绝对路径仍当文件', () {
         expect(workspacePathOf(r'D:\x\docs\a.unknownext'), 'D:/x/docs/a.unknownext');
       });
+    });
+  });
+
+  group('locationOf：位置后缀起始行（跳到指定行用）', () {
+    test('#L 锚点行号与行范围', () {
+      expect(locationOf('/w/iroh.tsx#L26'), (start: 26, end: null));
+      expect(locationOf('/w/README.md#L235-L237'), (start: 235, end: 237));
+      expect(locationOf('/w/a.md#L12-34'), (start: 12, end: 34));
+      expect(locationOf('/w/a.md#l7'), (start: 7, end: null));
+    });
+
+    test('编译器风格 :行 / :行-行 / :行:列', () {
+      expect(locationOf('/w/a.ts:12'), (start: 12, end: null));
+      expect(locationOf('/w/a.ts:12-34'), (start: 12, end: 34));
+      // 行:列的两个数字是「12 行 5 列」，列不当结束行。
+      expect(locationOf('/w/a.ts:12:5'), (start: 12, end: null));
+    });
+
+    test('相对路径与行尾标点同样能解析', () {
+      expect(locationOf('src/iroh.tsx#L26'), (start: 26, end: null));
+      expect(locationOf('/w/a.md#L26).'), (start: 26, end: null));
+    });
+
+    test('没有位置后缀 / 网页锚点 / 端口 → null', () {
+      expect(locationOf('/w/a.md'), isNull);
+      expect(locationOf('https://e.com/a#L1'), isNull);
+      expect(locationOf('http://host:8080/a.md'), isNull);
+    });
+  });
+
+  group('sourceScrollOffsetForLine：源码视图跳行定位', () {
+    const h = 22.0;
+    test('第 1 行停在顶部', () {
+      expect(sourceScrollOffsetForLine(1, 100, h, 2000), 0.0);
+    });
+
+    test('第 26 行 = (26-1) * 行高', () {
+      expect(sourceScrollOffsetForLine(26, 100, h, 2000), 25 * h);
+    });
+
+    test('行号超出文件行数时夹到最后一行', () {
+      expect(sourceScrollOffsetForLine(999, 100, h, 5000), 99 * h);
+    });
+
+    test('可滚范围不足时夹到 maxExtent', () {
+      expect(sourceScrollOffsetForLine(50, 100, h, 300), 300.0);
+    });
+
+    test('文件比一屏短（maxExtent=0）时停在顶部', () {
+      expect(sourceScrollOffsetForLine(10, 5, h, 0), 0.0);
     });
   });
 }

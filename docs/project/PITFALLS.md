@@ -252,6 +252,13 @@ md 缓存 + 收起态只排前缀后 p50=0–2 p95=2–10，raster 全程 5–9m
 scheme 分支先行返回 null，根本不经过剥壳；谁把剥壳提到 scheme 判断之前，这两条立刻坏。
 相对路径的白名单补了 `.tsx`/`.jsx`/`.rs`/`.go`。回归用例 `app/test/workspace_link_test.dart`。
 
+**追加：跳到指定开始行**（同日）。`locationOf()` 从后缀串里解析起始/结束行（与剥壳共用
+`_cleanLinkTarget` 清洗，保证「能剥就能定位」），随 `startLine`/`endLine` 传进 `MdViewerPage`；
+查看页带行号时切**源码视图**（行号 gutter + 目标行高亮），`ListView.builder` 用固定
+`itemExtent=22` + `sourceScrollOffsetForLine()` 纯函数算 offset 后 `jumpTo`——超长行横向滚动
+**不换行**，否则行高漂移、定位就飘。行号列宽 34 与 `chat_diff_page.dart` 同款；无行号仍走
+markdown 渲染。`:12:5` 的两个数字是「行:列」，只取 12 当起始行、5 不当结束行。
+
 ## 4. 媒体
 
 **桥侧 media 块投影** —— 桥 ≥2.24.0 把助手正文里**绝对媒体路径**投影成 `type:'media'` 块（能力位
