@@ -25,7 +25,11 @@ const List<String> kReadableExtensions = [
   '.yml',
   '.dart',
   '.ts',
+  '.tsx',
+  '.jsx',
   '.js',
+  '.rs',
+  '.go',
   '.py',
   '.kt',
   '.java',
@@ -41,6 +45,40 @@ const List<String> kReadableExtensions = [
   '.toml',
   '.ini',
 ];
+
+/// 末尾的 `#L12` / `#L12-L34` 片段（大小写不敏感；行范围第二段常也带 `L`）。
+final RegExp _hashLineSuffix = RegExp(r'#L\d+(?:-L?\d+)?$', caseSensitive: false);
+
+/// 末尾的 `:12` / `:12-34`（行号或行范围）。
+final RegExp _colonLineSuffix = RegExp(r':\d+(?:-\d+)?$');
+
+/// 剥掉链接目标末尾的**位置后缀**，只留文件路径。
+///
+/// 模型引用源码/文档时几乎总带位置：`src/iroh.tsx#L26`、`README.md#L235-L237`、
+/// `lib.rs#L197-L203`、编译器风格 `src/a.ts:12:5`。这些后缀**不是路径的一部分**，
+/// 直接丢给 `roots/resolve` 会被回 404（FILE_404），界面报「文件不在授权目录内」——
+/// 用户看到的就是「客户端不支持打开这样的文件格式」，而文件本身明明存在
+/// （鸿蒙真机 2026-12-19 反馈，截图标题正是带 `#L26` 的文件名）。
+///
+/// 只认两种确定形态（`:数字` / `#L数字`），与姊妹仓 dsh-companion /
+/// dsh-companion-harmony 的 `stripLocationSuffix()` 同口径；不做泛化猜测
+/// （文件名里真带冒号的极罕见，猜错把路径改坏的代价比漏剥一次高）。
+/// 网页锚点（`https://e.com/a#L1`）与端口（`http://host:8080`）在调用方的
+/// scheme 分支先行返回，不经过这里，所以不会被剥。
+String stripLocationSuffix(String path) {
+  var out = path;
+  final hash = _hashLineSuffix.firstMatch(out);
+  if (hash != null) out = out.substring(0, hash.start);
+  // 循环两次：`file.ts:12:5` 是「行:列」两段，一次只剥得掉最后一个。
+  for (var i = 0; i < 2; i++) {
+    final colon = _colonLineSuffix.firstMatch(out);
+    if (colon == null) break;
+    // 剥完不能把路径剥成空串（目标本身是 `:12`），那样只会换个错误再报一次。
+    if (colon.start == 0) break;
+    out = out.substring(0, colon.start);
+  }
+  return out;
+}
 
 /// 把消息里的链接解析成「可 resolve 的工作区路径」；不是文件路径就返回 null。
 ///
@@ -72,6 +110,11 @@ String? workspacePathOf(String raw, {String? cwd}) {
     ),
     '',
   );
+  if (path.isEmpty) return null;
+
+  // 剥掉行号/位置后缀（先剥行尾标点，再剥位置后缀：标点在后缀之外时才剥得到）。
+  // 不剥的话 `iroh.tsx#L26` 整条被当路径送去 resolve → 404「文件不在授权目录内」。
+  path = stripLocationSuffix(path);
   if (path.isEmpty) return null;
 
   final lower = path.toLowerCase();

@@ -235,6 +235,23 @@ md 缓存 + 收起态只排前缀后 p50=0–2 p95=2–10，raster 全程 5–9m
 只缓存非流式（流式每帧都变），LRU 32。`process_detail.dart` 的 `_prettyArgs()` 也按原文缓存
 （原文 >8KB 不进缓存，避免把几十 KB 的 JSON 当键囤住）。回归用例 `app/test/md_cache_test.dart`。
 
+### 带行号锚点的代码引用点开报「文件不在授权目录内」
+**症状**（2026-12-19 鸿蒙真机截图）：助手回复里的 `iroh.tsx#L26`、`README.md#L235-L237`、
+`lib.rs#L197-L203` 点开后，`MdViewerPage` 报「文件不在授权目录内」，可文件明明存在。
+截图标题正是带锚点的文件名 —— 这就是线索。
+
+**根因**：`workspacePathOf` 把行号锚点当路径的一部分，整条 `xxx.tsx#L26` 送进
+`roots/resolve`，桥端按普通文件解析自然回 404（FILE_404）→ 界面译「文件不在授权目录内」。
+`#` 在 GitHub 风格里是片段标识符，模型照抄写法时我们一直当文件名的一部分。
+姊妹仓 dsh-companion / dsh-companion-harmony 早踩过同一个坑（见其 PITFALLS「文档链接带位置后缀」）。
+
+**口径**：`app/lib/ui/workspace_link.dart` 的 `stripLocationSuffix()` 在 `workspacePathOf`
+里剥掉末尾位置后缀再往下走。只认确定形态：`:数字` / `#L数字`（含 `:12-34`、`#L12-L34`、
+`:12:5`，`#L` 大小写不敏感，最多剥两段覆盖「行:列」），剥成空串则不剥。
+**刻意不碰**：网页 `https://e.com/a#L1` 的页内锚点、`http://host:8080` 的端口 —— 它们走
+scheme 分支先行返回 null，根本不经过剥壳；谁把剥壳提到 scheme 判断之前，这两条立刻坏。
+相对路径的白名单补了 `.tsx`/`.jsx`/`.rs`/`.go`。回归用例 `app/test/workspace_link_test.dart`。
+
 ## 4. 媒体
 
 **桥侧 media 块投影** —— 桥 ≥2.24.0 把助手正文里**绝对媒体路径**投影成 `type:'media'` 块（能力位
