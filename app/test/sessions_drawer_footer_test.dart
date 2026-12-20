@@ -108,7 +108,7 @@ void main() {
           body: SessionsDrawerFooter(
             colors: const DsColors(false),
             label: 'wangke-PC',
-            connectionLabel: '[2409:8a74:8884:c780:dba1:5303:4399:2aa9]:3090',
+            connectionLabel: '[2001:db8:8884:c780:dba1:5303:4399:2aa9]:3090',
             connected: true,
             onOpenSettings: () {},
             onSwitchHost: () {},
@@ -117,8 +117,8 @@ void main() {
         ),
       ),
     );
-    expect(find.text('[2409:…:2aa9]'), findsOneWidget);
-    expect(find.textContaining('[2409'), findsOneWidget);
+    expect(find.text('[2001:…:2aa9]'), findsOneWidget);
+    expect(find.textContaining('[2001'), findsOneWidget);
   });
 
   testWidgets('iroh 回环仍显示成「iroh 隧道」', (tester) async {

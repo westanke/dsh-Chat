@@ -39,7 +39,7 @@ void main() {
       }
       expect(isPrivateHost('47.100.1.1'), isFalse);
       expect(isPrivateHost('172.32.0.1'), isFalse);
-      expect(isPrivateHost('2409:8a74:8884:c780::2'), isFalse);
+      expect(isPrivateHost('2001:db8:8884:c780::2'), isFalse);
       expect(isPrivateHost('2001:db8::1'), isFalse);
     });
 
@@ -56,14 +56,14 @@ void main() {
       expect(classifyEndpoint('http://192.168.1.5:3090'), EndpointKind.lan);
       // 虚拟网（100.64/10，Tailscale 之类）单独一档，排在隧道前面。
       expect(
-        classifyEndpoint('http://100.64.250.1:3090'),
+        classifyEndpoint('http://100.64.0.1:3090'),
         EndpointKind.virtualNet,
       );
       expect(classifyEndpoint('http://example.com:3090'), EndpointKind.other);
       // IPv6（ULA/link-local/全球单播）统一成 ipv6 一档，排在虚拟网与隧道之间。
       expect(classifyEndpoint('http://[fd00::1]:3090'), EndpointKind.ipv6);
       expect(classifyEndpoint('http://[::1]:3090'), EndpointKind.ipv6);
-      expect(classifyEndpoint('http://[2409:8a74:8884:c780::2]:3090'), EndpointKind.ipv6);
+      expect(classifyEndpoint('http://[2001:db8:8884:c780::2]:3090'), EndpointKind.ipv6);
     });
   });
 
@@ -100,13 +100,13 @@ void main() {
       expect(
         pickEndpoint([
           _ok('https://x.trycloudflare.com', 30),
-          _ok('http://[2409:8a74:8884:c780::2]:3090', 80),
+          _ok('http://[2001:db8:8884:c780::2]:3090', 80),
         ]),
-        'http://[2409:8a74:8884:c780::2]:3090',
+        'http://[2001:db8:8884:c780::2]:3090',
       );
       expect(
         pickEndpoint([
-          _ok('http://[2409:8a74:8884:c780::2]:3090', 30),
+          _ok('http://[2001:db8:8884:c780::2]:3090', 30),
           _ok('http://100.64.1.2:3090', 80),
         ]),
         'http://100.64.1.2:3090',
@@ -131,7 +131,7 @@ void main() {
         'https://x.trycloudflare.com',
         'http://192.168.1.5:3090',
         'http://100.64.1.2:3090',
-        'http://[2409:8a74:8884:c780::2]:3090',
+        'http://[2001:db8:8884:c780::2]:3090',
       ];
       expect(none.filter(all), ['https://x.trycloudflare.com']);
       expect(wifi.filter(all), ['https://x.trycloudflare.com', 'http://192.168.1.5:3090']);
@@ -155,13 +155,13 @@ void main() {
       expect(
         pickEndpoint([
           _ok('https://x.trycloudflare.com', 60),
-          _ok('http://100.64.250.1:3090', 200),
+          _ok('http://100.64.0.1:3090', 200),
         ]),
-        'http://100.64.250.1:3090',
+        'http://100.64.0.1:3090',
       );
       expect(
         pickEndpoint([
-          _ok('http://100.64.250.1:3090', 20),
+          _ok('http://100.64.0.1:3090', 20),
           _ok('http://192.168.1.5:3090', 300),
         ]),
         'http://192.168.1.5:3090',

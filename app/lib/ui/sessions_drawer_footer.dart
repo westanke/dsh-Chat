@@ -59,7 +59,7 @@ class SessionsDrawerFooter extends StatelessWidget {
     return port == 0 || port == 3090 ? label : '$label:$port';
   }
 
-  /// IPv6 只留首尾两段：`2409:8a74:…:4399:2aa9` → `[2409:…:2aa9]`。
+  /// IPv6 只留首尾两段：`[2001:db8:…:2aa9]`（示例地址，非真实地址）。
   String _compactIpv6(String host) {
     final groups = host.split(':').where((g) => g.isNotEmpty).toList();
     if (groups.length <= 2) return '[$host]';

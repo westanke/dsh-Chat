@@ -67,6 +67,7 @@ dsh-Chat/
     vendor/            ← 本仓打补丁的第三方包（gpt_markdown，见 README.dsh.md）
   harmony/signing/     ← 仅本机保留的鸿蒙签名材料（.gitignore 已拉黑，不入库；2026-11-27 起）
   reports/             ← 客户端调查报告集中目录（.gitignore 已拉黑，不入库；2026-12-14 起）
+  private/             ← 本地隐私留档目录（.gitignore 已拉黑，不入库；2026-12-20 起）
 ```
 
 铁律：
@@ -75,6 +76,8 @@ dsh-Chat/
   （`AppScope/`、`entry/src/main/ets/{entryability,pages,plugins,platform}`、`hvigor/`）。
 - 严禁 `/tmp`（用户长期规矩）；临时文件进 `app/build/` 或用户家目录。
 - **调查报告统一放 `reports/`**（2026-12-14 用户口径）：新写的审核/排查/复盘报告不散落仓库根目录，整目录不入库。
+- **隐私材料统一放 `private/`**（2026-12-20 用户口径）：账号、密码、真实 IP（含 IPv6）、手机号、
+  Git 令牌等需本机留档时放这里，整目录不入库；公开材料一律脱敏或占位符（详见 §10）。
 - `ref/` 只进参考材料，**绝不**被 `app/` 的 Dart/gradle 或 `app/ohos/` 的 ets/hvigor 引用。
 
 ## 4. 设计 token 纪律（「严格对称」怎么落地）
@@ -239,6 +242,11 @@ flutter build hap --debug --no-codesign    # 产物 app/build/ohos/hap/entry-def
   `ref/deepseek.apk`、`ref/apk-resources.txt` 已在 `.gitignore`（§3 的 ref/ 例外）。
 - **绝不提交凭证**：`ref/probe-token.json`、`ref/pairing.json`、`ref/math-session.txt`
   含真实 token/配对码/会话 id，已在 `.gitignore` 拉黑。往 git 历史里塞一次就得改写历史。
+- **隐私内容一律不公开（2026-12-20 用户定）**：账号、密码、真实 IP（含 IPv6）、手机号码、
+  Git 令牌/配对码、会话 id 等隐私或凭据，**不得出现在代码、文档、图片/截图、dsh.log
+  摘录、提交信息或 Release 正文里**；确需本机留档放 `private/`（`.gitignore` 已拉黑），
+  对外一律脱敏成占位符或文档示例地址。历史万一已入库，按 `docs/project/PITFALLS.md`
+  的「隐私文件进过库」清理，不要只 `git rm` 了事。
 - **绝不提交上架资质与主体材料**：《安全评估报告》、`DSH-CHAT自评估.pdf`、标识说明函、
   `审核报告/` 等含**主体实名**与资质办理细节的材料，只在仓库外保管（`.gitignore` 已拉黑）。
   这类文件一旦入库，光 `git rm` 治不了远端历史 —— 按 `docs/project/PITFALLS.md` 的「隐私文件进过库」清理。

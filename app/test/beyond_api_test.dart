@@ -43,12 +43,12 @@ void main() {
         'message': 'ok',
         'data': {
           'nodes': [
-            {'name': 'VIP西南', 'ip': '8.156.75.62', 'port': 31820, 'cipher': 'cv'},
+            {'name': 'VIP西南', 'ip': '198.51.100.20', 'port': 31820, 'cipher': 'cv'},
           ],
         },
       })));
       expect(nodes.length, 1);
-      expect(nodes.first.host, '8.156.75.62');
+      expect(nodes.first.host, '198.51.100.20');
       expect(nodes.first.cipher, 'cv');
     });
 
@@ -75,12 +75,12 @@ void main() {
 
     test('单节点对象（v1 /nodes 响应可能直接是 ip/port/cipher）', () {
       final nodes = beyondParseNodes(jsonDecode(jsonEncode({
-        'ip': '43.242.74.145',
+        'ip': '203.0.113.10',
         'port': 51820,
         'cipher': 'csingle',
       })));
       expect(nodes.length, 1);
-      expect(nodes.first.host, '43.242.74.145');
+      expect(nodes.first.host, '203.0.113.10');
       expect(nodes.first.cipher, 'csingle');
     });
 

@@ -75,6 +75,9 @@ Right: settings, with six collapsible sections (connection & devices / workspace
 - **Endpoint probing on reconnect**: LAN, virtual networks (Tailscale etc.), Cloudflare tunnel and
   direct IPv6 (`http://[<IPv6>]:3090`) can all be candidates; the app probes them and picks the
   fastest reachable one, with the failure reason shown inline. Global-unicast IPv6 counts as public.
+- **BeyondTunnel virtual network**: the connect page can create a 100.64-segment TUN and the
+  bridge's virtual address joins the same probing pool. Full chronicle from research-pack
+  integration to the v3.0.8 fix: [`docs/project/比扬云接入日志.md`](docs/project/比扬云接入日志.md).
 - **Multiple bridges**: when one Gitee account has several bridges (home, office, and more later),
   the connect page lists all of them (name / bridge version / address count / updated) so you pick one
   before pairing; once connected, **Switch host** at the bottom of the session drawer moves you to
@@ -92,7 +95,7 @@ Right: settings, with six collapsible sections (connection & devices / workspace
 
 | Platform | Status |
 |---|---|
-| **Android** | **Verified on Android hardware**: pairing (incl. Gitee-token auto-discovery of servers), auto-reconnect, streaming, Markdown, tool details, process groups, thinking, question cards, drawer, dark mode and sharing. v3.0.0 APK is 18.0 MB |
+| **Android** | **Verified on Android hardware**: pairing (incl. Gitee-token auto-discovery of servers), auto-reconnect, streaming, Markdown, tool details, process groups, thinking, question cards, drawer, dark mode and sharing. **BeyondTunnel verified on Android in v3.0.8** (phone and bridge on the same gateway, bridge traffic over the virtual-network address). v3.0.8 APK is 18.7 MB |
 | **iOS** | Native bridge covers IANA time zone, private directory, notifications, TTS, sharing, image picker and file opening. CI builds an unsigned IPA. **Not verified on an iPhone**; updates go through the App Store |
 | **HarmonyOS** | **Flutter-OH build verified on HarmonyOS hardware / API 26**: pairing, chat, sessions, sharing, TTS, picker and notifications (including tap-to-return) passed. Release distribution needs an AGC certificate/profile |
 

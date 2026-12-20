@@ -12,12 +12,12 @@ void main() {
 
   test('多地址短码：逗号分隔的候选表 + 末尾配对码', () {
     final link = parsePairingLink(
-      'https://x.trycloudflare.com,http://192.168.1.126:3090,http://100.64.250.1:3090#AB3DE7JK',
+      'https://x.trycloudflare.com,http://192.168.1.126:3090,http://100.64.0.1:3090#AB3DE7JK',
     );
     expect(link?.endpoints, [
       'https://x.trycloudflare.com',
       'http://192.168.1.126:3090',
-      'http://100.64.250.1:3090',
+      'http://100.64.0.1:3090',
     ]);
     expect(link?.baseUrl, 'https://x.trycloudflare.com');
     expect(link?.code, 'AB3DE7JK');
@@ -25,9 +25,9 @@ void main() {
 
   test('带说明的回复只看第一行，并去掉尾部斜杠与 /api/v1', () {
     final link = parsePairingLink(
-      '  http://192.168.1.126:3090/api/v1/, http://100.64.250.1:3090#AB3DE7JK\n（10 分钟内有效，只能用一次）',
+      '  http://192.168.1.126:3090/api/v1/, http://100.64.0.1:3090#AB3DE7JK\n（10 分钟内有效，只能用一次）',
     );
-    expect(link?.endpoints, ['http://192.168.1.126:3090', 'http://100.64.250.1:3090']);
+    expect(link?.endpoints, ['http://192.168.1.126:3090', 'http://100.64.0.1:3090']);
     expect(link?.code, 'AB3DE7JK');
   });
 
@@ -50,10 +50,10 @@ void main() {
 
   test('接受带方括号的 IPv6 地址', () {
     final link = parsePairingLink(
-      'http://[2409:8a74:8884:c780::2]:3090#AB3DE7JK',
+      'http://[2001:db8:8884:c780::2]:3090#AB3DE7JK',
     );
     expect(link, isNotNull);
-    expect(link!.endpoints, ['http://[2409:8a74:8884:c780::2]:3090']);
+    expect(link!.endpoints, ['http://[2001:db8:8884:c780::2]:3090']);
     expect(link.code, 'AB3DE7JK');
   });
 }
