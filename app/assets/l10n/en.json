@@ -2250,5 +2250,7 @@
   "beyond.s17": "Not connected",
   "beyond.s18": "Connecting…",
   "beyond.s19": "Virtual net connected, local address:",
-  "beyond.s20": "Connection failed"
+  "beyond.s20": "Connection failed",
+  "beyond.s21": "Remember account",
+  "beyond.s22": "When on, the account is saved on this device and filled in next time; when off, nothing is saved"
 }

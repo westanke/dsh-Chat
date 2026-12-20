@@ -14,6 +14,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../dlog.dart';
 import 'beyond_frames.dart';
 
 /// 默认控制面地址。
@@ -326,50 +327,125 @@ Future<BeyondNetwork> _acquire(
   return BeyondNetwork.fromJson(await _decodeBody(response));
 }
 
-List<BeyondNode> _parseNodes(Object? decoded) {
-  final map = _asStringMap(decoded);
-  for (final key in const <String>['nodes', 'list', 'data', 'results']) {
-    final value = map[key];
-    if (value is List) {
-      return [
-        for (final item in value)
-          if (item is Map) BeyondNode.fromJson(_asStringMap(item)),
-      ];
-    }
-    if (value is String && value.trim().startsWith('[')) {
-      try {
-        return _parseNodes(jsonDecode(value));
-      } on FormatException {
-        continue;
-      }
-    }
-  }
+/// 从任意形状的响应里递归提取节点列表。
+///
+/// 真机 2026-12-20「没有返回可用节点」根因之一：v2 响应带 `ApiResult` 包装
+/// （`{"code":0,"data":{"nodes":[...]}}`），旧 `_parseNodes` 只看顶层、`data`
+/// 是 Map 时直接跳过 → 空。这里递归下钻 `data/nodes/direct/list/results/items`，
+/// 兼容裸 List、字符串化 JSON、单节点对象、`direct` 字段（NodeListResult.getDirect）。
+/// 公开供测试直接喂各版本响应样例。
+List<BeyondNode> beyondParseNodes(Object? decoded, {int depth = 0}) {
+  if (depth > 6) return const <BeyondNode>[];
+
+  // 1) 裸列表 / 字符串化列表。
   if (decoded is List) {
     return [
       for (final item in decoded)
         if (item is Map) BeyondNode.fromJson(_asStringMap(item)),
     ];
   }
+  if (decoded is String) {
+    final t = decoded.trim();
+    if (t.startsWith('[') || t.startsWith('{')) {
+      try {
+        return beyondParseNodes(jsonDecode(t), depth: depth + 1);
+      } on FormatException {
+        return const <BeyondNode>[];
+      }
+    }
+    return const <BeyondNode>[];
+  }
+  if (decoded is! Map) return const <BeyondNode>[];
+
+  final map = _asStringMap(decoded);
+
+  // 2) 本身就是一个节点（单节点对象，如 v1 /nodes 的响应）。
+  //    必须同时有 host(ip) 与 port 才认，避免把网络配置对象误当节点。
+  final host = _str(map, 'host', keys: const ['host', 'ip', 'address', 'server']);
+  final port = _int(map, 'port', keys: const ['port', 'tcp_port']);
+  if (host.isNotEmpty && port > 0) {
+    return [BeyondNode.fromJson(map)];
+  }
+
+  // 3) 容器：按下钻键递归。data 是 Map 或数组都覆盖。
+  for (final key in const <String>[
+    'nodes',
+    'direct',
+    'list',
+    'results',
+    'data',
+    'items',
+    'networks',
+  ]) {
+    final value = map[key];
+    if (value == null) continue;
+    final found = beyondParseNodes(value, depth: depth + 1);
+    if (found.isNotEmpty) return found;
+  }
   return const <BeyondNode>[];
 }
 
+/// 拉取节点列表。
+///
+/// 真机 2026-12-20 验证成功的路径是 **v1** `/api/v1/tunnel/smartwan/network/nodes`
+/// （见研究包 `docs/验证成功-集成方案确认.md` 与 verify-apk `MainActivity.java:262`）；
+/// v2 `/api/v2/tunnel/smartwan/network` 仅文档声称、实测 301 且源码无法证实。
+/// 所以 v1 优先、v2 兜底，任一返回可解析节点即用。
+/// 诊断日志只记状态码与响应体前 500 字，不含 token/密码（token 在请求头，不进 body）。
 Future<List<BeyondNode>> _fetchNodes(
   http.Client client,
   BeyondCredentials c,
   String token,
 ) async {
-  final response = await client
-      .get(
-        Uri.parse('${_base(c.baseUrl)}/api/v2/tunnel/smartwan/network'),
-        headers: <String, String>{'Authorization': token},
-      )
-      .timeout(const Duration(seconds: 15));
-  if (response.statusCode < 200 || response.statusCode >= 300) {
-    throw StateError('比扬云节点列表返回 ${response.statusCode}');
+  const endpoints = <String>[
+    '/api/v1/tunnel/smartwan/network/nodes',
+    '/api/v2/tunnel/smartwan/network',
+  ];
+  String? lastError;
+  for (final path in endpoints) {
+    final url = '${_base(c.baseUrl)}$path';
+    http.Response response;
+    try {
+      response = await client
+          .get(Uri.parse(url), headers: <String, String>{'Authorization': token})
+          .timeout(const Duration(seconds: 15));
+    } on Object catch (e) {
+      lastError = '$path 请求失败: $e';
+      DshLog.w('beyond nodes $lastError');
+      continue;
+    }
+    final preview = _responsePreview(response);
+    DshLog.w('beyond nodes $path -> ${response.statusCode} $preview');
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      lastError = '$path 返回 ${response.statusCode}';
+      continue;
+    }
+    List<BeyondNode> nodes;
+    try {
+      nodes = beyondParseNodes(jsonDecode(utf8.decode(response.bodyBytes)));
+    } on Object catch (e) {
+      lastError = '$path 解析失败: $e';
+      DshLog.w('beyond nodes $lastError');
+      continue;
+    }
+    if (nodes.isEmpty) {
+      lastError = '$path 解析到 0 个节点';
+      continue;
+    }
+    DshLog.w('beyond nodes $path 解析到 ${nodes.length} 个节点，选延迟最优');
+    return nodes;
   }
-  final nodes = _parseNodes(jsonDecode(utf8.decode(response.bodyBytes)));
-  if (nodes.isEmpty) throw StateError('比扬云没有返回可用节点');
-  return nodes;
+  throw StateError('比扬云没有返回可用节点（$lastError）');
+}
+
+/// 响应体前 500 字的可读预览（仅诊断用）。
+String _responsePreview(http.Response response) {
+  try {
+    final body = utf8.decode(response.bodyBytes);
+    return body.length > 500 ? '${body.substring(0, 500)}…' : body;
+  } on Object {
+    return '<非 UTF-8 响应体>';
+  }
 }
 
 /// 延迟择优：对每个节点做 3 秒 TCP connect 计时，选延迟最低的。

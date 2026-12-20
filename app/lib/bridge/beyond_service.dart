@@ -114,6 +114,7 @@ class BeyondService extends ChangeNotifier {
   static final BeyondService instance = BeyondService._();
 
   static const String _prefsKey = 'dsh.beyond.credentials';
+  static const String _rememberKey = 'dsh.beyond.remember';
 
   final BeyondTunChannel _tun = BeyondTunChannel();
   BeyondSession? _session;
@@ -121,6 +122,11 @@ class BeyondService extends ChangeNotifier {
     email: '',
     password: '',
   );
+
+  /// 是否记住账号密码（默认开，兼容旧存档：旧版本一直保存，缺键按开）。
+  /// 关闭时立即清除本地已存凭据，重进页面不再回填。
+  bool _remember = true;
+  bool get remember => _remember;
 
   BeyondState _state = const BeyondState(status: BeyondStatus.idle);
   StreamSubscription<BeyondSessionEvent>? _eventSub;
@@ -136,9 +142,13 @@ class BeyondService extends ChangeNotifier {
   Future<void> load() async {
     try {
       final sp = await SharedPreferences.getInstance();
+      // 记住开关：缺键按开（旧版本一直保存，兼容旧存档）。
+      _remember = sp.getBool(_rememberKey) ?? true;
       final raw = sp.getString(_prefsKey);
-      if (raw != null && raw.isNotEmpty) {
+      if (_remember && raw != null && raw.isNotEmpty) {
         _saved = BeyondSavedCredentials.fromJsonString(raw);
+      } else if (!_remember) {
+        _saved = const BeyondSavedCredentials(email: '', password: '');
       }
     } on Object {
       // 无插件/坏数据：保留默认，绝不让连接页起不来。
@@ -146,10 +156,30 @@ class BeyondService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 切换「记住账号密码」。关闭时立即清除本地已存凭据并清空内存账号。
+  Future<void> setRemember(bool value) async {
+    if (_remember == value) return;
+    _remember = value;
+    notifyListeners();
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setBool(_rememberKey, value);
+      if (!value) {
+        await sp.remove(_prefsKey);
+        _saved = const BeyondSavedCredentials(email: '', password: '');
+        notifyListeners();
+      }
+    } on Object {
+      // 持久化失败不影响本次会话内的开关状态。
+    }
+  }
+
   /// 保存账号到本地（只在本机，不写入任何日志/上传）。
+  /// 关闭「记住」时只更新内存账号供本次会话使用，不落盘。
   Future<void> saveCredentials(BeyondSavedCredentials c) async {
     _saved = c;
     notifyListeners();
+    if (!_remember) return;
     try {
       final sp = await SharedPreferences.getInstance();
       await sp.setString(_prefsKey, c.toJsonString());

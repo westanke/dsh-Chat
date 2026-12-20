@@ -5,6 +5,8 @@
 /// 本页只负责账号输入与状态展示，编排在 `bridge/beyond_service.dart`。
 library;
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../bridge/beyond_service.dart';
@@ -28,6 +30,7 @@ class _BeyondPageState extends State<BeyondPage> {
     text: 'https://api1.beyondnetwork.cn',
   );
   bool _obscure = true;
+  bool _remember = true;
 
   DsColors get c => widget.colors;
   BeyondService get _svc => BeyondService.instance;
@@ -35,16 +38,21 @@ class _BeyondPageState extends State<BeyondPage> {
   @override
   void initState() {
     super.initState();
+    _remember = _svc.remember;
     _applySaved(_svc.saved);
     _svc.load().then((_) {
       if (!mounted) return;
+      setState(() => _remember = _svc.remember);
       _applySaved(_svc.saved);
     });
   }
 
   void _applySaved(BeyondSavedCredentials s) {
+    // 用「当前为空」判定回填，不覆盖用户正在输入的内容；
+    // 关闭记住时 s 为空账号，回填会把上次记住的账号清掉（符合预期）。
     if (_email.text.isEmpty) _email.text = s.email;
     if (_password.text.isEmpty) _password.text = s.password;
+    // baseUrl 构造时已填默认值，所以「空或等于默认值」才算未改过，允许回填。
     if (_baseUrl.text.isEmpty || _baseUrl.text == 'https://api1.beyondnetwork.cn') {
       _baseUrl.text = s.baseUrl;
     }
@@ -118,6 +126,28 @@ class _BeyondPageState extends State<BeyondPage> {
                       ),
                       onPressed: () => setState(() => _obscure = !_obscure),
                     ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Switch(
+                        value: _remember,
+                        activeThumbColor: c.brand,
+                        onChanged: (v) {
+                          setState(() => _remember = v);
+                          unawaited(_svc.setRemember(v));
+                        },
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          L10n.tr('beyond.s21'),
+                          style: DsTypography.small.copyWith(
+                            color: c.labelSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   _field(
