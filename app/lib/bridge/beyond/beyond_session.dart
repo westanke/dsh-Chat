@@ -16,6 +16,7 @@ import 'dart:typed_data';
 import 'beyond_api.dart';
 import 'beyond_frames.dart';
 import 'beyond_tun.dart';
+import '../dlog.dart';
 
 /// 会话状态事件，供 UI 显示连接状态与错误。
 sealed class BeyondSessionEvent {
@@ -82,6 +83,10 @@ class BeyondSession {
   /// 建立连接。失败抛 [StateError]（带可读 message），由上层转 UI 文案。
   Future<void> connect(BeyondSessionParams params) async {
     _params = params;
+    DshLog.w(
+      'beyond session gateway=${params.host}:${params.port} '
+      'ip=${params.networkIp} cluster=${params.clusterId}',
+    );
     _wanted = true;
     _reconnectAttempt = 0;
     final handshakeKey = Uint8List.fromList(utf8.encode(params.cipher));

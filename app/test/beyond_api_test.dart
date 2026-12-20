@@ -14,6 +14,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('节点端点 v2 全量优先（带尾斜杠），v1 备选兜底', () {
+    expect(
+      kBeyondNodeEndpoints.first,
+      '/api/v2/tunnel/smartwan/network/',
+      reason: 'v1 只返回 4 个同 IP 备选节点，桥所在 VIP西南只在 v2；v2 无尾斜杠会 301',
+    );
+    expect(kBeyondNodeEndpoints.last, '/api/v1/tunnel/smartwan/network/nodes');
+  });
+
   group('beyondParseNodes', () {
     test('裸 List 节点', () {
       final nodes = beyondParseNodes(jsonDecode(jsonEncode([

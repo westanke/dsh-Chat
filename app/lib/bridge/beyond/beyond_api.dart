@@ -388,24 +388,28 @@ List<BeyondNode> beyondParseNodes(Object? decoded, {int depth = 0}) {
   return const <BeyondNode>[];
 }
 
-/// 拉取节点列表。
+/// 节点列表端点顺序：v2 全量优先，v1 备选兜底。
 ///
-/// 真机 2026-12-20 验证成功的路径是 **v1** `/api/v1/tunnel/smartwan/network/nodes`
-/// （见研究包 `docs/验证成功-集成方案确认.md` 与 verify-apk `MainActivity.java:262`）；
-/// v2 `/api/v2/tunnel/smartwan/network` 仅文档声称、实测 301 且源码无法证实。
-/// 所以 v1 优先、v2 兜底，任一返回可解析节点即用。
+/// 2026-12-20 二次真机日志定案：v1 `/api/v1/tunnel/smartwan/network/nodes`
+/// 只返回 4 个**同一 IP** `43.242.74.145:51820` 的备选节点；官方 `getNodeList`
+/// 走 v2 `/api/v2/tunnel/smartwan/network`（**结尾必须有 `/`，否则 301**），
+/// 才是完整列表——电脑桥所在的 VIP西南 `8.156.75.62:31820` 只在 v2 里。
+/// 网关节点跨节点隔离（研究包 `docs/链路不通分析.md`），用 v1 的备选节点
+/// 建 TUN 后 `100.64.250.1:3090` 必然探活超时，桥只能退回 IPv6/隧道。
 /// 诊断日志只记状态码与响应体前 500 字，不含 token/密码（token 在请求头，不进 body）。
+const List<String> kBeyondNodeEndpoints = <String>[
+  '/api/v2/tunnel/smartwan/network/',
+  '/api/v1/tunnel/smartwan/network/nodes',
+];
+
+/// 拉取节点列表（v2 全量优先，v1 兜底）。
 Future<List<BeyondNode>> _fetchNodes(
   http.Client client,
   BeyondCredentials c,
   String token,
 ) async {
-  const endpoints = <String>[
-    '/api/v1/tunnel/smartwan/network/nodes',
-    '/api/v2/tunnel/smartwan/network',
-  ];
   String? lastError;
-  for (final path in endpoints) {
+  for (final path in kBeyondNodeEndpoints) {
     final url = '${_base(c.baseUrl)}$path';
     http.Response response;
     try {
