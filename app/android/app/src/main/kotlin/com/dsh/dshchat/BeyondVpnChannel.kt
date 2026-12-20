@@ -94,9 +94,18 @@ object BeyondVpnChannel {
             return
         }
         val args = call.arguments as? Map<*, *>
-        val ip = args?.get("networkIp") as? String
+        if (args == null) {
+            result.error("bad_args", "参数不是 Map", null)
+            return
+        }
+        // Dart 的 BeyondNetwork.toJson() 发的是 ip；鸿蒙端两键都认。
+        // 这里同样兼容，避免旧包只读 networkIp 导致 bad_args → TUN 起不来。
+        val ip = (args["networkIp"] as? String)
+            ?.takeIf { it.isNotBlank() }
+            ?: (args["ip"] as? String)
         if (ip.isNullOrBlank()) {
-            result.error("bad_args", "networkIp 缺失", null)
+            Log.e(TAG, "start 缺少 networkIp/ip，收到键: ${args.keys}")
+            result.error("bad_args", "networkIp/ip 缺失", null)
             return
         }
         val cfg = Bundle().apply {

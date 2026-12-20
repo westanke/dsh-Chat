@@ -97,6 +97,27 @@ void main() {
     });
   });
 
+  group('TUN 配置跨端字段', () {
+    test('toJson 同时发 ip 与 networkIp，round-trip 不变', () {
+      const net = BeyondNetwork(
+        ip: '100.64.0.2',
+        mask: '255.255.255.0',
+        gateway: '100.64.0.1',
+        routes: ['100.64.0.0/10'],
+        dns: ['119.29.29.29'],
+        clusterId: 1,
+        mtu: 1420,
+      );
+      final json = net.toJson();
+      expect(json['ip'], '100.64.0.2');
+      expect(json['networkIp'], '100.64.0.2',
+          reason: 'Android 原生旧版只读 networkIp，双键都发避免 bad_args');
+      final restored = BeyondNetwork.fromJson(json);
+      expect(restored.ip, '100.64.0.2');
+      expect(restored.mtu, 1420);
+    });
+  });
+
   group('记住账号密码', () {
     test('默认记住：保存后 load 能回填', () async {
       SharedPreferences.setMockInitialValues({});

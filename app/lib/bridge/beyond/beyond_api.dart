@@ -54,6 +54,9 @@ class BeyondNetwork {
 
   Map<String, dynamic> toJson() => {
         'ip': ip,
+        // 原生 Android 旧版只读 networkIp（鸿蒙两键都认）。双键都发，
+        // 避免跨端字段漂移导致 start 报 bad_args →「虚拟网卡启动失败」。
+        'networkIp': ip,
         'mask': mask,
         'gateway': gateway,
         'routes': routes,

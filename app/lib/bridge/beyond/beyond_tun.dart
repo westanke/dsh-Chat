@@ -9,6 +9,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
+import '../dlog.dart';
 import 'beyond_api.dart';
 
 class BeyondTunChannel {
@@ -43,10 +44,17 @@ class BeyondTunChannel {
   Future<bool> start(BeyondNetwork net) async {
     try {
       _subscribe();
-      return await _method.invokeMethod<bool>('start', net.toJson()) ?? false;
+      final ok = await _method.invokeMethod<bool>('start', net.toJson()) ?? false;
+      if (!ok) {
+        DshLog.w('beyond TUN start 返回 false（原生 establish 失败/超时/未授权）');
+      }
+      return ok;
     } on MissingPluginException {
+      DshLog.w('beyond TUN start: 平台未实现通道');
       return false;
-    } on PlatformException {
+    } on PlatformException catch (e) {
+      // 以前直接吞掉，日志里只剩「启动失败」却看不到原生 bad_args 的原因。
+      DshLog.w('beyond TUN start 平台错误: ${e.code} ${e.message}');
       return false;
     }
   }
