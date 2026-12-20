@@ -249,6 +249,13 @@ class _GeneralSection extends StatelessWidget {
           value: appSettings.autoFollow,
           onChanged: appSettings.setAutoFollow,
         ),
+        _SwitchRow(
+          colors: c,
+          title: L10n.tr('settings.s233'),
+          description: L10n.tr('settings.s234'),
+          value: appSettings.stickyCollapseEnabled,
+          onChanged: appSettings.setStickyCollapseEnabled,
+        ),
       ],
     );
   }

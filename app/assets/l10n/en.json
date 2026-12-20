@@ -2041,6 +2041,8 @@
   "settings.s230": "The DSH kernel on this host is {kernel}, below the 0.3.0-rc.1 required by bridge {bridge};",
   "settings.s231": "Roll dsh-remote-bridge back to {fallback} on the host, or upgrade DSH before the bridge.",
   "settings.s232": "Kernel too old",
+  "settings.s233": "Sticky collapse bar",
+  "settings.s234": "Show a \"Collapse\" shortcut at the top when an expanded tool or thinking block scrolls off-screen; turn off to hide it",
   "bridge-net.s201": "Could not load plugin settings",
   "bridge-net.s202": "Loading plugin settings timed out",
   "bridge-net.s203": "Could not load the plugin inventory",

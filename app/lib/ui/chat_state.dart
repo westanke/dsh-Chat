@@ -281,7 +281,12 @@ class ChatState extends ChangeNotifier
   }
 
   /// 顶层动作文件的对外通知入口（notifyListeners 是 protected）。
-  void notifyUi() => notifyListeners();
+  void notifyUi() {
+    // 粘性条全局开关关掉时立刻清掉跟踪/可见态：
+    // 否则用户在设置里关了开关，当前会话已挂着的顶栏不会消失。
+    if (!appSettings.stickyCollapseEnabled) clearStickyCollapse();
+    notifyListeners();
+  }
 
   /// 历史翻页（真机反馈 2026-11-04 第 5 项）：
   /// [historyHasMore] 服务端还有更早事件（history 应答 hasMore）；
@@ -653,6 +658,10 @@ class ChatState extends ChangeNotifier
     // 命令卡只活在执行它的那一次会话里：进会话即清，切走也不带走
     // （真机 2026-11-23：命令结果卡跨会话串台，只有重进会话才消失）。
     commandCards.remove(s.id);
+    // 粘性收起条属于当前会话的展开块：换会话必须清空，否则旧块的 entry
+    // 闭包指向已 dispose 的 widget，isExpanded() 仍 true → 顶栏挂着旧标题、
+    // 点「收起」调到旧 widget 关不掉（真机 2026-12-20 反馈）。
+    clearStickyCollapse();
     // 打开即视为已读（本地未读记账；随后的 notifyListeners 会刷新抽屉圆点）。
     unreadSessionIds.remove(s.id);
     sessionId = s.id;
@@ -746,6 +755,7 @@ class ChatState extends ChangeNotifier
     streaming = false; // 生成中标记属于上一会话，不清会带成新会话的空「生成中」
     messages = [];
     commandCards.clear(); // 新对话不继承上一会话的命令卡
+    clearStickyCollapse(); // 粘性收起条同样属于上一会话，新建会话一律清掉
     queue = const [];
     rawEvents = [];
     projections = null;

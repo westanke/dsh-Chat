@@ -78,7 +78,41 @@ void main() {
       expect(s.collapseTiming, CollapseTiming.completion);
       expect(s.foldedReplies, FoldedReplies.all);
       expect(s.codeWorkView, isFalse);
+      expect(s.stickyCollapseEnabled, isTrue); // 粘性收起条默认开
       expect(s.effectiveFontScale, 1.0);
+    });
+
+    test('stickyCollapseEnabled round-trips and defaults on for old saves', () async {
+      SharedPreferences.setMockInitialValues({});
+      final s = AppSettings();
+      var notified = 0;
+      s.addListener(() => notified++);
+      s.setStickyCollapseEnabled(false);
+      expect(s.stickyCollapseEnabled, isFalse);
+      expect(notified, 1);
+      s.setStickyCollapseEnabled(false); // no-op
+      expect(notified, 1);
+
+      // _save() 是 fire-and-forget；等它落盘再读回。
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final saved = jsonDecode(
+        (await SharedPreferences.getInstance()).getString('dsh.settings')!,
+      ) as Map<String, dynamic>;
+      expect(saved['stickyCollapseEnabled'], false);
+
+      // 缺键（旧存档）时视为开，向后兼容。
+      SharedPreferences.setMockInitialValues({'dsh.settings': jsonEncode({})});
+      final old = AppSettings();
+      await old.load();
+      expect(old.stickyCollapseEnabled, isTrue);
+
+      // 显式 false 能被读回。
+      SharedPreferences.setMockInitialValues({
+        'dsh.settings': jsonEncode({'stickyCollapseEnabled': false}),
+      });
+      final off = AppSettings();
+      await off.load();
+      expect(off.stickyCollapseEnabled, isFalse);
     });
 
     test('effectiveFontScale ignores the app scale when following system', () {

@@ -154,6 +154,10 @@ class AppSettings extends ChangeNotifier {
   FoldedReplies _foldedReplies = FoldedReplies.all;
   bool _codeWorkView = false;
 
+  /// 顶部粘性收起条（展开块滑出视口后钉在顶部的「收起」快捷条）。
+  /// 默认开；关掉后不跟踪任何展开块、顶栏永不出现。
+  bool _stickyCollapseEnabled = true;
+
   /// iroh 隧道开关（实验性第二通道，默认关；关了行为与以前逐字相同）。
   bool _irohEnabled = false;
 
@@ -183,6 +187,10 @@ class AppSettings extends ChangeNotifier {
   CollapseTiming get collapseTiming => _collapseTiming;
   FoldedReplies get foldedReplies => _foldedReplies;
   bool get codeWorkView => _codeWorkView;
+
+  /// 粘性收起条是否启用（关掉后状态机不再跟踪/显示顶栏）。
+  bool get stickyCollapseEnabled => _stickyCollapseEnabled;
+
   bool get irohEnabled => _irohEnabled;
 
   bool get clientBrief => _clientBrief;
@@ -232,6 +240,8 @@ class AppSettings extends ChangeNotifier {
       final fr = j['foldedReplies'];
       _foldedReplies = FoldedReplies.fromJsonName(fr is String ? fr : null);
       _codeWorkView = j['codeWorkView'] == true;
+      // 缺省视为开（新开关兼容旧存档）：只有显式 false 才关。
+      _stickyCollapseEnabled = j['stickyCollapseEnabled'] != false;
       _irohEnabled = j['irohEnabled'] == true;
       final rm = j['irohRelayMode'];
       _irohRelayMode =
@@ -262,6 +272,7 @@ class AppSettings extends ChangeNotifier {
           'collapseTiming': _collapseTiming.jsonName,
           'foldedReplies': _foldedReplies.jsonName,
           'codeWorkView': _codeWorkView,
+          'stickyCollapseEnabled': _stickyCollapseEnabled,
           'irohEnabled': _irohEnabled,
           'irohRelayMode': _irohRelayMode,
           'irohRelayUrl': _irohRelayUrl,
@@ -373,6 +384,15 @@ class AppSettings extends ChangeNotifier {
     _save();
   }
 
+  /// 关闭粘性收起条：立即清掉当前跟踪/可见态（由状态宿主监听本 notifier 完成），
+  /// 否则「关掉开关后顶栏还挂着」。
+  void setStickyCollapseEnabled(bool v) {
+    if (_stickyCollapseEnabled == v) return;
+    _stickyCollapseEnabled = v;
+    notifyListeners();
+    _save();
+  }
+
   /// 恢复出厂偏好（清除本地数据时用）。
   ///
   /// [load] 在键缺失时只会保留当前内存值，所以「清数据」必须显式复位，
@@ -390,6 +410,7 @@ class AppSettings extends ChangeNotifier {
     _collapseTiming = CollapseTiming.completion;
     _foldedReplies = FoldedReplies.all;
     _codeWorkView = false;
+    _stickyCollapseEnabled = true;
     notifyListeners();
     await _save();
   }

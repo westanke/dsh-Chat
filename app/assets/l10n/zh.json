@@ -2041,6 +2041,8 @@
   "settings.s230": "这台主机的 DSH 内核是 {kernel}，低于桥 {bridge} 要求的 0.3.0-rc.1；",
   "settings.s231": "请在主机端把 dsh-remote-bridge 退到 {fallback}，或先升级 DSH 再升级桥。",
   "settings.s232": "内核版本过低",
+  "settings.s233": "粘性收起条",
+  "settings.s234": "展开的工具或思考块滑出屏幕顶部时，在顶部显示「收起」快捷条；关闭后不再显示",
   "bridge-net.s201": "读取插件设置失败",
   "bridge-net.s202": "读取插件设置超时",
   "bridge-net.s203": "读取插件清单失败",

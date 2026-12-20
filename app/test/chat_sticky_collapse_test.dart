@@ -133,6 +133,73 @@ void main() {
       expect(host.stickyVisible, isFalse);
     });
 
+    test('换会话清空后旧块不再残留（顶栏可关闭的根因回归）', () {
+      // 真机 2026-12-20：换会话后粘性条挂着旧会话标题，点「收起」调到旧
+      // widget 已失效 → 关不掉。根因是换会话只清 messages 没清 sticky 状态。
+      final host = _Host();
+      var staleOpen = true;
+      host.registerStickyBlock(
+        'old-session-block',
+        StickyBlockEntry(
+          title: '旧会话的展开块',
+          onCollapse: () => staleOpen = false,
+          isExpanded: () => staleOpen,
+          measureHeader: (_) => null,
+          headerContext: () => null,
+          bodyKey: const ValueKey<String>('b'),
+        ),
+      );
+      host.trackStickyBlock('old-session-block');
+      host.setStickyVisible(true);
+      expect(host.stickyTitle, '旧会话的展开块');
+
+      // openSession/newChat 调 clearStickyCollapse：登记表/跟踪/可见态全清。
+      host.clearStickyCollapse();
+      expect(host.trackedEntry, isNull);
+      expect(host.stickyTrackedKey, isNull);
+      expect(host.stickyVisible, isFalse);
+      expect(host.stickyTitle, '');
+
+      // 旧块的 isExpanded 仍为 true（它没被收起），但已不在登记表里，
+      // 顶栏不会被它点亮。
+      expect(staleOpen, isTrue);
+      host.setStickyVisible(true);
+      expect(host.stickyVisible, isTrue); // 重新跟踪仍可显示（开关默认开）
+    });
+
+    test('全局开关关掉后不跟踪、不显示，重新打开可恢复', () {
+      final host = _Host();
+      final original = appSettings.stickyCollapseEnabled;
+      addTearDown(() => appSettings.setStickyCollapseEnabled(original));
+
+      host.registerStickyBlock(
+        'g',
+        StickyBlockEntry(
+          title: 'T',
+          onCollapse: () {},
+          isExpanded: () => true,
+          measureHeader: (_) => null,
+          headerContext: () => null,
+          bodyKey: const ValueKey<String>('b'),
+        ),
+      );
+
+      appSettings.setStickyCollapseEnabled(false);
+      // 关掉开关时状态宿主（ChatState.notifyUi）会调 clearStickyCollapse；
+      // 这里直接调同一方法模拟，并验证 track/setVisible 都被挡住。
+      host.clearStickyCollapse();
+      host.trackStickyBlock('g');
+      expect(host.stickyTrackedKey, isNull, reason: '关闭后不该开始跟踪');
+      host.setStickyVisible(true);
+      expect(host.stickyVisible, isFalse, reason: '关闭后顶栏不该显示');
+
+      appSettings.setStickyCollapseEnabled(true);
+      host.trackStickyBlock('g');
+      host.setStickyVisible(true);
+      expect(host.stickyTrackedKey, 'g');
+      expect(host.stickyVisible, isTrue, reason: '重新打开后恢复');
+    });
+
     test('展开体的定位键按 key 值相等，且不再是 GlobalKey', () {
       // GlobalKey 在 sliver 子项里会被框架 retake（灰块根因，报告 §12）；
       // 现在只留 ValueKey，量高度靠遍历元素树。

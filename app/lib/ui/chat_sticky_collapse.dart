@@ -16,6 +16,7 @@ library;
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../design/app_settings.dart';
 import '../design/l10n.dart';
 import '../design/tokens.dart';
 
@@ -194,6 +195,7 @@ mixin StickyCollapseState on ChangeNotifier {
   ///
   /// 展开另一个块时调用：旧的自动解除锁定，但**保持展开**（不自动收起）。
   void trackStickyBlock(String key) {
+    if (!appSettings.stickyCollapseEnabled) return;
     if (_trackedKey == key) return;
     _trackedKey = key;
     notifyListeners();
@@ -208,10 +210,28 @@ mixin StickyCollapseState on ChangeNotifier {
     notifyListeners();
   }
 
+  /// 清空粘性条全部状态（换会话 / 新建会话 / 关掉全局开关）。
+  ///
+  /// 根因：换会话只清了 messages/projections/streaming 等，sticky 的
+  /// `_blocks`/`_trackedKey`/`_stickyVisible` 留在 ChatState 上——旧会话的
+  /// entry 闭包指向已 dispose 的 widget，`isExpanded()` 仍返回 true，顶栏挂着
+  /// 旧标题且点「收起」调到旧 widget（已失效），于是「换会话还在且关不掉」。
+  ///
+  /// 只清数据、不 notify：调用方（openSession/newChat 的 notifyListeners、
+  /// appSettings 监听）会在同一次变更里通知；这里再通知会和帧内 setState 撞
+  /// 「tree locked」（同 [unregisterStickyBlock] 的时序约束）。
+  void clearStickyCollapse() {
+    _blocks.clear();
+    _trackedKey = null;
+    _stickyVisible = false;
+  }
+
   /// 顶栏可见性（由列表侧按标题行位置算）。
   void setStickyVisible(bool visible) {
-    if (_stickyVisible == visible) return;
-    _stickyVisible = visible;
+    // 全局开关关掉时顶栏永不显示；同时挡住关闭后再被滚动回调点亮。
+    final show = visible && appSettings.stickyCollapseEnabled;
+    if (_stickyVisible == show) return;
+    _stickyVisible = show;
     notifyListeners();
   }
 
