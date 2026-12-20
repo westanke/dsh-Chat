@@ -436,6 +436,7 @@ class GatewayClient {
   }) async {
     if (_disposed) return;
     _setState(GatewayState.connecting);
+    DshLog.w('gw connect → $_wsUrl');
     _downHandled = false; // 新连接：掉线闸门复位
     _helloCompleter = null; // 每次连接都要等新的 hello，别复用已完成的旧 future
     try {

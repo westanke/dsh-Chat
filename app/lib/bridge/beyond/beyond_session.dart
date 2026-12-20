@@ -53,6 +53,7 @@ class BeyondSession {
 
   Socket? _socket;
   StreamSubscription<List<int>>? _socketSub;
+  StreamSubscription<Uint8List>? _tunSub;
   Timer? _heartbeatTimer;
   Timer? _reconnectTimer;
 
@@ -100,6 +101,7 @@ class BeyondSession {
     if (!(await tun.start(params.network))) {
       throw StateError('比扬云 TUN 启动失败');
     }
+    _subscribePackets();
     _lastHeartbeat = DateTime.now();
     try {
       await _openSocket();
@@ -117,6 +119,9 @@ class BeyondSession {
     _heartbeatTimer = null;
     if (_connected) _sendSmux(kSmuxFin, _streamId, Uint8List(0));
     _connected = false;
+    // TUN 收包订阅必须随会话结束而取消：否则关掉虚拟网后仍有包被读走。
+    await _tunSub?.cancel();
+    _tunSub = null;
     await _socketSub?.cancel();
     _socketSub = null;
     _socket?.destroy();
@@ -139,6 +144,22 @@ class BeyondSession {
       nonce: beyondRandomNonce(),
     );
     _sendSmux(kSmuxPsh, _streamId, encrypted);
+  }
+
+  /// 把 TUN 读到的 IP 包接回 [sendIpPacket]。
+  ///
+  /// 真机 2026-12-20「有 100.64 地址但桥流量没走虚拟网」的根因：这条订阅
+  /// 一直缺失，`sendIpPacket` 是死代码 —— 网关→TUN 有回程，TUN→网关没有
+  /// 去程，任何经虚拟网的 TCP 握手都在 TUN 里被丢弃、探活超时。
+  void _subscribePackets() {
+    _tunSub ??= tun.packets.listen(
+      sendIpPacket,
+      onError: (Object e) {
+        _eventController.add(
+          BeyondSessionDisconnected('比扬云 TUN 收包出错', error: '$e'),
+        );
+      },
+    );
   }
 
   Future<void> _openSocket() async {

@@ -339,11 +339,33 @@ function buildVpnConfig(cfg: VpnStartConfig): vpnExtension.VpnConfig {
     prefixLength: prefixLengthOf(cfg.mask)
   }];
   const routes: Array<vpnExtension.RouteInfo> = [];
+  const routeAddresses: Set<string> = new Set<string>();
+  // 对齐官方 TunnelVpnService.prepareRoutes：网关前三段 + .0/mask 显式成路由，
+  // 否则桥的 100.64.x.x 可能不在路由表，流量走物理网卡 → 虚拟网探活超时。
+  const gwParts: string[] = cfg.gateway.split('.');
+  if (gwParts.length === 4) {
+    const subnet: string = `${gwParts[0]}.${gwParts[1]}.${gwParts[2]}.0`;
+    routeAddresses.add(subnet);
+    routes.push({
+      interface: TUN_IFACE,
+      destination: {
+        address: { address: subnet, family: FAMILY_IPV4 },
+        prefixLength: prefixLengthOf(cfg.mask)
+      },
+      gateway: { address: cfg.gateway, family: FAMILY_IPV4 },
+      hasGateway: cfg.gateway.length > 0,
+      isDefaultRoute: false
+    });
+  }
   for (const text of cfg.routes) {
     const spec: RouteSpec = parseRoute(text);
     if (spec.address.length === 0) {
       continue;
     }
+    if (routeAddresses.has(spec.address)) {
+      continue;
+    }
+    routeAddresses.add(spec.address);
     routes.push({
       interface: TUN_IFACE,
       destination: {

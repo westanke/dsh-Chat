@@ -34,11 +34,27 @@ final class BeyondTunnelProvider: NEPacketTunnelProvider {
       tunnelRemoteAddress: config.gateway ?? config.networkIp
     )
     let ipv4 = NEIPv4Settings(addresses: [config.networkIp], subnetMasks: [config.mask])
-    ipv4.includedRoutes = config.routes.compactMap { route -> NEIPv4Route? in
+    var includedRoutes: [NEIPv4Route] = []
+    var routeAddresses = Set<String>()
+    // 对齐官方 TunnelVpnService.prepareRoutes：网关前三段 + .0/mask 显式入路由，
+    // 否则桥的 100.64.x.x 不在隧道路由里，流量走物理网卡 → 虚拟网探活超时。
+    if let gateway = config.gateway {
+      let parts = gateway.split(separator: ".", omittingEmptySubsequences: false)
+      if parts.count == 4 {
+        let subnet = "\(parts[0]).\(parts[1]).\(parts[2]).0"
+        routeAddresses.insert(subnet)
+        includedRoutes.append(NEIPv4Route(destinationAddress: subnet, subnetMask: config.mask))
+      }
+    }
+    for route in config.routes.compactMap({ route -> NEIPv4Route? in
       let parts = route.split(separator: "/", maxSplits: 1).map(String.init)
       guard let address = parts.first, parts.count == 2 else { return nil }
+      guard routeAddresses.insert(address).inserted else { return nil }
       return NEIPv4Route(destinationAddress: address, subnetMask: parts[1])
+    }) {
+      includedRoutes.append(route)
     }
+    ipv4.includedRoutes = includedRoutes
     settings.ipv4Settings = ipv4
 
     let dns = NEDNSSettings(servers: config.dns)

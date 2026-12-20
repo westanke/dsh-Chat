@@ -186,8 +186,22 @@ class BeyondVpnService : VpnService() {
             builder.addAddress("2001:db8::1", 64)
             builder.addRoute("2001:db8::", 64)
 
-            val routes = cfg.getStringArray("routes")?.toList().orEmpty()
-            for (route in routes) addRouteSpec(builder, route)
+            // 对齐官方 TunnelVpnService.prepareRoutes：网关前三段 + .0/mask
+            // 必须显式加路由。只靠 server 下发的 routes 时，桥的 100.64.x.x
+            // 可能不在路由表里，流量从物理网卡出去 → 虚拟网端点探活超时。
+            val gateway = cfg.getString("gateway").orEmpty()
+            val routeAddresses = LinkedHashSet<String>()
+            val routeSpecs = cfg.getStringArray("routes")?.toList().orEmpty()
+            for (route in routeSpecs) {
+                val address = route.trim().split("/", limit = 2).first()
+                if (address.isEmpty() || !routeAddresses.add(address)) continue
+                addRouteSpec(builder, route)
+            }
+            val gwParts = gateway.split(".")
+            if (gwParts.size == 4) {
+                val subnet = "${gwParts[0]}.${gwParts[1]}.${gwParts[2]}.0"
+                if (routeAddresses.add(subnet)) builder.addRoute(subnet, prefix)
+            }
             val servers = cfg.getStringArray("dns")?.toList().orEmpty()
             for (dns in servers) builder.addDnsServer(dns)
 
@@ -203,12 +217,12 @@ class BeyondVpnService : VpnService() {
 
             tunnelIp = ip
             dnsServers = servers
-            routeCount = routes.size + 1
+            routeCount = routeAddresses.size + 1
             mtu = mtuValue
             isRunning = true
             startReadLoop()
             finishStart(true)
-            Log.i(TAG, "TUN 已建立 ip=$ip mtu=$mtuValue routes=${routes.size} dns=${servers.size}")
+            Log.i(TAG, "TUN 已建立 ip=$ip mtu=$mtuValue routes=${routeAddresses.size} dns=${servers.size}")
         } catch (e: Exception) {
             failStart(e.message ?: e.javaClass.simpleName)
             stopForegroundCompat()

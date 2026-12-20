@@ -15,6 +15,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../design/l10n.dart';
+import 'dlog.dart';
 
 /// 地址类型，同时也是择优的档位（值越小越优先）：
 /// `lan` 局域网 → `virtualNet` 虚拟网（100.64/10）→ `ipv6` IPv6 直连 → `tunnel` 隧道 →
@@ -462,6 +463,12 @@ Future<EndpointSelection> selectEndpoint(
   ClientNetworkCapabilities? capabilities,
 }) async {
   final caps = capabilities ?? await ClientNetworkCapabilities.detect();
+  // 探测地址的情况必须落日志：否则「有虚拟网地址但没走虚拟网」只能靠猜。
+  // 只记能力布尔值与候选条数，不记令牌/主机地址以外的敏感信息。
+  DshLog.w(
+    'gw net caps vnet=${caps.hasVirtualNet} lan=${caps.hasLanInterface} '
+    'v6=${caps.hasIpv6} candidates=${baseUrls.length}',
+  );
   final probes = await probeEndpoints(
     caps.filter(baseUrls),
     timeout: timeout,
@@ -470,6 +477,7 @@ Future<EndpointSelection> selectEndpoint(
   // probeEndpoints 的关闭是 concurrent 的，但 Future.wait 之后才关；
   // 这里 probeEndpoints 内部已 close，无需再管。
   final chosen = pickEndpoint(probes, preferred: preferred);
+  DshLog.w('gw endpoint select ${describeProbes(probes)} → $chosen');
   return EndpointSelection(probes: probes, chosen: chosen);
 }
 
