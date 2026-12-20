@@ -11,12 +11,12 @@
 </p>
 
 <p align="center">
-  <a href="https://gitee.com/westanke/dsh-Chat/releases/tag/v3.0.5"><code>下载 v3.0.5 · APK / HAP</code></a>
+  <a href="https://gitee.com/westanke/dsh-Chat/releases/tag/v3.0.6"><code>下载 v3.0.6 · APK / HAP</code></a>
 </p>
 
 <p align="center">
   <a href="./README.en.md">English</a> ·
-  <img alt="Version" src="https://img.shields.io/badge/version-3.0.5-087f8c">
+  <img alt="Version" src="https://img.shields.io/badge/version-3.0.6-087f8c">
   <img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-2da44e">
   <img alt="Platforms" src="https://img.shields.io/badge/platform-Android%20%7C%20iOS%20%7C%20HarmonyOS-586069">
   <img alt="Built with Flutter" src="https://img.shields.io/badge/built%20with-Flutter-02569B">
@@ -103,11 +103,11 @@ DSH 最低版本：**`0.3.0-rc.1`**（本版与 bridge `3.0.0` 配套）。内�
 
 ## 下载安装
 
-最新版 **v3.0.5**（Gitee 主站；GitHub 镜像同步同一 tag）：
+最新版 **v3.0.6**（Gitee 主站；GitHub 镜像同步同一 tag）：
 
 | 产物 | 大小 | SHA-256 |
 |---|---|---|
-| [APK](https://gitee.com/westanke/dsh-Chat/releases/download/v3.0.5/dsh-Chat-v3.0.5.apk) | 18,689,351 字节 | `80309e5c16070de8d40eda6609ad27d1d3de40e3536f03b0986555eb67e859dd` |
+| [APK](https://gitee.com/westanke/dsh-Chat/releases/download/v3.0.6/dsh-Chat-v3.0.6.apk) | 18,689,387 字节 | `70c0b105f606f0aa5348e7361adf098c997dede2a308223fa4ee758159f34208` |
 | [HAP](https://gitee.com/westanke/dsh-Chat/releases/download/v3.0.3/dsh-Chat-v3.0.3-unsigned.hap) | 46,185,051 字节 | `b2da09d98db2d25e0eb5090adc96d3532ee95ea4eb10b15afd9bcefab0259ab8`（未签名，本机验证用） |
 | [APP](https://gitee.com/westanke/dsh-Chat/releases/download/v3.0.3/dsh-Chat-v3.0.3-harmony.app) | 21,605,906 字节 | `3ce3c73e9e34c09e0d11513a43d7e37c332da08bd0cdf230653e881aa75635a3` |
 
