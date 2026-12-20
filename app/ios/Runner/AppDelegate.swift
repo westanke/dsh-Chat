@@ -18,5 +18,6 @@ import UserNotifications
     DshPlatformChannels.register(engineBridge.pluginRegistry)
     DshNotifyChannels.register(engineBridge.pluginRegistry)
     DshSpeechChannels.register(engineBridge.pluginRegistry)
+    DshBeyondVpnChannels.register(engineBridge.pluginRegistry)
   }
 }

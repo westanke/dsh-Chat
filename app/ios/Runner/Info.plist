@@ -2,6 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- 比扬云连接（BeyondNetwork）：Packet Tunnel Provider 的 App Group 能力声明在
+	     Runner.entitlements（group.com.dsh.dshchat.beyond）；NetworkExtension 无
+	     Info.plist 键，需在开发者账号开通能力并由 Xcode 目标勾选。 -->
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

@@ -35,6 +35,13 @@
         ]
       }
     ],
+    "extensionAbilities": [
+      {
+        "name": "BeyondVpnExtensionAbility",
+        "srcEntry": "./ets/platform/BeyondVpn.ets",
+        "type": "vpn"
+      }
+    ],
     "requestPermissions": [
       {"name" :  "ohos.permission.INTERNET"},
     ]

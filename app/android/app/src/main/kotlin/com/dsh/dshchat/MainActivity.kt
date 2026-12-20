@@ -125,6 +125,8 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 IrohBridge.handle(call, result, applicationContext)
             }
+        // 比扬云连接（TUN 数据面）：通道注册 + prepare 授权回执，见 BeyondVpnChannel.kt。
+        BeyondVpnChannel.register(flutterEngine.dartExecutor.binaryMessenger, this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dsh/platform")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -510,6 +512,7 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (deviceToolsChannel?.onActivityResult(requestCode, resultCode, data) == true) return
+        if (BeyondVpnChannel.onActivityResult(requestCode, resultCode, data)) return
         if (requestCode == pickFileRequest) {
             val result = pickFileResult
             pickFileResult = null

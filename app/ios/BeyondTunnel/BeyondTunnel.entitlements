@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- extension 需开通 Packet Tunnel Provider 能力；需开发者账号配置并签发对应
+	     Provisioning Profile，本机（Linux，无 Xcode/签名）无法验证。 -->
+	<key>com.apple.developer.networking.networkextension</key>
+	<array>
+		<string>packet-tunnel-provider</string>
+	</array>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.dsh.dshchat.beyond</string>
+	</array>
+</dict>
+</plist>

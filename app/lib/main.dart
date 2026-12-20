@@ -21,6 +21,7 @@ import 'bridge/device.dart';
 import 'bridge/device_tools_binder.dart';
 import 'bridge/device_tools_controller.dart';
 import 'bridge/asset_cache.dart';
+import 'bridge/beyond_service.dart';
 import 'bridge/bridge_version.dart';
 import 'bridge/dlog.dart';
 import 'bridge/error_capture.dart';
@@ -70,6 +71,8 @@ Future<void> main() async {
   appSettings.addListener(_syncImageCache);
   AssetCache.enabled = appSettings.imageCache;
   appSettings.load();
+  // 比扬云账号（可选能力）：异步恢复本地保存的账号，失败保留默认、不阻塞启动。
+  BeyondService.instance.load();
   // 界面语言：先恢复三档偏好，再加载中英字典（asset 失败退化成键名，不阻塞启动）。
   await LocaleController.instance.load();
   await L10n.init();

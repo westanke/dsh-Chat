@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- 主 App 需开通 NetworkExtension 的 VPN 能力，才能用 NETunnelProviderManager
+	     安装/启动 Packet Tunnel Provider；具体可用值以开发者账号开通结果为准。 -->
+	<key>com.apple.developer.networking.vpn.api</key>
+	<array>
+		<string>allow-vpn</string>
+	</array>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.dsh.dshchat.beyond</string>
+	</array>
+</dict>
+</plist>

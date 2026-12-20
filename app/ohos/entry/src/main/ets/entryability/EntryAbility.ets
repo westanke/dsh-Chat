@@ -3,7 +3,7 @@
  *
  * 职责：
  * 1. 注册 Flutter 自动生成的插件（GeneratedPluginRegistrant）；
- * 2. 注册三个自研通道插件：dsh/device、dsh/platform、dsh/notify；
+ * 2. 注册四个自研通道插件：dsh/device、dsh/platform、dsh/notify、dsh/beyondvpn；
  * 3. 把通知点击的 Want 交给 DshNotifyPlugin（冷启动 onCreate + 运行期 onNewWant）；
  * 4. 退出时释放 TTS 引擎，避免长期占音频焦点。
  *
@@ -18,6 +18,7 @@ import { GeneratedPluginRegistrant } from '../plugins/GeneratedPluginRegistrant'
 import DshDevicePlugin from '../plugins/DshDevicePlugin';
 import DshPlatformPlugin from '../plugins/DshPlatformPlugin';
 import DshNotifyPlugin from '../plugins/DshNotifyPlugin';
+import BeyondVpnPlugin from '../plugins/BeyondVpnPlugin';
 import { shutdownTts } from '../platform/Tts';
 
 export default class EntryAbility extends FlutterAbility {
@@ -35,6 +36,7 @@ export default class EntryAbility extends FlutterAbility {
       registry.add(new DshDevicePlugin());
       registry.add(new DshPlatformPlugin());
       registry.add(new DshNotifyPlugin());
+      registry.add(new BeyondVpnPlugin());
     }
   }
 

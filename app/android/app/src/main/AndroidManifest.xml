@@ -3,6 +3,12 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Android 13+ 通知运行时权限（回答完成/等待审批提醒；通知设置页负责引导） -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- 比扬云连接（VpnService）：建立系统 TUN 隧道必须绑定系统 VpnService。 -->
+    <uses-permission android:name="android.permission.BIND_VPN_SERVICE"/>
+    <!-- 比扬云的 TUN 是前台服务：Android 14+ 除基础权限外还要 specialUse 类型权限，
+         否则 startForeground 抛 MissingForegroundServiceTypeException（service 里带 type 调用）。 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <!-- 语音输入：录音后本地转 WAV 交给 bridge 的 speech-transcribe（dsh/speech 通道） -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
 
@@ -58,6 +64,19 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- 比扬云连接的 TUN 数据面（BeyondVpnService.kt）：只接受本应用绑定，不对外导出。 -->
+        <service
+            android:name=".BeyondVpnService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:foregroundServiceType="specialUse">
+            <intent-filter>
+                <action android:name="android.net.VpnService"/>
+            </intent-filter>
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="vpn"/>
+        </service>
         <!-- 文件卡「系统打开」（第四轮反馈 6 改进）：openFile 把字节写入
              应用缓存目录后经 FileProvider 共享给外部查看器（零存储权限）。 -->
         <provider

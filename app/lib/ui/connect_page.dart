@@ -8,12 +8,14 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../bridge/beyond_service.dart';
 import '../bridge/bridge_version.dart';
 import '../bridge/credentials.dart';
 import '../bridge/device.dart';
 import '../bridge/gitee_account.dart';
 import '../bridge/gateway.dart';
 import '../bridge/host_connect.dart';
+import 'beyond_page.dart';
 import 'connect_progress.dart';
 import 'language_selector.dart';
 import '../bridge/hosts.dart';
@@ -662,6 +664,11 @@ class _ConnectPageState extends State<ConnectPage> {
               ),
               const SizedBox(height: 8),
               DsLanguageDropdown(colors: c),
+              const SizedBox(height: 12),
+              // 比扬云虚拟网（可选）：建 TUN 后桥的 100.64.x.x 会作为虚拟网候选
+              // 被现有择优体系探活。不放进 _ConnectSection 三分类里，避免改动
+              // 「一次只展开一类」的既有交互。
+              _beyondEntry(),
               const SizedBox(height: 16),
               if (savedHosts.isNotEmpty) ...[
                 Text(
@@ -795,6 +802,68 @@ class _ConnectPageState extends State<ConnectPage> {
   }
 
   /// 分类标题：整行可点，图标 + 标题 + 一行说明 + 展开箭头。
+  /// 比扬云虚拟网入口（独立入口，不占 _ConnectSection 的三分类）。
+  ///
+  /// 显示当前连接状态，点击进入 BeyondPage 配置账号/连接/断开。
+  Widget _beyondEntry() {
+    return AnimatedBuilder(
+      animation: BeyondService.instance,
+      builder: (context, _) {
+        final st = BeyondService.instance.state;
+        final connected = st.status == BeyondStatus.connected;
+        return InkWell(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => BeyondPage(colors: c),
+            ),
+          ),
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: c.bgLayer1,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  connected ? Icons.vpn_lock : Icons.vpn_lock_outlined,
+                  size: 20,
+                  color: connected ? c.chatStatusOk : c.brand,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        L10n.tr('beyond.s10'),
+                        style: DsTypography.baseStrong.copyWith(
+                          color: c.labelPrimary,
+                        ),
+                      ),
+                      Text(
+                        connected
+                            ? '${L10n.tr('beyond.s19')}${st.tunnelIp}'
+                            : L10n.tr('beyond.s11'),
+                        style: DsTypography.caption.copyWith(
+                          color: c.labelTertiary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, size: 20, color: c.labelTertiary),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _sectionHeader(
     _ConnectSection section,
     IconData icon,
