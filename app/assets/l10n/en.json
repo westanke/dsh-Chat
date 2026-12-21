@@ -549,7 +549,7 @@
   "sessions.s153": "Verify device",
   "sessions.s154": "Confirm account and device access",
   "sessions.s155": "Choose connection path",
-  "sessions.s156": "LAN > WAN > iroh tunnel",
+  "sessions.s156": "LAN > IPv6 > Virtual net > Tunnel > WAN > Huawei DevBridge",
   "sessions.s157": "Establish secure channel",
   "sessions.s158": "Verify device identity and complete handshake",
   "sessions.s159": "Read workspace",

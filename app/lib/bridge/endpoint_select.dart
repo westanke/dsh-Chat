@@ -19,12 +19,14 @@ import 'beyond_service.dart';
 import 'dlog.dart';
 
 /// 地址类型，同时也是择优的档位（值越小越优先）：
-/// `lan` 局域网 → `virtualNet` 虚拟网（100.64/10）→ `ipv6` IPv6 直连 → `tunnel` 隧道 →
+/// `lan` 局域网 → `ipv6` IPv6 直连 → `virtualNet` 虚拟网（100.64/10）→ `tunnel` 隧道 →
 /// `other` 公网 → `devbridge` 华为隧道（**最后一位，托底**）。
 ///
-/// 华为 DevBridge 单列一档而不是并进 `tunnel`：用户口径「华为要设置为最后一个，
-/// 这是托底的」——它经公网中转，只有当局域网/虚拟网/IPv6/其它隧道都不通时才用。
-enum EndpointKind { lan, virtualNet, ipv6, tunnel, other, devbridge }
+/// 2026-12-21 用户口径「能省就省钱」：公网 IPv6 能直连就不走 VPN/隧道，
+/// 故 IPv6 排在虚拟网（比扬云 TUN）之前。华为 DevBridge 单列一档而不是并进
+/// `tunnel`：用户口径「华为要设置为最后一个，这是托底的」——它经公网中转，
+/// 只有当局域网/IPv6/虚拟网/其它隧道都不通时才用。
+enum EndpointKind { lan, ipv6, virtualNet, tunnel, other, devbridge }
 
 /// 慢链路隧道（Cloudflare / ngrok / 华为 DevBridge）统一判定：
 /// 宽超时、单条也要探活、历史记录不落库，三处消费者共用这一个口径。
@@ -33,9 +35,18 @@ bool isTunnelLike(String baseUrl) {
   return kind == EndpointKind.tunnel || kind == EndpointKind.devbridge;
 }
 
-/// 探活超时（单条）：桥的 healthz 是纯内存应答，2.5s 足够；
-/// 再长会让「两条都不通」的等待变得难以忍受。
+/// 普通地址（局域网 / IPv6 / 虚拟网 / 公网）单条探活超时：
+/// 桥的 healthz 是纯内存应答，2.5s 足够；再长会让「两条都不通」的等待变难受。
 const Duration kEndpointProbeTimeout = Duration(milliseconds: 2500);
+
+/// 慢链路隧道（iroh / Cloudflare / ngrok / 华为 DevBridge）单条探活超时。
+/// iroh 冷启动首字节实测 1.5–5.4s（见 iroh.dart `_waitUntilReachable`），
+/// 用 2.5s 会把「慢」误判成「不通」；与 IrohLauncher 单次探活 12s 对齐。
+const Duration kTunnelProbeTimeout = Duration(seconds: 12);
+
+/// 按端点类型取探活超时：隧道放宽、直连保持短超时。
+Duration probeTimeoutFor(String baseUrl) =>
+    isTunnelLike(baseUrl) ? kTunnelProbeTimeout : kEndpointProbeTimeout;
 
 /// 建立「IPv4 优先」的 [HttpClient]（探活与 WebSocket 握手共用）。
 ///
@@ -106,7 +117,7 @@ EndpointKind classifyEndpoint(String baseUrl) {
 }
 
 /// 虚拟网地址：100.64/10（CGNAT，Tailscale/ZeroTier 常用）。
-/// 单独成档：它比隧道直连，但比真局域网绕，排在两者中间。
+/// 单独成档：它比隧道直连，但走 VPN，排在 IPv6 直连之后、隧道之前。
 bool isVirtualNetHost(String host) {
   final v4 = RegExp(r'^(\d{1,3})\.(\d{1,3})\.').firstMatch(host.toLowerCase());
   if (v4 == null) return false;
@@ -343,23 +354,25 @@ class EndpointProbe {
 /// 返回 HTTP 状态即算可达（4xx 也证明路通了，鉴权/版本问题由握手报）。
 Future<EndpointProbe> probeEndpoint(
   String baseUrl, {
-  Duration timeout = kEndpointProbeTimeout,
+  Duration? timeout,
   HttpClient? client,
 }) async {
+  final effective = timeout ?? probeTimeoutFor(baseUrl);
   final own = client == null;
-  final http = client ?? buildIpv4PreferredClient(connectTimeout: timeout);
+  final http = client ?? buildIpv4PreferredClient(connectTimeout: effective);
   // 候选地址（LAN/隧道）必须直连：系统代理会把 127.0.0.1/192.168.x 也
   // 转给代理，探活结果就成了「代理通 = 地址通」的假阳性。
   http.findProxy = (uri) => 'DIRECT';
-  http.connectionTimeout = timeout;
+  // 共用 client 时（probeEndpoints 并发探活）别覆盖连接池的统一超时。
+  if (own) http.connectionTimeout = effective;
   final sw = Stopwatch()..start();
   final base = baseUrl.replaceAll(RegExp(r'/+$'), '');
   try {
     final req = await http
         .getUrl(Uri.parse('$base/api/v1/healthz'))
-        .timeout(timeout);
-    final res = await req.close().timeout(timeout);
-    await res.drain<void>().timeout(timeout);
+        .timeout(effective);
+    final res = await req.close().timeout(effective);
+    await res.drain<void>().timeout(effective);
     sw.stop();
     final status = res.statusCode;
     if (status >= 500) {
@@ -402,23 +415,36 @@ String _short(Object e) {
 /// 并发探活（总耗时≈最慢那条），空表返回空表。
 Future<List<EndpointProbe>> probeEndpoints(
   List<String> baseUrls, {
-  Duration timeout = kEndpointProbeTimeout,
+  Duration? timeout,
   HttpClient? client,
 }) async {
   if (baseUrls.isEmpty) return const [];
+  Duration maxTimeout = timeout ?? Duration.zero;
+  if (timeout == null) {
+    for (final u in baseUrls) {
+      final t = probeTimeoutFor(u);
+      if (t > maxTimeout) maxTimeout = t;
+    }
+  }
   final own = client == null;
-  final http = client ?? buildIpv4PreferredClient(connectTimeout: timeout);
+  final http = client ?? buildIpv4PreferredClient(connectTimeout: maxTimeout);
   try {
     // 并发探活：总耗时≈最慢那条；共用连接池，结束才关。
     return await Future.wait(
-      baseUrls.map((u) => probeEndpoint(u, timeout: timeout, client: http)),
+      baseUrls.map(
+        (u) => probeEndpoint(
+          u,
+          timeout: timeout ?? probeTimeoutFor(u),
+          client: http,
+        ),
+      ),
     );
   } finally {
     if (own) http.close(force: true);
   }
 }
 
-/// 在可达的候选里择优：先按档位（局域网 → 虚拟网 → 隧道 → 其它 → 华为托底），
+/// 在可达的候选里择优：先按档位（局域网 → IPv6 → 虚拟网 → 隧道 → 公网 → 华为托底），
 /// 同档按延迟，并列时上次成功过的地址优先。全不可达返回 null。
 String? pickEndpoint(List<EndpointProbe> probes, {String? preferred}) {
   final ok = probes.where((p) => p.ok).toList();
@@ -482,7 +508,7 @@ class EndpointSelection {
 Future<EndpointSelection> selectEndpoint(
   List<String> baseUrls, {
   String? preferred,
-  Duration timeout = kEndpointProbeTimeout,
+  Duration? timeout,
   HttpClient? client,
   ClientNetworkCapabilities? capabilities,
 }) async {

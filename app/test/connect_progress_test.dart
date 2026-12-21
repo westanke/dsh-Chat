@@ -1,4 +1,5 @@
 import 'package:dshchat/bridge/host_connect.dart';
+import 'package:dshchat/bridge/endpoint_select.dart';
 import 'package:dshchat/design/tokens.dart';
 import 'package:dshchat/ui/connect_progress.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,6 +31,20 @@ void main() {
         ConnectPhase.loadWorkspace,
       ],
     );
+  });
+
+  test('选路提示档位与 EndpointKind 一致，不漏虚拟网/华为隧道', () {
+    final hint = connectStepSpecs
+        .firstWhere((e) => e.phase == ConnectPhase.pickRoute)
+        .hint;
+    expect(
+      hint.split('>').length,
+      EndpointKind.values.length,
+      reason: '提示里的连接路径档位数须与择优枚举一致，防止新增路径后文案漂移',
+    );
+    expect(hint, contains('虚拟网'));
+    expect(hint, contains('IPv6'));
+    expect(hint, contains('华为隧道'));
   });
 
   test('阶段推进：之前算完成、当前步算进行中、之后算未开始', () {

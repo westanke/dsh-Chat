@@ -60,7 +60,7 @@ void main() {
         EndpointKind.virtualNet,
       );
       expect(classifyEndpoint('http://example.com:3090'), EndpointKind.other);
-      // IPv6（ULA/link-local/全球单播）统一成 ipv6 一档，排在虚拟网与隧道之间。
+      // IPv6（ULA/link-local/全球单播）统一成 ipv6 一档，排在局域网与虚拟网之间。
       expect(classifyEndpoint('http://[fd00::1]:3090'), EndpointKind.ipv6);
       expect(classifyEndpoint('http://[::1]:3090'), EndpointKind.ipv6);
       expect(classifyEndpoint('http://[2001:db8:8884:c780::2]:3090'), EndpointKind.ipv6);
@@ -114,7 +114,25 @@ void main() {
       expect(isTunnelLike('http://192.168.1.5:3090'), isFalse);
     });
 
-    test('IPv6 排在虚拟网之后、隧道之前', () {
+    test('慢链路隧道探活超时放宽，直连保持短超时（iroh 冷启动不被误判）', () {
+      expect(probeTimeoutFor('http://192.168.1.5:3090'), kEndpointProbeTimeout);
+      expect(
+        probeTimeoutFor('http://[2001:db8:8884:c780::2]:3090'),
+        kEndpointProbeTimeout,
+      );
+      expect(probeTimeoutFor('http://100.64.1.2:3090'), kEndpointProbeTimeout);
+      expect(
+        probeTimeoutFor('https://x.trycloudflare.com'),
+        kTunnelProbeTimeout,
+      );
+      expect(
+        probeTimeoutFor('https://x.devbridge-s2.hwtunnel.com'),
+        kTunnelProbeTimeout,
+      );
+      expect(kTunnelProbeTimeout, greaterThan(kEndpointProbeTimeout));
+    });
+
+    test('IPv6 直连排在虚拟网（VPN）与隧道之前（能省就省钱）', () {
       expect(
         pickEndpoint([
           _ok('https://x.trycloudflare.com', 30),
@@ -124,10 +142,11 @@ void main() {
       );
       expect(
         pickEndpoint([
-          _ok('http://[2001:db8:8884:c780::2]:3090', 30),
-          _ok('http://100.64.1.2:3090', 80),
+          _ok('http://[2001:db8:8884:c780::2]:3090', 300),
+          _ok('http://100.64.1.2:3090', 30),
         ]),
-        'http://100.64.1.2:3090',
+        'http://[2001:db8:8884:c780::2]:3090',
+        reason: '能直连就优先于 VPN，省掉隧道/VPN 费用，不受延迟高低影响',
       );
     });
 

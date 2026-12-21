@@ -271,7 +271,7 @@ bool shouldProbeCandidates(List<String> candidates) {
 /// 成功后把本次地址写回主机记录，下次启动先试它。
 Future<HostConnectResult> connectHost(
   DshHost host, {
-  Duration probeTimeout = kEndpointProbeTimeout,
+  Duration? probeTimeout,
   void Function(String message)? onProgress,
   ConnectPhaseSink? onPhase,
 }) async {
@@ -488,7 +488,7 @@ Future<HostConnectResult> pairHost(
   required String code,
   required String deviceId,
   required String deviceName,
-  Duration probeTimeout = kEndpointProbeTimeout,
+  Duration? probeTimeout,
   void Function(String message)? onProgress,
 }) async {
   final candidates = host.candidates;
