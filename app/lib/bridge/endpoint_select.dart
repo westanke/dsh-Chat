@@ -15,6 +15,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../design/l10n.dart';
+import 'beyond_service.dart';
 import 'dlog.dart';
 
 /// 地址类型，同时也是择优的档位（值越小越优先）：
@@ -113,6 +114,18 @@ bool isVirtualNetHost(String host) {
       int.parse(v4.group(2)!) >= 64 &&
       int.parse(v4.group(2)!) <= 127;
 }
+
+/// 虚拟网能力合成（纯函数，单测直接喂）。
+///
+/// - [scanned]：网卡枚举看到的 100.64/10 地址（Android/桌面可靠）；
+/// - [beyondIp]：比扬云连上后由桥动态下发的 tunnelIp（必是 100.64/10）。
+///
+/// 鸿蒙的 vpn-tun 是 point-to-point / UNSPEC 接口，Flutter-OH 的
+/// `NetworkInterface.list()` 枚举不到它；只看网卡会把 hasVirtualNet 误判成
+/// false → `filter()` 丢掉桥的虚拟网候选 → 桥流量落到公网。所以必须把
+/// 比扬云自己的 TUN 状态并进来（2026-12-21 鸿蒙真机）。
+bool combineVirtualNetSignal(bool scanned, String beyondIp) =>
+    scanned || isVirtualNetHost(beyondIp);
 
 /// 去掉 IPv6 方括号与 zone id，供分类使用。
 /// `Uri.host` 对 IPv6 返回不带方括号的文本，但调用方/旧测试也可能传 `[fd00::1]`。
@@ -278,6 +291,17 @@ class ClientNetworkCapabilities {
     } on Object {
       // 拿不到接口列表就按「全都不具备」处理（只留隧道兜底）。
     }
+    // 比扬云 TUN 是虚拟网能力的权威信号（2026-12-21 鸿蒙真机）：
+    // 鸿蒙的 vpn-tun 是 point-to-point / UNSPEC 接口，Flutter-OH 的
+    // NetworkInterface.list()（走 native getifaddrs）枚举不到它，光靠网卡枚举
+    // 会把 hasVirtualNet 误判成 false → filter() 丢掉桥的 100.64.x.x 虚拟网候选
+    // → 桥流量落到公网（Android 能枚举到 tun 接口所以正常）。比扬云连上后
+    // tunnelIp 必是桥动态下发的 100.64/10 地址，据此补正，三端一致。
+    final beyondState = BeyondService.instance.state;
+    hasVnet = combineVirtualNetSignal(
+      hasVnet,
+      beyondState.status == BeyondStatus.connected ? beyondState.tunnelIp : '',
+    );
     return ClientNetworkCapabilities(
       hasLanInterface: hasLan,
       lanSubnets: subnets,
@@ -465,7 +489,9 @@ Future<EndpointSelection> selectEndpoint(
   final caps = capabilities ?? await ClientNetworkCapabilities.detect();
   // 探测地址的情况必须落日志：否则「有虚拟网地址但没走虚拟网」只能靠猜。
   // 只记能力布尔值与候选条数，不记令牌/主机地址以外的敏感信息。
-  DshLog.w(
+  // 2026-12-21：升级为 fatal（无视「诊断日志」开关）——连接走哪条路是
+  // 一次性现场，关了诊断日志就没有任何证据，与 DshLog.fatal 的语义一致。
+  DshLog.fatal(
     'gw net caps vnet=${caps.hasVirtualNet} lan=${caps.hasLanInterface} '
     'v6=${caps.hasIpv6} candidates=${baseUrls.length}',
   );
@@ -477,7 +503,7 @@ Future<EndpointSelection> selectEndpoint(
   // probeEndpoints 的关闭是 concurrent 的，但 Future.wait 之后才关；
   // 这里 probeEndpoints 内部已 close，无需再管。
   final chosen = pickEndpoint(probes, preferred: preferred);
-  DshLog.w('gw endpoint select ${describeProbes(probes)} → $chosen');
+  DshLog.fatal('gw endpoint select ${describeProbes(probes)} → $chosen');
   return EndpointSelection(probes: probes, chosen: chosen);
 }
 

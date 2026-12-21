@@ -63,6 +63,14 @@ class BeyondState {
       status == BeyondStatus.connecting;
 }
 
+/// 连接成功（TUN 与加密会话就绪且拿到虚拟网 IP）后，是否应自动返回连接页。
+///
+/// 用户 2026-12-21 口径：点「连接虚拟网」连上、拿到 IP 后自动跳回连接页，
+/// 让用户直接在那儿选要连哪个服务器（虚拟网只是铺路，不是终点）。
+/// 纯函数便于单测；失败/中间态一律返回 false——留在原页看错误或进度，不跳。
+bool shouldReturnToConnectPage(BeyondState state) =>
+    state.status == BeyondStatus.connected && state.tunnelIp.isNotEmpty;
+
 /// 本地保存的比扬云账号（密码明文存本地偏好，仅供本机连接用，绝不上传/入日志）。
 @immutable
 class BeyondSavedCredentials {

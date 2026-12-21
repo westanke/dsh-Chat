@@ -346,6 +346,45 @@ profile（`.p7b`）里**，UDID 不在白名单就签名校验失败。unsigned 
 **顺带一坑**：`snapshot_display` 出的图 `hdc file recv` 可能只拉一半（本次 227 KB 只拉到
 147 KB，`read_image` 报图损坏）——拉完比对设备端 `ls -la` 的字节数，差了就重拉。
 
+### 比扬云虚拟网在鸿蒙上「连上了但桥流量不走」（2026-12-21 定案）
+
+**现象**：鸿蒙版比扬云 TUN 建起来了（状态栏 VPN 图标、`ifconfig vpn-tun` 有 100.64 地址），
+但连接桥时虚拟网候选 `100.64.x.x` 探活超时，流量落到隧道/公网；Android 版同环境能走虚拟网。
+
+**两层根因，缺一不可**：
+
+1. **判定层**：`ClientNetworkCapabilities.detect()` 用 `NetworkInterface.list()` 判断本机有没有
+   100.64/10；鸿蒙的 vpn-tun 是 point-to-point/UNSPEC 接口，Flutter-OH 枚举不到 →
+   `hasVirtualNet=false` → `endpoint_select.filter()` 把桥的虚拟网候选丢掉。
+   **修法**：`combineVirtualNetSignal(scanned, beyondIp)` 把比扬云连上后的 `tunnelIp` 并入判定。
+2. **数据面层（决定性）**：`BeyondVpnExtensionAbility` 因 `type=vpn` 被系统强制跑在独立进程
+   `com.dsh.dshchat:vpn`（`ps -ef` 能看到主进程 + `:vpn` 两个）。TUN fd 在 `:vpn` 进程创建，
+   Flutter 插件 `BeyondVpnPlugin` 在主进程。两者之间用 `emitter`（**进程内**事件总线）传 IP 包
+   ——跨进程根本收不到，且 `module.json5` 里 vpn 类型禁止配 `process`/`runWithMainProcess`
+   （hvigor 报 `00303038 Schema validate failed`，构建直接失败，无法并进程）。
+   现象就是 TUN 只有去程（TX=1）、没有回程（RX=0），虚拟网探活必然超时。
+   **判据**：`hdc shell ps -ef | grep dsh` 看到 `com.dsh.dshchat` 与 `com.dsh.dshchat:vpn` 两个进程，
+   且 `ifconfig vpn-tun` 的 RX packets 恒为 0，即可确诊数据面跨进程不通。
+
+ 3. **EAGAIN 坑**：TUN fd 被系统强制 `O_NONBLOCK`，`readSync` 无包时返回 `13900010`（EAGAIN）。
+    旧 `readLoop` 一见非正就 `break`，读一次就永久停；应把 13900010 视为"暂无包"继续循环
+    （配合短暂让出），不要 break。
+
+**最终修法（2026-12-21 已落地并真机验证）**：用**本地 TCP socket 跨进程桥**（`BeyondVpnBridge.ets`），
+Dart 数据面完全不动。主进程 `BeyondVpnPlugin` 起 `socket.TCPSocketServer(127.0.0.1:0)`，port 经
+`Want.parameters` 传给 `:vpn`；`:vpn` 用 `TCPSocket.connect` 连上，IP 包双向走 TCP，
+2 字节大端长度前缀分帧（`FrameDecoder`）。VPN 路由只有 `100.64.0.0/16`（不含 127.0.0.1），loopback 安全。
+**验证判据**：`hilog | grep 'bridge.*listening'` + `dart tun push#` 不再为 0 + `ifconfig vpn-tun`
+RX/TX 都增长 + `dsh.log` 里 `gw endpoint select http://100.64.x.x=NNNms` 探活成功被选中。
+
+**其他跨进程方案均已实测不可行，勿重试**：① ServiceExtensionAbility（IPC 传 fd 常规载体）
+三方应用不支持（仅系统应用）；② `Want.fds` 只读、仅 launcher 可写，应用不能自己传 fd；
+③ `module.json5` 给 vpn extension 配 `process` → hvigor `00303038` 构建失败；
+④ `runWithMainProcess` 对 `type=vpn` 运行时无效（schema 只对 statusBarView 开放）。
+**绝不要再试图用 emitter 跨进程**——`emitter` 只在本进程内投递，这是本次踩坑的核心。
+**ArkTS 另坑**：模块顶层 `new Xxx()` 时，其字段不能引用后面才声明的类，否则运行时
+`FrameDecoder is not initialized`（类声明顺序敏感）——把该字段改延迟初始化（在方法里 new + 空判断）。
+
 ## 7. 发版 / AGC
 
 - **提审备注写名称申诉那句**：应用名称相似问题已通过企微申诉通过，此后每次提审（公开测试 + 正式上架）

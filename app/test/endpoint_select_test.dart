@@ -67,6 +67,24 @@ void main() {
     });
   });
 
+  group('虚拟网能力合成（鸿蒙 vpn-tun 枚举不到的回归）', () {
+    test('网卡没扫到 100.64，但比扬云连上给了 tunnelIp → 仍有虚拟网能力', () {
+      expect(combineVirtualNetSignal(false, '100.64.0.45'), isTrue);
+      expect(combineVirtualNetSignal(false, '100.127.255.1'), isTrue);
+    });
+
+    test('比扬云未连/非虚拟网地址时，不凭空造出虚拟网能力', () {
+      expect(combineVirtualNetSignal(false, ''), isFalse);
+      expect(combineVirtualNetSignal(false, '192.168.1.5'), isFalse);
+      expect(combineVirtualNetSignal(false, '8.156.75.62'), isFalse);
+    });
+
+    test('网卡已扫到虚拟网时，恒为 true（不改变原行为）', () {
+      expect(combineVirtualNetSignal(true, ''), isTrue);
+      expect(combineVirtualNetSignal(true, '100.64.0.45'), isTrue);
+    });
+  });
+
   group('择优排序', () {
     test('局域网优先：即使比隧道慢也先走局域网', () {
       final picked = pickEndpoint([

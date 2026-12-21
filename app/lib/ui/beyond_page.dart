@@ -77,6 +77,12 @@ class _BeyondPageState extends State<BeyondPage> {
             : _baseUrl.text.trim(),
       ),
     );
+    // 连上虚拟网拿到 IP 后自动回连接页，让用户直接选要连的服务器（2026-12-21 口径）。
+    // 失败/中间态留在原页看状态块；mounted 防止 await 期间页面已被 pop 掉。
+    if (!mounted) return;
+    if (shouldReturnToConnectPage(_svc.state)) {
+      Navigator.of(context).pop();
+    }
   }
 
   @override

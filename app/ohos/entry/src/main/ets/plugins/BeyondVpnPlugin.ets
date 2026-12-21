@@ -42,6 +42,7 @@ export default class BeyondVpnPlugin implements FlutterPlugin, AbilityAware {
   private methodChannel: MethodChannel | null = null;
   private eventChannel: EventChannel | null = null;
   private sink: EventSink | null = null;
+  private dartPushCount: number = 0;
 
   getUniqueClassName(): string {
     return 'BeyondVpnPlugin';
@@ -60,6 +61,10 @@ export default class BeyondVpnPlugin implements FlutterPlugin, AbilityAware {
       onListen: (args: Object, events: EventSink): void => {
         this.sink = events;
         onPacketsFromTun((packet: Uint8Array): void => {
+          this.dartPushCount++;
+          if (this.dartPushCount <= 3 || this.dartPushCount % 100 === 0) {
+            Dlog.info('beyondvpn bridge→dart packets=' + this.dartPushCount.toString());
+          }
           const sink: EventSink | null = this.sink;
           if (sink !== null) {
             try {

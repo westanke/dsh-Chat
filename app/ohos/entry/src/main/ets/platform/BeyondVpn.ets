@@ -9,17 +9,19 @@
  */
 
 import { Want } from '@kit.AbilityKit';
-import { VpnExtensionAbility, vpnExtension } from '@kit.NetworkKit';
+import { socket, VpnExtensionAbility, vpnExtension } from '@kit.NetworkKit';
 import { BusinessError, emitter } from '@kit.BasicServicesKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { Dlog } from './Dlog';
+import { vpnBridge, FrameDecoder, framePacket } from './BeyondVpnBridge';
 
 const BUNDLE_NAME: string = 'com.dsh.dshchat';
 const EXT_ABILITY: string = 'BeyondVpnExtensionAbility';
 const PREFIX: string = 'dsh.beyondvpn.';
+/** Want 参数：主进程 TCP 桥端口，:vpn 进程连 127.0.0.1:port 传 IP 包。 */
+const PARAM_BRIDGE_PORT: string = PREFIX + 'bridgePort';
 
-const EVT_PACKET_FROM_TUN: number = 0x5BC10001;
-const EVT_PACKET_TO_TUN: number = 0x5BC10002;
+// 跨进程包转发已改用 TCP 桥（BeyondVpnBridge）；仅 EVT_STATE 保留在主进程内同步授权状态。
 const EVT_STATE: number = 0x5BC10003;
 
 const TUN_IFACE: string = 'vpn-tun';
@@ -28,6 +30,10 @@ const DEFAULT_MTU: number = 1432;
 const MTU_MIN: number = 576;
 const MTU_MAX: number = 1500;
 const READ_CHUNK: number = 4096;
+/** TUN fd 被系统强制 O_NONBLOCK：无包时 fs.read 会 reject 13900010 (EAGAIN/Try again)。 */
+const FS_ERR_EAGAIN: number = 13900010;
+/** EAGAIN 重试间隔：太紧会忙轮询耗 CPU，太松增加首包延迟；20ms 折中。 */
+const TUN_READ_RETRY_MS: number = 20;
 
 /** Dart 下发的网络配置（显式 class；与 Dart BeyondNetwork.toJson() 对齐）。 */
 export class VpnStartConfig {
@@ -79,6 +85,8 @@ export class VpnRuntimeState {
 
 const state: VpnRuntimeState = new VpnRuntimeState();
 let authObserver: vpnExtension.VpnObserver | null = null;
+/** 主进程侧收包回调（EventChannel onListen 时由插件设置）。 */
+let packetSink: ((b: Uint8Array) => void) | null = null;
 
 /** 本机是否具备三方 VPN 系统能力（API 26 SDK 声明为 SystemCapability...Vpn）。 */
 export function isVpnSupported(): boolean {
@@ -117,39 +125,50 @@ export function watchAuthorization(): void {
 }
 
 /** 请求启动 VPN Extension（真正建 TUN 在扩展能力 onCreate 里）。 */
-export function startVpn(config: VpnStartConfig): Promise<boolean> {
-  return new Promise<boolean>((resolve: (ok: boolean) => void) => {
-    state.supported = isVpnSupported();
-    if (!state.supported) {
-      state.error = '本机 API 26 不提供 vpnExtension 系统能力';
-      resolve(false);
-      return;
-    }
-    if (config.networkIp.length === 0) {
-      state.error = 'TUN 配置缺少 networkIp/ip（不得由原生侧硬编码）';
-      resolve(false);
-      return;
-    }
-    watchAuthorization();
-    const want: Want = {
-      deviceId: '',
-      bundleName: BUNDLE_NAME,
-      abilityName: EXT_ABILITY,
-      parameters: wireParamsOf(config)
-    };
-    state.error = '';
-    vpnExtension.startVpnExtensionAbility(want)
-      .then(() => {
-        // 仅表示扩展能力已被系统拉起；用户授权与 TUN fd 就绪是异步的，
-        // 后续由 EVT_STATE 更新 fdReady（未决项：真机确认时序）。
-        resolve(true);
-      })
-      .catch((e: BusinessError) => {
-        state.error = 'startVpnExtensionAbility failed: ' + JSON.stringify(e);
-        Dlog.warn(state.error);
-        resolve(false);
-      });
-  });
+export async function startVpn(config: VpnStartConfig): Promise<boolean> {
+  state.supported = isVpnSupported();
+  if (!state.supported) {
+    state.error = '本机 API 26 不提供 vpnExtension 系统能力';
+    return false;
+  }
+  if (config.networkIp.length === 0) {
+    state.error = 'TUN 配置缺少 networkIp/ip（不得由原生侧硬编码）';
+    return false;
+  }
+  watchAuthorization();
+  // 先起主进程 TCP 桥，把 port 塞进 Want 传给 :vpn 进程；跨进程传包全靠它。
+  let bridgePort: number;
+  try {
+    bridgePort = await vpnBridge.listen((bytes: Uint8Array): void => {
+      const cb: ((b: Uint8Array) => void) | null = packetSink;
+      if (cb !== null) {
+        cb(bytes);
+      }
+    });
+  } catch (e) {
+    state.error = 'beyondvpn bridge listen failed: ' + JSON.stringify(e);
+    Dlog.warn(state.error);
+    return false;
+  }
+  const params: Record<string, Object> = wireParamsOf(config);
+  params[PARAM_BRIDGE_PORT] = bridgePort.toString();
+  const want: Want = {
+    deviceId: '',
+    bundleName: BUNDLE_NAME,
+    abilityName: EXT_ABILITY,
+    parameters: params
+  };
+  state.error = '';
+  try {
+    await vpnExtension.startVpnExtensionAbility(want);
+    // 仅表示扩展能力已被系统拉起；用户授权、TUN fd 就绪、TCP 桥连接都是异步的。
+    return true;
+  } catch (e) {
+    state.error = 'startVpnExtensionAbility failed: ' + JSON.stringify(e);
+    Dlog.warn(state.error);
+    vpnBridge.close();
+    return false;
+  }
 }
 
 /** 停止 VPN Extension（其 onDestroy 会销毁连接并关 fd）。 */
@@ -168,6 +187,7 @@ export function stopVpn(): Promise<boolean> {
       .then(() => {
         state.running = false;
         state.fdReady = false;
+        vpnBridge.close();
         resolve(true);
       })
       .catch((e: BusinessError) => {
@@ -178,27 +198,17 @@ export function stopVpn(): Promise<boolean> {
   });
 }
 
-/** Dart 写回 IP 包 → 扩展能力 → TUN fd。 */
+/** Dart 写回 IP 包 → TCP 桥 → :vpn 进程 → TUN fd。 */
 export function writeVpnPacket(packet: Uint8Array): boolean {
-  if (!state.fdReady) {
-    return false;
-  }
-  const ab: ArrayBuffer = new ArrayBuffer(packet.byteLength);
-  new Uint8Array(ab).set(packet);
-  emitter.emit({ eventId: EVT_PACKET_TO_TUN }, { data: { bytes: ab } });
-  return true;
+  // 不再依赖 state.fdReady（它靠跨进程 emitter 更新，主进程侧永远收不到）；
+  // bridge 连接存在即视为可写，sendToVpn 内部会再检查连接。
+  return vpnBridge.sendToVpn(packet);
 }
 
-/** 插件订阅 TUN 收包与状态事件（EventChannel 的 onListen 调用）。 */
+/** 插件订阅 TUN 收包（EventChannel 的 onListen 调用）。收包走 TCP 桥，不再走 emitter。 */
 export function onPacketsFromTun(callback: (bytes: Uint8Array) => void): void {
-  emitter.on({ eventId: EVT_PACKET_FROM_TUN }, (event: emitter.EventData) => {
-    const raw: Object | undefined = event.data === undefined
-      ? undefined
-      : event.data['bytes'];
-    if (raw instanceof ArrayBuffer) {
-      callback(new Uint8Array(raw as ArrayBuffer));
-    }
-  });
+  packetSink = callback;
+  // 状态事件仍用 emitter（仅主进程内的 watchAuthorization 用，跨进程状态靠 bridge 连接推断）。
   emitter.on({ eventId: EVT_STATE }, (event: emitter.EventData) => {
     if (event.data === undefined) {
       return;
@@ -220,7 +230,7 @@ export function onPacketsFromTun(callback: (bytes: Uint8Array) => void): void {
 
 /** 插件取消订阅（EventChannel 的 onCancel 调用）。 */
 export function offPacketsFromTun(): void {
-  emitter.off(EVT_PACKET_FROM_TUN);
+  packetSink = null;
   emitter.off(EVT_STATE);
 }
 
@@ -417,13 +427,19 @@ export default class BeyondVpnExtensionAbility extends VpnExtensionAbility {
   private connection: vpnExtension.VpnConnection | null = null;
   private tunFd: number = -1;
   private reading: boolean = false;
-  private toTunRegistered: boolean = false;
+  private readCount: number = 0;
+  private bridgeConn: socket.TCPSocket | null = null;
+  private bridgeDecoder: FrameDecoder = new FrameDecoder();
+  private writeCount: number = 0;
 
   onCreate(want: Want): void {
     Dlog.info('BeyondVpnExtensionAbility onCreate');
     const cfg: VpnStartConfig = configFrom(want);
-    if (cfg.networkIp.length === 0) {
-      this.publish(false, false, 'VPN Extension 未收到有效 networkIp 配置');
+    const params: Record<string, Object> | undefined = want.parameters;
+    const rawPort: Object | undefined = params === undefined ? undefined : params[PARAM_BRIDGE_PORT];
+    const bridgePort: number = typeof rawPort === 'string' ? Number.parseInt(rawPort as string, 10) : -1;
+    if (cfg.networkIp.length === 0 || bridgePort <= 0) {
+      this.publish(false, false, 'VPN Extension 未收到有效 networkIp 或 bridgePort');
       return;
     }
     try {
@@ -433,9 +449,15 @@ export default class BeyondVpnExtensionAbility extends VpnExtensionAbility {
         .then((fd: number) => {
           this.tunFd = fd;
           Dlog.info('VpnConnection.create ok, fd=' + fd.toString());
-          this.registerToTun();
-          this.publish(true, true, '');
-          this.readLoop();
+          // TUN 建好后连主进程 TCP 桥；连接建立才 publish fdReady 并启动读循环。
+          this.connectBridge(bridgePort)
+            .then(() => {
+              this.publish(true, true, '');
+              this.readLoop();
+            })
+            .catch((e: BusinessError) => {
+              this.publish(false, false, 'connectBridge failed: ' + JSON.stringify(e));
+            });
         })
         .catch((e: BusinessError) => {
           this.publish(false, false, 'VpnConnection.create failed: ' + JSON.stringify(e));
@@ -445,12 +467,53 @@ export default class BeyondVpnExtensionAbility extends VpnExtensionAbility {
     }
   }
 
+  /** 连主进程 TCP 桥；收到主进程的包 → 写 TUN fd。 */
+  private connectBridge(port: number): Promise<void> {
+    const client: socket.TCPSocket = socket.constructTCPSocketInstance();
+    return client.connect({
+      address: { address: '127.0.0.1', port: port },
+      timeout: 5000
+    }).then(() => {
+      Dlog.info('beyondvpn vpn-side connected to bridge port ' + port.toString());
+      this.bridgeConn = client;
+      client.on('message', (msg: socket.SocketMessageInfo): void => {
+        this.bridgeDecoder.feed(new Uint8Array(msg.message), (pkt: Uint8Array): void => {
+          if (this.tunFd >= 0) {
+            const ab: ArrayBuffer = new ArrayBuffer(pkt.byteLength);
+            new Uint8Array(ab).set(pkt);
+            try {
+              const n: number = fs.writeSync(this.tunFd, ab);
+              this.writeCount++;
+              if (this.writeCount <= 3 || this.writeCount % 100 === 0) {
+                Dlog.info('beyondvpn bridge→tun packets=' + this.writeCount.toString() + ' lastBytes=' + n.toString());
+              }
+            } catch (e) {
+              Dlog.warn('write tun fd failed: ' + JSON.stringify(e));
+            }
+          }
+        });
+      });
+      client.on('close', (): void => {
+        this.bridgeConn = null;
+        this.reading = false;
+        Dlog.warn('beyondvpn vpn-side bridge closed');
+      });
+      client.on('error', (e: BusinessError): void => {
+        Dlog.warn('beyondvpn vpn-side bridge error: ' + JSON.stringify(e));
+      });
+    });
+  }
+
   onDestroy(): void {
     Dlog.info('BeyondVpnExtensionAbility onDestroy');
     this.reading = false;
-    if (this.toTunRegistered) {
-      emitter.off(EVT_PACKET_TO_TUN);
-      this.toTunRegistered = false;
+    if (this.bridgeConn !== null) {
+      try {
+        this.bridgeConn.close();
+      } catch (e) {
+        Dlog.warn('beyondvpn vpn-side bridge close: ' + JSON.stringify(e));
+      }
+      this.bridgeConn = null;
     }
     if (this.tunFd >= 0) {
       try {
@@ -470,28 +533,7 @@ export default class BeyondVpnExtensionAbility extends VpnExtensionAbility {
     this.publish(false, false, '');
   }
 
-  /** 注册 Dart 写包事件 → 写回 TUN fd。 */
-  private registerToTun(): void {
-    if (this.toTunRegistered) {
-      return;
-    }
-    emitter.on({ eventId: EVT_PACKET_TO_TUN }, (event: emitter.EventData) => {
-      if (event.data === undefined) {
-        return;
-      }
-      const raw: Object | undefined = event.data['bytes'];
-      if (raw instanceof ArrayBuffer && this.tunFd >= 0) {
-        try {
-          fs.writeSync(this.tunFd, raw as ArrayBuffer);
-        } catch (e) {
-          Dlog.warn('write tun fd failed: ' + JSON.stringify(e));
-        }
-      }
-    });
-    this.toTunRegistered = true;
-  }
-
-  /** 从 TUN fd 读 IP 包 → emitter → 插件 → Dart。 */
+  /** 从 TUN fd 读 IP 包 → TCP 桥 → 主进程 → Dart。 */
   private async readLoop(): Promise<void> {
     this.reading = true;
     const buffer: ArrayBuffer = new ArrayBuffer(READ_CHUNK);
@@ -500,17 +542,64 @@ export default class BeyondVpnExtensionAbility extends VpnExtensionAbility {
       try {
         const count: number = await fs.read(this.tunFd, buffer);
         if (count <= 0) {
-          break;
+          await this.sleepBeforeRetry();
+          continue;
         }
-        const packet: ArrayBuffer = new ArrayBuffer(count);
-        new Uint8Array(packet).set(view.subarray(0, count));
-        emitter.emit({ eventId: EVT_PACKET_FROM_TUN }, { data: { bytes: packet } });
+        const packet: Uint8Array = new Uint8Array(count);
+        packet.set(view.subarray(0, count));
+        this.readCount++;
+        if (this.readCount <= 3 || this.readCount % 100 === 0) {
+          Dlog.info('beyondvpn tun→bridge packets=' + this.readCount.toString() + ' lastBytes=' + count.toString());
+        }
+        // emit → 跨进程主进程收不到；改走 TCP 桥发主进程。
+        const conn: socket.TCPSocket | null = this.bridgeConn;
+        if (conn !== null) {
+          try {
+            conn.send({ data: framePacket(packet) });
+          } catch (e) {
+            Dlog.warn('beyondvpn vpn-side send failed: ' + JSON.stringify(e));
+          }
+        }
       } catch (e) {
-        Dlog.warn('read tun fd failed: ' + JSON.stringify(e));
+        // TUN fd 是 O_NONBLOCK，无包时 fs.read 抛 13900010 (EAGAIN)。
+        // 旧代码在这里 break，第一次没数据就永久退出读循环 → TUN 数据面全死。
+        if (this.isEagain(e)) {
+          await this.sleepBeforeRetry();
+          continue;
+        }
+        Dlog.warn('read tun fd failed (fatal): ' + JSON.stringify(e));
         break;
       }
     }
     this.reading = false;
+  }
+
+  /** 从异常里识别 EAGAIN：BusinessError 的 code 可能是数字或字符串。 */
+  private isEagain(e: Object): boolean {
+    if (e === null || e === undefined) {
+      return false;
+    }
+    const obj: Record<string, Object> = e as Record<string, Object>;
+    const code: Object | undefined = obj['code'];
+    if (code === FS_ERR_EAGAIN) {
+      return true;
+    }
+    if (typeof code === 'string' && code === FS_ERR_EAGAIN.toString()) {
+      return true;
+    }
+    const msg: Object | undefined = obj['message'];
+    if (typeof msg === 'string' &&
+        (msg.indexOf('13900010') >= 0 || msg.toLowerCase().indexOf('try again') >= 0)) {
+      return true;
+    }
+    return false;
+  }
+
+  /** EAGAIN 退避：给事件循环让出时间，避免忙轮询耗 CPU。 */
+  private sleepBeforeRetry(): Promise<void> {
+    return new Promise<void>((resolve: () => void): void => {
+      setTimeout(resolve, TUN_READ_RETRY_MS);
+    });
   }
 
   private publish(running: boolean, fdReady: boolean, error: string): void {
