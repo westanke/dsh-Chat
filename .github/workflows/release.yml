@@ -124,6 +124,19 @@ jobs:
             exit 1
           fi
 
+      # 2026-12-21：缓存 Flutter-OH 引擎工件（bin/cache 约 1.1GB）。iOS 构建的
+      # bootstrap/pub get 会拉 sky_engine.zip（Flutter-OH 默认走华为云 OBS，
+      # 境外 macOS runner 偶发 DNS 解析失败 → job 挂，v3.0.4/v3.1.0 连续失败）；
+      # iOS 引擎本身走 storage.googleapis.com。缓存命中可跳过重复下载、提高稳定性。
+      # 只缓存 bin/cache（与 setup-flutter-oh.sh 的「缓存还原残留」处理配套：
+      # restore 造出无 .git 的 $ROOT 时，setup 会先挪开、clone 后放回 bin/cache）。
+      - name: 缓存 Flutter-OH 引擎工件
+        uses: actions/cache@v4
+        with:
+          path: ~/flutter-oh/bin/cache
+          key: ${{ runner.os }}-arm64-flutter-oh-cache-371f77202a73e8dff57a8b3bff75bca55c090aee
+          restore-keys: ${{ runner.os }}-arm64-flutter-oh-cache-
+
       - name: 引导 Flutter-OH SDK
         working-directory: ${{ github.workspace }}
         run: bash scripts/ci/setup-flutter-oh.sh
@@ -151,7 +164,9 @@ jobs:
       # 首次会从 storage.googleapis.com 拉 ios/ios-release 引擎（约 226MB），
       # 并跑 pod install；GitHub runner 需要 CocoaPods（macos-15 镜像自带）。
       - name: 构建 iOS（未签名）
-        run: flutter build ios --release --no-codesign
+        # -v 详细日志：失败时能从 Actions 日志直接看到是引擎下载、pod install
+        # 还是 Swift 编译挂的（2026-12-21 v3.0.4/v3.1.0 连续失败但实际错误拿不到）。
+        run: flutter build ios --release --no-codesign -v
         working-directory: app
 
       - name: 打包未签名 IPA
