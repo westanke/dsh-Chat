@@ -163,3 +163,114 @@ const List<String> kFrameAlreadyUsedCapabilities = [
   DsCapabilities.interactionReplay,
   DsCapabilities.turnFailure,
 ];
+
+/// 设置页「能力位」展示元数据：客户端登记的**全部**能力位，一行一条。
+///
+/// [labelKey] 是 L10n key：已登记的 22 位复用 `bridge-core.s134..s177` 的功能名，
+/// 其余 38 位用 `capability.*` 新 key，避免同一个位两处中文名漂移。
+/// [essential] 为必要功能（会话列表 / 历史 / 会话读取 / 设备配对）：
+/// 只展示、不可关闭，否则客户端核心链路不可用。
+class CapabilityMeta {
+  const CapabilityMeta(
+    this.bit,
+    this.labelKey,
+    this.group,
+    this.descKey, {
+    this.essential = false,
+  });
+
+  final String bit;
+  final String labelKey;
+
+  /// 功能类型标识（session / workspace / model / …），UI 用它分组显示小标题。
+  final String group;
+
+  /// 「干啥的」说明的 L10n key（一条句话说明这个位控制什么）。
+  final String descKey;
+  final bool essential;
+}
+
+/// 能力位分组顺序（设置页按此顺序渲染小标题，不全量展示时也不会漏组）。
+const List<String> kCapabilityGroups = <String>[
+  'session',
+  'workspace',
+  'model',
+  'hitl',
+  'jobs',
+  'files',
+  'speech',
+  'goal',
+  'plugins',
+  'device',
+  'schedule',
+  'kernel',
+  'dsbot',
+  'other',
+];
+
+/// 全量能力位（顺序与 [DsCapabilities] 声明顺序一致，共 60 位）。
+///
+/// 新增位时先改本文件常量，再往这里加一条；设置页会自动多一行，
+/// 服务端没下发该位时只展示、不给开关。
+final List<CapabilityMeta> kCapabilityMetas = <CapabilityMeta>[
+  CapabilityMeta(DsCapabilities.sessionList, 'bridge-core.s134', 'session', 'bridge-core.s135', essential: true),
+  CapabilityMeta(DsCapabilities.sessionRename, 'bridge-core.s136', 'session', 'bridge-core.s137'),
+  CapabilityMeta(DsCapabilities.sessionFork, 'bridge-core.s138', 'session', 'bridge-core.s139'),
+  CapabilityMeta(DsCapabilities.sessionArchive, 'bridge-core.s140', 'session', 'bridge-core.s141'),
+  CapabilityMeta(DsCapabilities.sessionArchiveList, 'bridge-core.s142', 'session', 'bridge-core.s143'),
+  CapabilityMeta(DsCapabilities.sessionPin, 'capability.sessionPin', 'session', 'capability.desc.sessionPin'),
+  CapabilityMeta(DsCapabilities.sessionConfig, 'capability.sessionConfig', 'session', 'capability.desc.sessionConfig'),
+  CapabilityMeta(DsCapabilities.sessionSnapshot, 'capability.sessionSnapshot', 'session', 'capability.desc.sessionSnapshot'),
+  CapabilityMeta(DsCapabilities.turnCancel, 'bridge-core.s144', 'session', 'bridge-core.s145'),
+  CapabilityMeta(DsCapabilities.turnFailure, 'bridge-core.s176', 'session', 'bridge-core.s177'),
+  CapabilityMeta(DsCapabilities.turnOutline, 'capability.turnOutline', 'session', 'capability.desc.turnOutline'),
+  CapabilityMeta(DsCapabilities.history, 'bridge-core.s170', 'session', 'bridge-core.s171', essential: true),
+  CapabilityMeta(DsCapabilities.historyByteBudget, 'capability.historyByteBudget', 'session', 'capability.desc.historyByteBudget'),
+  CapabilityMeta(DsCapabilities.historyCompact, 'capability.historyCompact', 'session', 'capability.desc.historyCompact'),
+  CapabilityMeta(DsCapabilities.sessionRead, 'capability.sessionRead', 'session', 'capability.desc.sessionRead', essential: true),
+  CapabilityMeta(DsCapabilities.workspaceList, 'bridge-core.s148', 'workspace', 'bridge-core.s149'),
+  CapabilityMeta(DsCapabilities.workspaceManage, 'capability.workspaceManage', 'workspace', 'capability.desc.workspaceManage'),
+  CapabilityMeta(DsCapabilities.workspaceChanges, 'capability.workspaceChanges', 'workspace', 'capability.desc.workspaceChanges'),
+  CapabilityMeta(DsCapabilities.modelCatalog, 'bridge-core.s150', 'model', 'bridge-core.s151'),
+  CapabilityMeta(DsCapabilities.commands, 'bridge-core.s146', 'model', 'bridge-core.s147'),
+  CapabilityMeta(DsCapabilities.providerSettings, 'capability.providerSettings', 'model', 'capability.desc.providerSettings'),
+  CapabilityMeta(DsCapabilities.agentPresets, 'capability.agentPresets', 'model', 'capability.desc.agentPresets'),
+  CapabilityMeta(DsCapabilities.settingsNamespaces, 'capability.settingsNamespaces', 'model', 'capability.desc.settingsNamespaces'),
+  CapabilityMeta(DsCapabilities.approvals, 'bridge-core.s152', 'hitl', 'bridge-core.s153'),
+  CapabilityMeta(DsCapabilities.questions, 'bridge-core.s154', 'hitl', 'bridge-core.s155'),
+  CapabilityMeta(DsCapabilities.interactionReplay, 'bridge-core.s174', 'hitl', 'bridge-core.s175'),
+  CapabilityMeta(DsCapabilities.jobList, 'bridge-core.s156', 'jobs', 'bridge-core.s157'),
+  CapabilityMeta(DsCapabilities.jobOutput, 'bridge-core.s158', 'jobs', 'bridge-core.s159'),
+  CapabilityMeta(DsCapabilities.jobKill, 'bridge-core.s160', 'jobs', 'bridge-core.s161'),
+  CapabilityMeta(DsCapabilities.fileBrowse, 'capability.fileBrowse', 'files', 'capability.desc.fileBrowse'),
+  CapabilityMeta(DsCapabilities.fileWrite, 'capability.fileWrite', 'files', 'capability.desc.fileWrite'),
+  CapabilityMeta(DsCapabilities.fileTrash, 'capability.fileTrash', 'files', 'capability.desc.fileTrash'),
+  CapabilityMeta(DsCapabilities.attachmentChunkedUpload, 'bridge-core.s162', 'files', 'bridge-core.s163'),
+  CapabilityMeta(DsCapabilities.speechInput, 'capability.speechInput', 'speech', 'capability.desc.speechInput'),
+  CapabilityMeta(DsCapabilities.speechTranscription, 'bridge-core.s164', 'speech', 'bridge-core.s165'),
+  CapabilityMeta(DsCapabilities.mobileGoalRead, 'bridge-core.s168', 'goal', 'bridge-core.s169'),
+  CapabilityMeta(DsCapabilities.mobileGoalActivation, 'capability.mobileGoalActivation', 'goal', 'capability.desc.mobileGoalActivation'),
+  CapabilityMeta(DsCapabilities.pluginInventory, 'capability.pluginInventory', 'plugins', 'capability.desc.pluginInventory'),
+  CapabilityMeta(DsCapabilities.pluginManagement, 'capability.pluginManagement', 'plugins', 'capability.desc.pluginManagement'),
+  CapabilityMeta(DsCapabilities.pluginUpdates, 'capability.pluginUpdates', 'plugins', 'capability.desc.pluginUpdates'),
+  CapabilityMeta(DsCapabilities.pluginToggle, 'capability.pluginToggle', 'plugins', 'capability.desc.pluginToggle'),
+  CapabilityMeta(DsCapabilities.devicePairing, 'bridge-core.s172', 'device', 'bridge-core.s173', essential: true),
+  CapabilityMeta(DsCapabilities.deviceTools, 'capability.deviceTools', 'device', 'capability.desc.deviceTools'),
+  CapabilityMeta(DsCapabilities.scheduleManagementV2, 'capability.scheduleManagementV2', 'schedule', 'capability.desc.scheduleManagementV2'),
+  CapabilityMeta(DsCapabilities.chatSchedules, 'capability.chatSchedules', 'schedule', 'capability.desc.chatSchedules'),
+  CapabilityMeta(DsCapabilities.kernelCall, 'capability.kernelCall', 'kernel', 'capability.desc.kernelCall'),
+  CapabilityMeta(DsCapabilities.kernelEndpointCatalog, 'bridge-core.s166', 'kernel', 'bridge-core.s167'),
+  CapabilityMeta(DsCapabilities.dsBot, 'capability.dsBot', 'dsbot', 'capability.desc.dsBot'),
+  CapabilityMeta(DsCapabilities.dsBotWrite, 'capability.dsBotWrite', 'dsbot', 'capability.desc.dsBotWrite'),
+  CapabilityMeta(DsCapabilities.teamMode, 'capability.teamMode', 'dsbot', 'capability.desc.teamMode'),
+  CapabilityMeta(DsCapabilities.translation, 'capability.translation', 'other', 'capability.desc.translation'),
+  CapabilityMeta(DsCapabilities.binaryFraming, 'capability.binaryFraming', 'kernel', 'capability.desc.binaryFraming'),
+  CapabilityMeta(DsCapabilities.imageBinary, 'capability.imageBinary', 'kernel', 'capability.desc.imageBinary'),
+  CapabilityMeta(DsCapabilities.splitChannels, 'capability.splitChannels', 'kernel', 'capability.desc.splitChannels'),
+  CapabilityMeta(DsCapabilities.toolResultImages, 'capability.toolResultImages', 'kernel', 'capability.desc.toolResultImages'),
+  CapabilityMeta(DsCapabilities.mobileTasks, 'capability.mobileTasks', 'other', 'capability.desc.mobileTasks'),
+  CapabilityMeta(DsCapabilities.mobileSessionStats, 'capability.mobileSessionStats', 'other', 'capability.desc.mobileSessionStats'),
+  CapabilityMeta(DsCapabilities.mobileQueue, 'capability.mobileQueue', 'other', 'capability.desc.mobileQueue'),
+  CapabilityMeta(DsCapabilities.mobileTimeline, 'capability.mobileTimeline', 'other', 'capability.desc.mobileTimeline'),
+  CapabilityMeta(DsCapabilities.subagentHistory, 'capability.subagentHistory', 'other', 'capability.desc.subagentHistory'),
+];

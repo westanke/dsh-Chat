@@ -12,6 +12,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show TextScaler;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../bridge/capabilities.dart' show kCapabilityMetas;
+
 enum AppThemeMode { system, light, dark }
 
 /// 应用内字号缩放：把「系统无障碍字号」与「应用内缩放」相乘而非覆盖，
@@ -171,6 +173,9 @@ class AppSettings extends ChangeNotifier {
   String _irohRelayMode = 'ap';
   String _irohRelayUrl = '';
 
+  /// 用户主动关闭的能力位；只存显式 false，缺省视为开（默认全开、兼容旧存档）。
+  Map<String, bool> _capabilityOverrides = <String, bool>{};
+
   AppThemeMode get themeMode => _themeMode;
   double get fontScale => _fontScale;
   bool get fontFollowsSystem => _fontFollowsSystem;
@@ -196,6 +201,14 @@ class AppSettings extends ChangeNotifier {
   bool get clientBrief => _clientBrief;
   String get irohRelayMode => _irohRelayMode;
   String get irohRelayUrl => _irohRelayUrl;
+
+  /// 本机是否启用某能力位。必要功能恒开（UI 也锁定，双保险）。
+  bool capabilityEnabled(String bit) {
+    for (final meta in kCapabilityMetas) {
+      if (meta.bit == bit && meta.essential) return true;
+    }
+    return _capabilityOverrides[bit] ?? true;
+  }
 
   /// 与系统字号相乘的系数：跟随系统时为 1.0（即只用系统无障碍字号），
   /// 否则为应用内设定的缩放（对齐 AppPreferences.effectiveFontScale()）。
@@ -250,6 +263,13 @@ class AppSettings extends ChangeNotifier {
           : 'ap';
       final ru = j['irohRelayUrl'];
       _irohRelayUrl = ru is String ? ru : '';
+      final caps = j['capabilityOverrides'];
+      _capabilityOverrides = caps is Map
+          ? {
+              for (final e in caps.entries)
+                if (e.key is String && e.value == false) e.key as String: false,
+            }
+          : <String, bool>{};
     }
     notifyListeners();
   }
@@ -276,6 +296,7 @@ class AppSettings extends ChangeNotifier {
           'irohEnabled': _irohEnabled,
           'irohRelayMode': _irohRelayMode,
           'irohRelayUrl': _irohRelayUrl,
+          'capabilityOverrides': _capabilityOverrides,
         }),
       );
     } catch (_) {
@@ -384,6 +405,21 @@ class AppSettings extends ChangeNotifier {
     _save();
   }
 
+  /// 拨动某能力位。必要功能不接受关闭（见 [capabilityEnabled]）。
+  void setCapabilityEnabled(String bit, bool value) {
+    for (final meta in kCapabilityMetas) {
+      if (meta.bit == bit && meta.essential) return;
+    }
+    if (value) {
+      if (_capabilityOverrides.remove(bit) == null) return;
+    } else {
+      if (_capabilityOverrides[bit] == false) return;
+      _capabilityOverrides[bit] = false;
+    }
+    notifyListeners();
+    _save();
+  }
+
   /// 关闭粘性收起条：立即清掉当前跟踪/可见态（由状态宿主监听本 notifier 完成），
   /// 否则「关掉开关后顶栏还挂着」。
   void setStickyCollapseEnabled(bool v) {
@@ -411,6 +447,7 @@ class AppSettings extends ChangeNotifier {
     _foldedReplies = FoldedReplies.all;
     _codeWorkView = false;
     _stickyCollapseEnabled = true;
+    _capabilityOverrides = <String, bool>{};
     notifyListeners();
     await _save();
   }

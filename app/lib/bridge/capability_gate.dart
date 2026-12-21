@@ -10,6 +10,7 @@
 library;
 
 import '../design/l10n.dart';
+import '../design/app_settings.dart';
 import 'capabilities.dart';
 import 'gateway.dart';
 
@@ -322,6 +323,8 @@ class CapabilityGate {
   /// 老桥不认 `hello.frames` → 空表，帧检查一律判否：宁可少给入口，也不发
   /// 一条可能一直等应答的帧。表里没有的位（未登记）只查能力位。
   static bool enabled(GatewayClient gw, String bit) {
+    // 用户在设置里主动关掉的能力位：协议承诺与帧表都跳过，入口按关闭处理。
+    if (!appSettings.capabilityEnabled(bit)) return false;
     if (!gw.capabilities.contains(bit)) return false;
     final frame = featureOf(bit)?.frame;
     if (frame == null) return true;

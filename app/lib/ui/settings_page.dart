@@ -20,6 +20,7 @@ import 'package:flutter/services.dart';
 import 'dart:async';
 
 import '../bridge/asset_cache.dart';
+import '../bridge/capabilities.dart';
 import '../bridge/bridge_version.dart';
 import '../bridge/command_frames.dart' show GatewayCommandFrames;
 import '../bridge/credentials.dart';
@@ -53,6 +54,7 @@ part 'settings_diagnostics.dart';
 part 'settings_iroh.dart';
 part 'settings_legal.dart';
 part 'settings_widgets.dart';
+part 'settings_capabilities.dart';
 part 'settings_update.dart';
 part 'settings_notify.dart';
 
@@ -164,6 +166,12 @@ class _SettingsPageState extends State<SettingsPage> {
           _LegalSection(colors: c),
           _AboutSection(colors: c),
         ],
+      ),
+      _Category(
+        icon: Icons.extension_outlined,
+        title: L10n.tr('capability.sectionTitle'),
+        summary: L10n.tr('capability.sectionSummary'),
+        children: [_CapabilitiesSection(colors: c, gateway: widget.gateway)],
       ),
     ];
     return SingleChildScrollView(
