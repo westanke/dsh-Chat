@@ -1,2 +1,3 @@
-# dsh-Chat 产物校验（v3.0.8）
-a151532e4cce78526ee559741fefb3b6bde7b959be53103c6e8116c8aa2c13d2  dsh-Chat-v3.0.8.apk
+# dsh-Chat 产物校验（v3.1.0）
+022d153f2d7561215fd24af0c235ff4dea05b4e963d941a413f7828f3d8f4783  dsh-Chat-v3.1.0.apk
+edc9f064e887aeb02700ba9f04c184166e71d0b2ccd9ab6d6f7d283f255d3b43  dsh-Chat-v3.1.0-unsigned.hap
