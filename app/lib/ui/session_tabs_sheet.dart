@@ -140,7 +140,14 @@ class _SessionTabsSheetState extends State<SessionTabsSheet> {
 
   /// 把手上的横向累计位移：侧栏从右滑出，向右滑回即收起。
   double _handleDx = 0;
-  final GlobalKey<_TabBarState> _tabKey = GlobalKey<_TabBarState>();
+
+  /// PageView 当前页（含拖动中间态），由 _TabBar 监听让头栏跟手。
+  ///
+  /// **不持 `GlobalKey<_TabBarState>`**：头栏在 `LayoutBuilder` 里 inflate，
+  /// GlobalKey 一旦在构建中途失败/换父，元素会残留在框架注册表里，下一帧撞
+  /// `framework.dart` 的 `_dependents` 断言红屏（见 PITFALLS §3）。
+  late final ValueNotifier<double> _page =
+      ValueNotifier<double>(widget.initial.toDouble());
 
   @override
   void initState() {
@@ -151,14 +158,15 @@ class _SessionTabsSheetState extends State<SessionTabsSheet> {
 
   void _onPageScroll() {
     final page = _controller.page;
-    if (page == null) return;
-    _tabKey.currentState?.follow(page);
+    if (page == null || _page.value == page) return;
+    _page.value = page;
   }
 
   @override
   void dispose() {
     _controller.removeListener(_onPageScroll);
     _controller.dispose();
+    _page.dispose();
     super.dispose();
   }
 
@@ -184,10 +192,10 @@ class _SessionTabsSheetState extends State<SessionTabsSheet> {
           children: [
             _handle(c),
             _TabBar(
-              key: _tabKey,
               colors: c,
               tabs: widget.tabs,
               index: _index,
+              page: _page,
               onPick: _go,
             ),
             const SizedBox(height: DsSpacing.composerKeyGap),
@@ -250,16 +258,17 @@ class _SessionTabsSheetState extends State<SessionTabsSheet> {
 
 class _TabBar extends StatefulWidget {
   const _TabBar({
-    super.key,
     required this.colors,
     required this.tabs,
     required this.index,
+    required this.page,
     required this.onPick,
   });
 
   final DsColors colors;
   final List<SessionTab> tabs;
   final int index;
+  final ValueNotifier<double> page;
   final ValueChanged<int> onPick;
 
   @override
@@ -268,21 +277,23 @@ class _TabBar extends StatefulWidget {
 
 class _TabBarState extends State<_TabBar> {
   final ScrollController _ctrl = ScrollController();
-  late List<GlobalKey> _keys;
   int _followed = -1;
 
   @override
   void initState() {
     super.initState();
-    _keys = List<GlobalKey>.generate(widget.tabs.length, (_) => GlobalKey());
+    widget.page.addListener(_onPage);
     WidgetsBinding.instance.addPostFrameCallback((_) => _center(widget.index));
   }
+
+  void _onPage() => follow(widget.page.value);
 
   @override
   void didUpdateWidget(_TabBar old) {
     super.didUpdateWidget(old);
-    if (_keys.length != widget.tabs.length) {
-      _keys = List<GlobalKey>.generate(widget.tabs.length, (_) => GlobalKey());
+    if (old.page != widget.page) {
+      old.page.removeListener(_onPage);
+      widget.page.addListener(_onPage);
     }
     // 翻页后把当前项滚到正中：滑到哪页，头就跟到哪页。
     if (old.index != widget.index) _center(widget.index);
@@ -290,6 +301,7 @@ class _TabBarState extends State<_TabBar> {
 
   @override
   void dispose() {
+    widget.page.removeListener(_onPage);
     _ctrl.dispose();
     super.dispose();
   }
@@ -349,37 +361,35 @@ class _TabBarState extends State<_TabBar> {
             itemBuilder: (context, i) {
               final on = i == widget.index;
               final t = widget.tabs[i];
-              return KeyedSubtree(
-                key: _keys[i],
-                child: SizedBox(
-                  width: chipW,
-                  child: Material(
-                    color: on ? c.chipSelectedBg : c.drawerSearchFill,
-                    borderRadius: BorderRadius.circular(18),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () => widget.onPick(i),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            t.icon,
-                            size: 16,
-                            color: on ? c.chipSelectedFg : c.labelSecondary,
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              t.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.clip,
-                              style: DsTypography.smallStrong.copyWith(
-                                color: on ? c.chipSelectedFg : c.labelSecondary,
-                              ),
+              return SizedBox(
+                key: ValueKey<int>(i),
+                width: chipW,
+                child: Material(
+                  color: on ? c.chipSelectedBg : c.drawerSearchFill,
+                  borderRadius: BorderRadius.circular(18),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => widget.onPick(i),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          t.icon,
+                          size: 16,
+                          color: on ? c.chipSelectedFg : c.labelSecondary,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            t.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.clip,
+                            style: DsTypography.smallStrong.copyWith(
+                              color: on ? c.chipSelectedFg : c.labelSecondary,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),

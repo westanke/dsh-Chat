@@ -139,6 +139,20 @@ text/image/media（file 整块跳过），`history_page.dart` 入列条件只看
 取几何一律走 `liveRenderBox()`（`chat_sticky_collapse.dart`：挡 unmounted / inactive / detach / 无 size，
 异常吞成 null）。回归 `app/test/chat_list_global_key_recovery_test.dart`（旧实现必红）。
 
+**同类红屏 `framework.dart:6441` `ancestor == this`（2026-12-21 鸿蒙真机）——
+`InheritedElement.notifyClients` 断言某个 dependent 已不是自己的后代。同一条 failed 元素残留链的
+另一半：`Element.deactivate()` 才会调 `removeDependent` 清 `_dependents`，构建期瞬时异常标 failed
+的元素不走 deactivate，下一帧 MediaQuery / Theme 等 InheritedWidget 更新就撞这条断言。全仓最后一个
+「`LayoutBuilder` + 动态 GlobalKey」在 `session_tabs_sheet.dart`（`_keys` / `_tabKey`；12-15 新增
+插件 TAB 后数量还会随 `codeWorkView` 在 4/5 间变化），已改 `ValueKey<int>` + `ValueNotifier<double>`。
+口径：**任何在 `LayoutBuilder` 里 inflate 的条目都不许持 GlobalKey**，头栏跟手用 `ValueNotifier`
+而不是 `GlobalKey.currentState`。回归 `app/test/session_tabs_test.dart`；现场报告见
+`reports/调查报告-鸿蒙红屏InheritedElement断言-20261221.md`。
+
+同一旧包日志里还反复出现 `RawTooltipState is a SingleTickerProviderStateMixin but multiple
+tickers were created`（`_handleGlobalPointerEvent` ← `PointerRouter`）：`RawTooltipState.dispose()`
+才会 `removeGlobalRoute`，仍被每次 PointerMove 命中说明有失效 Tooltip State 残留，同属一类。
+
 **行 key 撞车（数据侧）** —— 过渡期「本地回声 + 历史快照」里同一条 user 消息出现两份（同 seq）→
 两个 anchor 相同的轮 → 两张卡同 key → 同一个 GlobalKey 挂两处 → 停用登记错乱 → 那块画不出来。
 口径：`deriveRows` 末尾必须过 `_dedupe(rows)`（保首条 + `DshLog.w`）；`chat_list.dart` 建 `_index` 后
