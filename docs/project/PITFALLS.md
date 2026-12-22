@@ -286,6 +286,16 @@ markdown 渲染。`:12:5` 的两个数字是「行:列」，只取 12 当起始�
 `lib/ui/media_player.dart` 的 `inlineVideoSupported` 三端都开，加平台只改这一处。
 **文件行要真可点**：降级行接 `openWorkspaceFile`（整份字节 → 原生写 cacheDir → `startAbility(viewData)`），
 上限 `maxSystemMediaOpenBytes = 64 MiB`；鸿蒙播放器 MIME 只认 UT 类型，插件按扩展名映射。
+**鸿蒙 Excel/Office 打不开（2026-12-22）**：`startAbility(viewData)` 只认 UTD 类型，把
+`application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` 或桥回的
+`application/octet-stream` 直接塞进 `Want.type` 匹配不到办公软件，只会弹无关应用的「选择打开方式」
+（中移移动办公/企业微信/奥维互动地图等）。修法：`platform/FileOpen.ets` 对 Office/PDF 优先用
+`@kit.PreviewKit` 系统预览（预览页右上角可「使用其他应用打开」），兜底 `Want.type` 必须给精准 UTD
+（xlsx=`org.openxmlformats.spreadsheetml.sheet`、xls=`com.microsoft.excel.xls`、csv=`general.comma-separated-values-text`），
+且 `entity.system.home` 只能放最后兜底（它是桌面入口，不是文件查看 skill）。
+同一坑覆盖**所有格式**：UTD 映射表须覆盖 `artifactKindOf` 全部扩展名，`FileTransfer.utdOf`
+（ShareKit）也复用同一张表，且 UTD API 入参要带点号（`'.xlsx'`），`flex.*` 动态类型不能给 ShareKit；
+Android `PlatformFile.mimeOf` 与 iOS `UTType(filenameExtension:)` 在 MIME 为 `octet-stream` 时按扩展名回补。
 
 **HiSilicon 纹理解码失败** —— 华为兼容层机器上 `setPortMode DynamicANWBuffer failed` → MediaCodec 起不来。
 口径：**Android 内嵌先纹理、失败自动重试 `viewType: platformView`**（都在 `DsVideoTile._start()`），

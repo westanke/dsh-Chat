@@ -17,6 +17,7 @@ import { systemShare } from '@kit.ShareKit';
 import { uniformTypeDescriptor as utd } from '@kit.ArkData';
 import { request } from '@kit.BasicServicesKit';
 import { Dlog } from './Dlog';
+import { utTypeByExt } from './FileOpen';
 
 /** 文件名去路径分隔符（保存/分享都用它）。 */
 function safeNameOf(name: string): string {
@@ -29,10 +30,16 @@ function utdOf(name: string, mime: string): string {
   const dot: number = name.lastIndexOf('.');
   if (dot >= 0 && dot < name.length - 1) {
     const ext: string = name.substring(dot + 1).toLowerCase();
+    const byExt: string = utTypeByExt(ext);
+    if (byExt.length > 0) {
+      return byExt;
+    }
     try {
-      const byExt: string = utd.getUniformDataTypeByFilenameExtension(ext);
-      if (byExt !== undefined && byExt !== null && byExt.length > 0) {
-        return byExt;
+      // UTD API 要求带点号（'.xlsx'）；未预置后缀会生成 flex.* 动态类型，
+      // 目标应用不会声明它，不能交给 ShareKit 做精确匹配。
+      const byUtd: string = utd.getUniformDataTypeByFilenameExtension('.' + ext);
+      if (byUtd.length > 0 && !byUtd.startsWith('flex.') && !byUtd.startsWith('dynamic.')) {
+        return byUtd;
       }
     } catch (e) {
       Dlog.warn('utd by ext failed: ' + JSON.stringify(e));

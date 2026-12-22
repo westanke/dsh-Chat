@@ -271,8 +271,14 @@ enum DshPlatformChannels {
     let controller = UIDocumentInteractionController(url: fileURL)
     if let mime = args["mime"] as? String,
        !mime.isEmpty,
+       mime != "application/octet-stream",
        let uti = UTType(mimeType: mime)?.identifier {
       controller.uti = uti
+    } else {
+      let ext = (name as NSString).pathExtension
+      if !ext.isEmpty, let uti = UTType(filenameExtension: ext)?.identifier {
+        controller.uti = uti
+      }
     }
     documentController = controller
     result(controller.presentOptionsMenu(

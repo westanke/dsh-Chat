@@ -14,7 +14,9 @@
  * - appVersion → bundleManager 读 versionName/versionCode（由 Flutter 工具链从 pubspec 注入）；
  * - downloadApk/downloadStatus/installApk → 鸿蒙是应用市场分发制，不能自更新，
  *   返回失败占位（Dart 侧 supportsInAppUpdate=false 不会走到这里）；
- * - openFile → 字节写 cacheDir 后 startAbility(ohos.want.action.viewData)。
+ * - openFile → 字节写沙箱后优先系统 Preview Kit（Office 直接预览），
+ *   否则按扩展名给精准 UTD 再 startAbility(ohos.want.action.viewData)，
+ *   见 platform/FileOpen.ets；
  * - shareFile/saveFile/saveUrl/shareUrl → 系统分享面板（ShareKit）与保存对话框（DocumentViewPicker），
  *   见 platform/FileTransfer.ets。
  *
@@ -24,7 +26,6 @@
 
 import { common, wantConstant, Want } from '@kit.AbilityKit';
 import { bundleManager } from '@kit.AbilityKit';
-import { fileIo as fs, fileUri } from '@kit.CoreFileKit';
 import {
   AbilityAware,
   AbilityPluginBinding,
@@ -46,6 +47,7 @@ import {
 import { shareText } from '../platform/Share';
 import { speak, stopSpeak } from '../platform/Tts';
 import { Dlog } from '../platform/Dlog';
+import { openFileBytes } from '../platform/FileOpen';
 
 export default class DshPlatformPlugin implements FlutterPlugin, AbilityAware {
   private channel: MethodChannel | null = null;
@@ -269,69 +271,6 @@ export default class DshPlatformPlugin implements FlutterPlugin, AbilityAware {
       });
   }
 
-  /**
-   * MIME → HarmonyOS UT 类型。
-   *
-   * 系统播放器（`com.huawei.hmos.videoplayer`）在 want 里声明的是 UT 类型
-   * （`general.mpeg-4` 等），不认 `video/mp4`：直接拿 MIME 去 startAbility
-   * 只会落到浏览器的「选择打开方式」，视频 App 一个都不出现。没映射的
-   * 类型原样回传，不猜。
-   */
-  private utTypeOf(mime: string, path: string): string {
-    // 桥的 `roots/resolve` 对 .mp4 有时回 `application/octet-stream`（没有
-    // 扩展名表），只信 MIME 会永远匹配不到视频 App；扩展名能认的全按 UT 走。
-    const ext: string = path.substring(path.lastIndexOf('.') + 1).toLowerCase();
-    const byExt = this.utTypeByExt(ext);
-    if (byExt.length > 0) {
-      return byExt;
-    }
-    switch (mime) {
-      case 'video/mp4':
-      case 'video/m4v':
-        return 'general.mpeg-4';
-      case 'video/x-m4v':
-        return 'com.apple.m4v';
-      case 'video/quicktime':
-        return 'com.apple.quicktime-movie';
-      case 'video/x-matroska':
-      case 'video/mkv':
-        return 'org.matroska.mkv';
-      case 'video/webm':
-        return 'org.webmproject.webm';
-      case 'video/x-msvideo':
-        return 'general.avi';
-      case 'video/mpeg':
-        return 'general.mpeg';
-      case 'video/3gpp':
-        return 'general.3gpp';
-      default:
-        return mime;
-    }
-  }
-
-  private utTypeByExt(ext: string): string {
-    switch (ext) {
-      case 'mp4':
-      case 'm4v':
-        return 'general.mpeg-4';
-      case 'mov':
-        return 'com.apple.quicktime-movie';
-      case 'mkv':
-        return 'org.matroska.mkv';
-      case 'webm':
-        return 'org.webmproject.webm';
-      case 'avi':
-        return 'general.avi';
-      case 'mpg':
-      case 'mpeg':
-        return 'general.mpeg';
-      case '3gp':
-        return 'general.3gpp';
-      default:
-        return '';
-    }
-  }
-
   /** 内存字节 → 系统分享面板（md 等小文件）。 */
   private handleShareFile(call: MethodCall, result: MethodResult): void {
     const ctx: common.UIAbilityContext | null = this.uiContext;
@@ -438,7 +377,7 @@ export default class DshPlatformPlugin implements FlutterPlugin, AbilityAware {
     return 'application/octet-stream';
   }
 
-  /** 文件字节落 cacheDir → startAbility 交系统查看器。 */
+  /** 文件字节落应用沙箱 → 系统文件预览 / 查看器。 */
   private handleOpenFile(call: MethodCall, result: MethodResult): void {
     const ctx: common.UIAbilityContext | null = this.uiContext;
     if (ctx === null) {
@@ -457,31 +396,7 @@ export default class DshPlatformPlugin implements FlutterPlugin, AbilityAware {
       result.success(false);
       return;
     }
-    const bytes: Uint8Array = rawBytes as Uint8Array;
-    // 复制成独立 ArrayBuffer（Uint8Array 可能带 offset，不能直接拿 .buffer 写）。
-    const ab: ArrayBuffer = new ArrayBuffer(bytes.byteLength);
-    new Uint8Array(ab).set(bytes);
-    const safeName: string = name.split('/').join('_').split('\\').join('_');
-    const dest: string = ctx.cacheDir + '/open-' + Date.now().toString() + '-' + safeName;
-    this.writeAndOpen(ctx, dest, ab, mime, result);
-  }
-
-  private writeAndOpen(
-    ctx: common.UIAbilityContext,
-    dest: string,
-    ab: ArrayBuffer,
-    mime: string,
-    result: MethodResult
-  ): void {
-
-    const self = this;
-    fs.open(dest, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE | fs.OpenMode.TRUNC)
-      .then((file: fs.File) => {
-        return fs.write(file.fd, ab).then(() => {
-          fs.closeSync(file.fd);
-          return self.startViewer(ctx, dest, mime);
-        });
-      })
+    openFileBytes(ctx, name, rawBytes as Uint8Array, mime)
       .then((ok: boolean) => {
         result.success(ok);
       })
@@ -489,48 +404,6 @@ export default class DshPlatformPlugin implements FlutterPlugin, AbilityAware {
         Dlog.warn('openFile failed: ' + JSON.stringify(e));
         result.success(false);
       });
-  }
-
-  private async startViewer(
-    ctx: common.UIAbilityContext,
-    dest: string,
-    mime: string
-  ): Promise<boolean> {
-    // 不同查看器的 skill 声明的 entity 不一样：华为视频播放器只声明
-    // `entity.system.home`，常见查看器声明 `entity.system.default`。
-    // 隐式 want 的 entity 必须命中目标 skill，所以按「home → default → 不带」
-    // 依次试，谁第一个匹配上就用谁；全失败才回 false（Dart 侧提示）。
-    const entityCandidates: Array<Array<string>> = [
-      ['entity.system.home'],
-      ['entity.system.default'],
-      []
-    ];
-    // `fileUri.getUriFromPath` 带 authority（file://<bundle>/…），隐式匹配时
-    // 有些查看器的 skill 写的是 host=""，对不上；纯 `file:///…` 更通用。
-    // 两种都试，先不带 authority。
-    const uris: Array<string> = [
-      fileUri.getUriFromPath(dest),
-      'file://' + dest
-    ];
-    Dlog.warn('openFile try mime=' + mime + ' type=' + this.utTypeOf(mime, dest) + ' dest=' + dest);
-    for (let u = 0; u < uris.length; u++) {
-      for (let i = 0; i < entityCandidates.length; i++) {
-        const want: Want = {
-        action: 'ohos.want.action.viewData',
-        entities: entityCandidates[i],
-        uri: uris[u],
-        type: this.utTypeOf(mime, dest),
-        flags: wantConstant.Flags.FLAG_AUTH_READ_URI_PERMISSION
-      };
-        try {
-          await ctx.startAbility(want);
-          return true;
-        } catch (e) {
-          Dlog.warn('startAbility viewData failed: ' + JSON.stringify(e));
-        }
-      }
-    }
-    return false;
   }
 }
 
