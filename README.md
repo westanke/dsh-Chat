@@ -110,7 +110,7 @@ DSH 最低版本：**`0.3.0-rc.1`**（本版与 bridge `3.0.0` 配套）。内�
 | 产物 | 大小 | SHA-256 |
 |---|---|---|
 | [APK](https://gitee.com/westanke/dsh-Chat/releases/download/v3.2.2/dsh-Chat-v3.2.2.apk) | 18,702,283 字节 | `fae859e2e30bcc73af02395156ae41949ac28e03a0ebc7454a260bd4976d82e8` |
-| [HAP](https://gitee.com/westanke/dsh-Chat/releases/download/v3.2.2/dsh-Chat-v3.2.2-harmony.hap) | 46,749,185 字节 | `1ae3bd3297597b968817d627a53326633d78fd59cbc0852a2e36095328650c9e`（已签名（本地证书）） |
+| [HAP](https://gitee.com/westanke/dsh-Chat/releases/download/v3.2.2/dsh-Chat-v3.2.2-harmony.hap) | 46,749,185 字节 | `1ae3bd3297597b968817d627a53326633d78fd59cbc0852a2e36095328650c9e`（本地发布证书签名） |
 | [APP](https://gitee.com/westanke/dsh-Chat/releases/download/v3.2.2/dsh-Chat-v3.2.2-harmony.app) | 21,683,920 字节 | `aa5ce51f830376ccf005029dada34f079eb045923200cd375e33b6199cb1efc2` |
 
 - Android：直接安装 APK；部分机型会弹风险拦截页，勾选确认后继续。

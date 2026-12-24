@@ -110,7 +110,7 @@ Latest **v3.2.2** (Gitee primary; GitHub mirrors the same tag):
 | Artifact | Size | SHA-256 |
 |---|---|---|
 | [APK](https://gitee.com/westanke/dsh-Chat/releases/download/v3.2.2/dsh-Chat-v3.2.2.apk) | 18,702,283 bytes | `fae859e2e30bcc73af02395156ae41949ac28e03a0ebc7454a260bd4976d82e8` |
-| [HAP](https://gitee.com/westanke/dsh-Chat/releases/download/v3.2.2/dsh-Chat-v3.2.2-harmony.hap) | 46,749,185 bytes | `1ae3bd3297597b968817d627a53326633d78fd59cbc0852a2e36095328650c9e` (已签名（本地证书）) |
+| [HAP](https://gitee.com/westanke/dsh-Chat/releases/download/v3.2.2/dsh-Chat-v3.2.2-harmony.hap) | 46,749,185 bytes | `1ae3bd3297597b968817d627a53326633d78fd59cbc0852a2e36095328650c9e` (signed with local release certificate) |
 | [APP](https://gitee.com/westanke/dsh-Chat/releases/download/v3.2.2/dsh-Chat-v3.2.2-harmony.app) | 21,683,920 bytes | `aa5ce51f830376ccf005029dada34f079eb045923200cd375e33b6199cb1efc2` |
 
 - Android: install the APK directly. Some Android builds show a risk-interception page; confirm and continue.
