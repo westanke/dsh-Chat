@@ -250,7 +250,7 @@ void main() {
         },
       );
 
-      await tester.tap(find.text('浏览授权根目录…'));
+      await tester.tap(find.text('浏览工作区目录…'));
       await tester.pumpAndSettle();
       expect(listedPath, ''); // 初次列根目录
       expect(find.text('src'), findsOneWidget);

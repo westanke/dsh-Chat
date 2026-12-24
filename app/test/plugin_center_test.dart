@@ -237,7 +237,7 @@ void main() {
               .having(
                 (error) => error.message,
                 'message',
-                contains('没有授权'),
+                contains('不支持'),
               ),
         ),
       );

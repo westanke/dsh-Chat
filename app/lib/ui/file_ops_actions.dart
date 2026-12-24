@@ -24,6 +24,10 @@ String fileOpErrorMessage(Object error) {
   switch (error.code) {
     case 'FILE_404':
       return L10n.tr('ui-misc.s104');
+    case 'FILE_NOT_FOUND':
+      return L10n.tr('bridge-net.s207');
+    case 'FILE_OUTSIDE_ROOTS':
+      return L10n.tr('bridge-net.s208');
     case 'FORBIDDEN_SCOPE':
       return L10n.tr('ui-misc.s105');
     case 'PROTOCOL':
@@ -84,7 +88,7 @@ class FileOpsTarget {
   final String path;
 }
 
-/// 绝对路径 → 授权根内相对路径；已经是相对路径就原样返回。
+/// 绝对路径 → 已登记根内相对路径；已经是相对路径就原样返回。
 Future<FileOpsTarget> resolveFileOpsTarget(
   GatewayClient gateway,
   String path,

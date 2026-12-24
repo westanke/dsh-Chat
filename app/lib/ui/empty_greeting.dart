@@ -48,7 +48,7 @@ class EmptyGreeting extends StatelessWidget {
               style: DsTypography.greeting.copyWith(color: colors.labelPrimary),
             ),
             // 工作目录选择（2026-11-15 反馈）：新建会话默认「手机会话」，
-            // 发首条消息前可在此换成授权根下的指定目录。选中后 label 显示
+            // 发首条消息前可在此换成已登记根下的指定目录。选中后 label 显示
             // 在 chip 上；会话建好后随 sessionId 定死（本组件只在空态显示）。
             const SizedBox(height: DsSpacing.liGap),
             InkWell(

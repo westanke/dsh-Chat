@@ -177,7 +177,7 @@ Widget chatRowView(
   }
 }
 
-/// 当前会话所属工作区的授权根；拿不到就不带（桥落首个授权根）。
+/// 当前会话所属工作区的已登记根；拿不到就不带（桥落首个已登记根）。
 ///
 /// 不从 ChatState 加 getter：那个文件由用户统一集成，且会话列表已是公开字段。
 String? _currentRootId(ChatState state) {

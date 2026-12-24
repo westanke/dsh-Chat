@@ -8,7 +8,7 @@
 ///
 /// 候选来源（协议不吐绝对路径，见 openapi /roots 说明）：
 /// - 历史会话快照的 (rootId, cwd) 去重（含跨根目录，cwdRelative 已下发）；
-/// - file-list 浏览授权根目录（ws-files.ts，需要 files.read scope）。
+/// - file-list 浏览已登记根目录（ws-files.ts，需要 files.read scope）。
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -243,7 +243,7 @@ class _LocationSheet extends StatelessWidget {
   }
 }
 
-/// 目录显示名：'' = 授权根本身；否则显示相对路径。
+/// 目录显示名：'' = 已登记根本身；否则显示相对路径。
 String locationLabel(String cwd) =>
     cwd.isEmpty ? L10n.tr('sessions.s116') : cwd;
 
@@ -265,7 +265,7 @@ class _BrowseRootsPage extends StatefulWidget {
 }
 
 class _BrowseRootsPageState extends State<_BrowseRootsPage> {
-  String? rootId; // 空 = 首个授权根（file-list 语义）。
+  String? rootId; // 空 = 首个已登记根（file-list 语义）。
   String path = '';
   List<DshFileEntry> entries = [];
   String? nextCursor;
@@ -437,7 +437,7 @@ class _BrowseRootsPageState extends State<_BrowseRootsPage> {
                         ],
                       ),
               ),
-              // 选定当前目录（'' = 根，同样合法：会话直接落授权根）。
+              // 选定当前目录（'' = 根，同样合法：会话直接落已登记根）。
               SafeArea(
                 top: false,
                 child: Padding(

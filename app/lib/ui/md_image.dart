@@ -234,9 +234,14 @@ class _DsMarkdownImageState extends State<DsMarkdownImage> {
       });
     } on Exception catch (e) {
       if (!mounted) return;
-      // 桥的 404 是「不在授权根内」，其余都是网络/权限问题 —— 两者都只给卡片，
-      // 不弹错（正文里一张图取不到不该打断阅读）。
-      final message = e is RequestException && e.code == 'FILE_404'
+      // 桥的文件 404（不存在 / 超出工作区根 / 兜底）只给卡片，其余是网络问题；
+      // 正文里一张图取不到不该打断阅读。
+      final message = e is RequestException &&
+              const <String>{
+                'FILE_404',
+                'FILE_NOT_FOUND',
+                'FILE_OUTSIDE_ROOTS',
+              }.contains(e.code)
           ? L10n.tr('chatrender.s72')
           : L10n.tr('chatrender.s73');
       setState(() {

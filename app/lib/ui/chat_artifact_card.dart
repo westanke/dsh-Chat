@@ -30,7 +30,7 @@ class ArtifactCard extends StatefulWidget {
   final DsColors colors;
   final GatewayClient? gateway;
 
-  /// 当前会话工作区的授权根；拿不到就 null（桥落首个授权根）。
+  /// 当前会话工作区的已登记根；拿不到就 null（桥落首个已登记根）。
   final String? rootId;
 
   @override

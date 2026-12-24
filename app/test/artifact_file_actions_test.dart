@@ -160,7 +160,7 @@ void main() {
   testWidgets('删除失败 → 面板里给错误，不误报成功', (tester) async {
     _phone(tester);
     final gw = _FakeGateway()
-      ..error = RequestException('FILE_404', '文件不在授权目录内');
+      ..error = RequestException('FILE_404', '文件不存在或不在当前工作区');
     await tester.pumpWidget(_host(_card(gw)));
     await tester.pumpAndSettle();
     await _openMenu(tester);
@@ -170,7 +170,7 @@ void main() {
     await tester.tap(find.text('移到回收站').last);
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('文件不在授权目录内'), findsWidgets);
+    expect(find.textContaining('文件不存在或不在当前工作区'), findsWidgets);
     expect(find.textContaining('已移入回收站'), findsNothing);
   });
 }

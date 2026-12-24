@@ -45,8 +45,8 @@ class DshSession {
   /// 真机反馈 2026-11-04 第 3 项的 @ 补全数据源）。
   final String? cwdAbsolute;
 
-  /// 会话工作目录，授权根内相对路径（openapi §ChatSession.required，
-  /// WirePath 语义；'' = 会话目录就是授权根本身）。
+  /// 会话工作目录，已登记根内相对路径（openapi §ChatSession.required，
+  /// WirePath 语义；'' = 会话目录就是已登记根本身）。
   /// 新建会话目录选择（2026-11-15 反馈）用它做「最近使用」候选。
   final String cwd;
 
@@ -301,8 +301,8 @@ class MessageCommitted {
 }
 
 /// 新建会话的待定工作目录（2026-11-15 反馈「新建会话可选工作目录」）。
-/// 发送首条消息前可选；[rootId] 空 = 首个授权根（session-create 语义），
-/// [cwd] 是授权根内相对路径（WirePath），'' = 会话目录就是根。
+/// 发送首条消息前可选；[rootId] 空 = 首个已登记根（session-create 语义），
+/// [cwd] 是已登记根内相对路径（WirePath），'' = 会话目录就是根。
 /// [label] 仅 UI 显示（sheet 候选组装），协议层不解释。
 class SessionLocation {
   const SessionLocation({this.rootId, required this.cwd, required this.label});

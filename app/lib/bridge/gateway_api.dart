@@ -47,7 +47,7 @@ Map<String, Object?> pinSessionArgs(String sessionId) => {
 };
 
 extension GatewayApi on GatewayClient {
-  /// 授权根下的工作区清单（workspaces 帧，ws-basic.ts:73-76），
+  /// 已登记根下的工作区清单（workspaces 帧，ws-basic.ts:73-76），
   /// 连同应答顶层的置顶会话 id 一起解析。
   Future<WorkspaceListing> workspaceListing() async {
     final r = await request('workspaces', const {});
@@ -236,10 +236,10 @@ extension GatewayApi on GatewayClient {
     return sid;
   }
 
-  /// 在授权根指定目录建会话（新建会话可选工作目录，2026-11-15 反馈）。
+  /// 在已登记根指定目录建会话（新建会话可选工作目录，2026-11-15 反馈）。
   /// session-create 带 rootId+cwd（ws-sessions.ts:48 handleSessionCreate，
   /// 语义与 REST POST /chat/sessions 的 [rootId,path] 一致）：[rootId] 空 =
-  /// 首个授权根；[cwd] 是根内相对路径（WirePath），'' = 会话目录就是根。
+  /// 首个已登记根；[cwd] 是根内相对路径（WirePath），'' = 会话目录就是根。
   /// 不带 workspaceId → 会话落「未分组」（session_groups.dart 分组语义）。
   /// 应答 kind=session-created{sessionId,rootId}。
   /// 注意：失败必须显式报错，不要静默回退手机工作区——那等于「建到了
@@ -264,7 +264,7 @@ extension GatewayApi on GatewayClient {
   }
 
   /// 目录浏览（file-list 帧，ws-files.ts:41；同 REST GET /roots/{id}/entries）。
-  /// [path] 根内相对路径，'' = 列根目录；[rootId] 空 = 首个授权根。
+  /// [path] 根内相对路径，'' = 列根目录；[rootId] 空 = 首个已登记根。
   /// 应答 kind=file-list，data{rootId,path,entries,nextCursor?}。
   /// 需要 files.read scope。
   Future<DshDirectoryPage> listDirectory({
@@ -281,7 +281,7 @@ extension GatewayApi on GatewayClient {
     return DshDirectoryPage.fromJson(r);
   }
 
-  /// 在授权根下建目录（directory-create 帧，files.write scope）。
+  /// 在已登记根下建目录（directory-create 帧，files.write scope）。
   /// [path] 是根内相对路径；已存在回 409 PATH_ALREADY_EXISTS（幂等，调用方忽略）。
   Future<void> createDirectory({String? rootId, required String path}) async {
     await request('directory-create', {
@@ -294,7 +294,7 @@ extension GatewayApi on GatewayClient {
   /// 文件改名 / 移动（`file-rename` 帧，能力位 `file-write-v1`，2026-11-28）。
   ///
   /// 帧参数 `{rootId?, from, to}`，**只收根内相对路径**；[rootId] 缺省时桥落
-  /// 首个授权根。与 REST `PATCH /roots/{rootId}/entries` 同一套 FileService，
+  /// 首个已登记根。与 REST `PATCH /roots/{rootId}/entries` 同一套 FileService，
   /// 应答 `file-renamed {rootId,from,to}`。需 `files.write` scope。
   Future<void> renameFile({
     String? rootId,

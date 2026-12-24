@@ -15,7 +15,7 @@ String get mobileWorkspaceTitle => L10n.tr('shell.s34');
 
 /// 找到或创建「手机会话」工作区：
 /// 1) 已知（本连接内缓存）直接用；2) workspaces 里 title 含「手机」的；
-/// 3) 在首个已知工作区的授权根下建 `.dsh-mobile` 目录（幂等）+ `workspace-create`
+/// 3) 在首个已知工作区的已登记根下建 `.dsh-mobile` 目录（幂等）+ `workspace-create`
 /// 帧登记，并把名字 PATCH 成「手机会话」。失败返回 null（回落到未分组，不阻断发送）。
 Future<String?> ensureMobileWorkspace(
   GatewayClient gateway,
@@ -29,7 +29,7 @@ Future<String?> ensureMobileWorkspace(
         return w.id;
       }
     }
-    // 没有手机工作区：在任一既有工作区的授权根下建目录（拿到 rootId）。
+    // 没有手机工作区：在任一既有工作区的已登记根下建目录（拿到 rootId）。
     String? rootId;
     for (final w in list) {
       if (w.rootId.isNotEmpty) {
@@ -37,7 +37,7 @@ Future<String?> ensureMobileWorkspace(
         break;
       }
     }
-    if (rootId == null) return null; // 无授权根可见，放弃（不阻断发送）
+    if (rootId == null) return null; // 无已登记根可见，放弃（不阻断发送）
     try {
       await gateway.createDirectory(rootId: rootId, path: mobileWorkspaceDir);
     } on RequestException catch (e) {

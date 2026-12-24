@@ -419,7 +419,7 @@ class _DsInlineMediaFromTextState extends State<DsInlineMediaFromText> {
         await gatewayResolvePath(widget.fetcher.gateway, ref.path);
         ok.add(ref);
       } on RequestException {
-        // 路径不在授权根 / 文件已删：不当媒体显示，正文照旧。
+        // 路径不在已登记根 / 文件已删：不当媒体显示，正文照旧。
       } catch (e) {
         DshLog.w('inline media probe failed: ${ref.path} $e');
       }

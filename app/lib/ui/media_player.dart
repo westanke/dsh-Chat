@@ -73,7 +73,7 @@ bool inlineVideoSupported(String operatingSystem, {required bool hasResolver}) {
 bool get inlineVideoEnabled =>
     inlineVideoSupported(Platform.operatingSystem, hasResolver: true);
 
-/// 默认解析器：绝对路径 → 授权根内相对路径 → content 端点 URL + Bearer 头。
+/// 默认解析器：绝对路径 → 已登记根内相对路径 → content 端点 URL + Bearer 头。
 MediaSourceResolver gatewayMediaSource(GatewayClient gateway) {
   return (ContentMediaRef ref) async {
     final token = gateway.token;

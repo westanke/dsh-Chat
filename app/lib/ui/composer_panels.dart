@@ -2,7 +2,7 @@
 // composer_widgets.dart 拆出，宪法 §7 单文件 ≤500 行）。同为 composer.dart 的 part。
 part of 'composer.dart';
 
-/// @ 文件引用面板（第六轮反馈 m03878）：输入 `@` 时浮层列出当前授权根的
+/// @ 文件引用面板（第六轮反馈 m03878）：输入 `@` 时浮层列出当前已登记根的
 /// 目录条目（多根合并），按查询片段过滤；目录可点继续下钻，文件点选回填
 /// `@label/path `。同样支持滚动 + 高亮。失败态显示错误行 + 点按重试（m04149）。
 class _AtFilePanel extends StatelessWidget {

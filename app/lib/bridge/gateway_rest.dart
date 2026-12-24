@@ -18,7 +18,7 @@ import 'client_brief.dart';
 import 'gateway.dart';
 
 /// REST POST /api/v1/chat/workspaces（登记工作区；chat.write scope）。
-/// [path] 是授权根内相对路径；目录必须已存在（createWorkspace lstat 校验），
+/// [path] 是已登记根内相对路径；目录必须已存在（createWorkspace lstat 校验），
 /// 幂等返回既有工作区。返回 workspaceId。
 /// REST PATCH /api/v1/chat/workspaces/{id}（改工作区名，chat.write scope）。
 /// 内核自定的 title 不合意时用来落成「手机会话」。
@@ -148,12 +148,29 @@ Future<void> gatewaySendMessage(
 
 /// REST GET /api/v1/roots/resolve?path=<绝对路径>（openapi.yaml:151-177，
 /// resolveAbsolutePath；files.read scope）：把 deliverables 事件里的服务器
-/// 绝对路径映射进授权根。应答 ResolvedPath{rootId, path(WirePath), kind,
-/// size, modifiedAt, contentType}；404=不在授权根（FILE_404）。
+/// 绝对路径映射进已登记的工作区根。应答 ResolvedPath{rootId, path(WirePath), kind,
+/// size, modifiedAt, contentType}。
+///
+/// 404 在响应体 `error.code` 里区分两种原因（HTTP 状态码都是 404）：
+/// `PATH_NOT_FOUND` = 根内文件不存在/已移走；`PATH_OUTSIDE_ROOTS` = 不在任何
+/// 已登记根内。3.0 起设备已无「授权目录」概念，不能把两者都译成授权问题。
+String? bridgeRestErrorCode(String body) {
+  try {
+    final j = jsonDecode(body);
+    if (j is! Map) return null;
+    final error = j['error'];
+    final code = error is Map ? error['code'] : null;
+    return code is String && code.isNotEmpty ? code : null;
+  } on FormatException {
+    return null;
+  }
+}
+
 Future<ResolvedFile> gatewayResolvePath(
   GatewayClient gateway,
-  String absolutePath,
-) async {
+  String absolutePath, {
+  http.Client? client,
+}) async {
   final token = gateway.token;
   if (token == null || token.isEmpty) {
     throw RequestException('NO_TOKEN', L10n.tr('bridge-net.s12'));
@@ -162,9 +179,9 @@ Future<ResolvedFile> gatewayResolvePath(
   final uri = Uri.parse(
     '$base/api/v1/roots/resolve?path=${Uri.encodeComponent(absolutePath)}',
   );
-  final client = http.Client();
+  final httpClient = client ?? http.Client();
   try {
-    final resp = await client
+    final resp = await httpClient
         .get(
           uri,
           headers: {
@@ -175,11 +192,22 @@ Future<ResolvedFile> gatewayResolvePath(
         )
         .timeout(const Duration(seconds: 30));
     if (resp.statusCode != 200) {
+      if (resp.statusCode == 404) {
+        final code = bridgeRestErrorCode(resp.body);
+        if (code == 'PATH_NOT_FOUND') {
+          throw RequestException('FILE_NOT_FOUND', L10n.tr('bridge-net.s207'));
+        }
+        if (code == 'PATH_OUTSIDE_ROOTS') {
+          throw RequestException(
+            'FILE_OUTSIDE_ROOTS',
+            L10n.tr('bridge-net.s208'),
+          );
+        }
+        throw RequestException('FILE_404', L10n.tr('bridge-net.s84'));
+      }
       throw RequestException(
-        resp.statusCode == 404 ? 'FILE_404' : 'HTTP_${resp.statusCode}',
-        resp.statusCode == 404
-            ? L10n.tr('bridge-net.s84')
-            : L10n.tr('bridge-net.s85', {'status': resp.statusCode}),
+        'HTTP_${resp.statusCode}',
+        L10n.tr('bridge-net.s85', {'status': resp.statusCode}),
       );
     }
     final j = jsonDecode(resp.body) as Map<String, dynamic>;
@@ -197,7 +225,7 @@ Future<ResolvedFile> gatewayResolvePath(
   } on TimeoutException {
     throw RequestException('TIMEOUT', L10n.tr('bridge-net.s87'));
   } finally {
-    client.close();
+    if (client == null) httpClient.close();
   }
 }
 
@@ -213,7 +241,7 @@ class ResolvedFile {
 
   final String rootId;
 
-  /// 授权根内相对路径（WirePath）——传回 content 端点用。
+  /// 已登记根内相对路径（WirePath）——传回 content 端点用。
   final String path;
   final int? size;
 
@@ -224,7 +252,7 @@ class ResolvedFile {
 }
 
 /// REST GET /api/v1/roots（listRoots，openapi.yaml:135-149，files.read
-/// scope）：本设备授权根清单。Root{id,label,createdAt}，绝对路径不下发。
+/// scope）：已登记的工作区根清单。Root{id,label,createdAt}，绝对路径不下发。
 /// @ 文件补全用：先拿根，再对各根列目录。
 Future<List<GatewayRoot>> gatewayListRoots(GatewayClient gateway) async {
   final token = gateway.token;

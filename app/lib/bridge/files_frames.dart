@@ -49,7 +49,7 @@ extension FileFrames on GatewayClient {
   /// 分块帧归集器（下载/上传块应答都走它，见 `files_transfer.dart`）。
   FileFrameRouter get fileFrames => fileFrameRouterFor(this);
 
-  /// 写授权根内相对路径（`ws-files.ts:72-300`）。
+  /// 写已登记根内相对路径（`ws-files.ts:72-300`）。
   ///
   /// [expectedSha256]：命中已有内容时幂等返回，内容不同则 412
   /// `SHA256_MISMATCH`；[createParents] 逐级创建父目录，已存在不报错

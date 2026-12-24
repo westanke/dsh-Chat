@@ -264,8 +264,8 @@ void main() {
     expect(find.text('mystery.scope'), findsNothing);
     // HTTP 明文警告出现。
     expect(find.textContaining('HTTP 明文连接'), findsOneWidget);
-    // 诚实说明授权前提，不摆无法生效的开关。
-    expect(find.textContaining('settings.write 授权'), findsOneWidget);
+    // 说明 3.0 后写入已放行，不摆无法生效的开关。
+    expect(find.textContaining('写入已放行'), findsOneWidget);
     expect(tester.takeException(), isNull);
     gw.dispose();
   });
@@ -276,7 +276,7 @@ void main() {
     await pump(tester);
     // 默认只展开「连接与设备」，工作区在别类里不构建 → 只有连接区一个空态。
     expect(find.text('未连接'), findsOneWidget);
-    expect(find.text('配对后此处显示设备与授权信息'), findsOneWidget);
+    expect(find.text('配对后此处显示设备与连接信息'), findsOneWidget);
     expect(find.text('My Bridge'), findsNothing);
     // 展开工作区后同样给诚实空态（不是假行）。
     await openCategory(tester, '工作区');

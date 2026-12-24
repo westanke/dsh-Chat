@@ -104,8 +104,10 @@ void main() {
   group('错误码 → 中文提示', () {
     test('已知文件错误码', () {
       const cases = <String, String>{
-        'FILE_404': '文件不在授权目录内',
-        'FORBIDDEN_SCOPE': '没有文件权限',
+        'FILE_404': '文件不存在或不在当前工作区',
+        'FILE_NOT_FOUND': '文件不存在或已被移走',
+        'FILE_OUTSIDE_ROOTS': '文件不在当前工作区范围内',
+        'FORBIDDEN_SCOPE': '当前连接不允许此操作',
         'PROTOCOL': '传输中断',
         'CANCELLED': '已取消',
         'PAYLOAD_TOO_LARGE': '文件超过单帧上限，请改用分块上传',

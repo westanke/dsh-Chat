@@ -12,7 +12,7 @@
 /// - create：幂等（已归属同一目录时 `created:false` 回既有工作区），但仍要求
 ///   **宿主绝对路径**；能力位 `workspace-manage-v1` + `chat.write`。
 /// - update：改名；工作区不可见 → 404 `WORKSPACE_NOT_FOUND`，名字空 → 400
-///   `WORKSPACE_TITLE_INVALID`，改名后落到授权根外 → 403 `WORKSPACE_OUTSIDE_ROOT`。
+///   `WORKSPACE_TITLE_INVALID`，改名后落到已登记根外 → 403 `WORKSPACE_OUTSIDE_ROOT`。
 /// - delete：只注销工作区，**不动磁盘目录**（与 REST 完全一致）。
 library;
 
