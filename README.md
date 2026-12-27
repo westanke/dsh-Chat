@@ -97,7 +97,7 @@
 | **iOS** | 原生桥已补齐 IANA 时区、私有目录、通知、TTS、分享、选图、打开文件；CI 已构建出未签名 IPA。**未在 iPhone 真机验证**；安装/更新走 App Store |
 | **HarmonyOS** | **Flutter-OH 版已真机验证**（API 26，HUAWEI Mate X6）：配对、聊天、会话、分享、TTS、选图、通知与点击回跳均通过；**比扬云虚拟网 v3.1.0 真机打通**：TUN fd 在 `:vpn` 独立进程，用本地 TCP 桥跨进程传 IP 包，连上拿到 IP 后自动跳回连接页选服务器，桥流量走 100.64 虚拟网。**iroh 隧道走 dart:ffi 进程内**。正式 release HAP 需 AGC 正式签名，本版提供 unsigned HAP |
 
-当前版本：`app/pubspec.yaml` 为 `3.2.2+83`（patch：`roots/resolve` 的 404 按 `error.code` 区分「文件不存在」与「超出工作区根」，清理 3.0 前授权目录过期文案；配合桥 ≥ 4.4.1）。
+当前版本：`app/pubspec.yaml` 为 `3.3.0+84`（minor：接入补齐矩阵 ①–⑦ —— 手机端 Git/GitHub PR 设置页与六项能力协议层；配合桥 ≥ 4.5.0）。
 
 DSH 最低版本：**`0.3.0-rc.1`**（本版与 bridge `3.0.0` 配套）。内核仍低于该版本的部署**建议使用上一版本（`v1.0.64`）**，不要升级到本版。协议与内核门槛的权威说明见 bridge 仓 README。
 
