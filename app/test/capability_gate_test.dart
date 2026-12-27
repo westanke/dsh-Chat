@@ -1,7 +1,7 @@
 /// 能力位门控的回归用例（bridge 缺口清单 §2）。
 ///
 /// 这些用例锁三件事：
-/// 1. [kCapabilityFeatures] 与 §2 的 22 位一一对应、每位恰好一次；
+/// 1. [kCapabilityFeatures] 与 §2 的 29 位一一对应、每位恰好一次；
 /// 2. [CapabilityGate.enabled] 的位 + 帧双检（位缺 = false；位在但帧没声明
 ///    也保守返回 false；事件型能力只看位）；
 /// 3. [CapabilityGate.missing] 与 [CapabilityGate.require] 的行为与文案。
@@ -32,11 +32,11 @@ List<String> _allFrames() => <String>[
 ];
 
 void main() {
-  test('kCapabilityFeatures：22 位各出现一次，且与 §2 清单完全一致', () {
+  test('kCapabilityFeatures：29 位各出现一次，且与 §2 清单完全一致', () {
     final bits = kCapabilityFeatures.map((f) => f.bit).toList();
 
-    expect(bits, hasLength(22));
-    expect(bits.toSet(), hasLength(22), reason: '同一能力位不许在表里重复');
+    expect(bits, hasLength(29));
+    expect(bits.toSet(), hasLength(29), reason: '同一能力位不许在表里重复');
     expect(bits.toSet(), kFrameAlreadyUsedCapabilities.toSet());
     expect(bits, kFrameAlreadyUsedCapabilities, reason: '表顺序应与清单顺序一致');
 
@@ -46,7 +46,7 @@ void main() {
     }
   });
 
-  test('enabled：位缺失为 false，位 + 帧齐备为 true（22 位全覆盖）', () {
+  test('enabled：位缺失为 false，位 + 帧齐备为 true（29 位全覆盖）', () {
     final allBits = kFrameAlreadyUsedCapabilities.toList();
     final allFrames = _allFrames();
     final all = _gwWith(capabilities: allBits, frames: allFrames);
@@ -120,7 +120,7 @@ void main() {
         .where((bit) => !present.contains(bit))
         .toList();
     expect(CapabilityGate.missing(gw), expected);
-    expect(CapabilityGate.missing(gw), hasLength(18));
+    expect(CapabilityGate.missing(gw), hasLength(25));
   });
 
   test('require：不支持时抛 NOT_SUPPORTED，消息带功能名与更新提示', () async {

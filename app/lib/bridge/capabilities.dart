@@ -144,9 +144,9 @@ class CapabilityBits {
   }
 }
 
-/// 缺口清单 §2 里那 22 个「帧已在用、只是没按位门控」的能力位。
+/// 客户端实发帧覆盖的 29 个能力位（22 个既有门控位 + 补齐矩阵 ①–⑦ 的 7 位）。
 ///
-/// 用途：自检/测试用 —— 这 22 位与客户端实发帧一一对应，
+/// 用途：自检/测试用 —— 这些位与客户端实发帧一一对应，
 /// 门控补齐后老桥上对应入口应当自动隐藏。
 const List<String> kFrameAlreadyUsedCapabilities = [
   DsCapabilities.sessionList,
@@ -171,6 +171,13 @@ const List<String> kFrameAlreadyUsedCapabilities = [
   DsCapabilities.devicePairing,
   DsCapabilities.interactionReplay,
   DsCapabilities.turnFailure,
+  DsCapabilities.git,
+  DsCapabilities.relayRoutes,
+  DsCapabilities.relayControl,
+  DsCapabilities.processDetail,
+  DsCapabilities.skillsManagement,
+  DsCapabilities.references,
+  DsCapabilities.channelsManagement,
 ];
 
 /// 设置页「能力位」展示元数据：客户端登记的**全部**能力位，一行一条。
@@ -282,4 +289,11 @@ final List<CapabilityMeta> kCapabilityMetas = <CapabilityMeta>[
   CapabilityMeta(DsCapabilities.mobileQueue, 'capability.mobileQueue', 'other', 'capability.desc.mobileQueue'),
   CapabilityMeta(DsCapabilities.mobileTimeline, 'capability.mobileTimeline', 'other', 'capability.desc.mobileTimeline'),
   CapabilityMeta(DsCapabilities.subagentHistory, 'capability.subagentHistory', 'other', 'capability.desc.subagentHistory'),
+  CapabilityMeta(DsCapabilities.git, 'capability.git', 'files', 'capability.desc.git'),
+  CapabilityMeta(DsCapabilities.relayRoutes, 'capability.relayRoutes', 'device', 'capability.desc.relayRoutes'),
+  CapabilityMeta(DsCapabilities.relayControl, 'capability.relayControl', 'device', 'capability.desc.relayControl'),
+  CapabilityMeta(DsCapabilities.processDetail, 'capability.processDetail', 'other', 'capability.desc.processDetail'),
+  CapabilityMeta(DsCapabilities.skillsManagement, 'capability.skillsManagement', 'model', 'capability.desc.skillsManagement'),
+  CapabilityMeta(DsCapabilities.references, 'capability.references', 'files', 'capability.desc.references'),
+  CapabilityMeta(DsCapabilities.channelsManagement, 'capability.channelsManagement', 'other', 'capability.desc.channelsManagement'),
 ];

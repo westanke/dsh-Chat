@@ -18,10 +18,10 @@ GatewayClient _gwWith(
       ..supportedFrames = frames;
 
 void main() {
-  test('kCapabilityMetas 全量 60 位、无重复、含 22 个已登记位', () {
-    expect(kCapabilityMetas, hasLength(60));
+  test('kCapabilityMetas 全量 67 位、无重复、含 29 个已登记位', () {
+    expect(kCapabilityMetas, hasLength(67));
     final bits = kCapabilityMetas.map((m) => m.bit).toList();
-    expect(bits.toSet(), hasLength(60), reason: '同一能力位不许展示两次');
+    expect(bits.toSet(), hasLength(67), reason: '同一能力位不许展示两次');
     expect(bits.toSet(), containsAll(kFrameAlreadyUsedCapabilities.toSet()));
     expect(
       kCapabilityMetas.where((m) => m.essential).map((m) => m.bit).toSet(),

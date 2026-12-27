@@ -39,7 +39,7 @@ class CapabilityFeature {
   final String? frame;
 }
 
-/// 22 个能力位的门控元数据。
+/// 29 个能力位的门控元数据。
 ///
 /// 每条都写明「不门控的后果」，便于 review 判断该不该隐藏入口。
 class CapabilityFeatures {
@@ -281,9 +281,47 @@ class CapabilityFeatures {
     entry: L10n.tr('bridge-core.s256'),
     frame: 'git-status',
   );
+
+  // ── 补齐矩阵 ②–⑦（LOCAL-02..07）──
+  static final CapabilityFeature relayRoutes = CapabilityFeature(
+    bit: DsCapabilities.relayRoutes,
+    feature: L10n.tr('capability.relayRoutes'),
+    entry: L10n.tr('capability.desc.relayRoutes'),
+    frame: 'relay-routes',
+  );
+  static final CapabilityFeature relayControl = CapabilityFeature(
+    bit: DsCapabilities.relayControl,
+    feature: L10n.tr('capability.relayControl'),
+    entry: L10n.tr('capability.desc.relayControl'),
+    frame: 'relay-diagnostics',
+  );
+  static final CapabilityFeature processDetail = CapabilityFeature(
+    bit: DsCapabilities.processDetail,
+    feature: L10n.tr('capability.processDetail'),
+    entry: L10n.tr('capability.desc.processDetail'),
+    frame: 'session-step',
+  );
+  static final CapabilityFeature skillsManagement = CapabilityFeature(
+    bit: DsCapabilities.skillsManagement,
+    feature: L10n.tr('capability.skillsManagement'),
+    entry: L10n.tr('capability.desc.skillsManagement'),
+    frame: 'action-card-act',
+  );
+  static final CapabilityFeature references = CapabilityFeature(
+    bit: DsCapabilities.references,
+    feature: L10n.tr('capability.references'),
+    entry: L10n.tr('capability.desc.references'),
+    frame: 'references',
+  );
+  static final CapabilityFeature channelsManagement = CapabilityFeature(
+    bit: DsCapabilities.channelsManagement,
+    feature: L10n.tr('capability.channelsManagement'),
+    entry: L10n.tr('capability.desc.channelsManagement'),
+    frame: 'channels',
+  );
 }
 
-/// 缺口清单 §2 的 22 个能力位（顺序与 [kFrameAlreadyUsedCapabilities] 一致）。
+/// 客户端实发帧涉及的 29 个能力位（顺序与 [kFrameAlreadyUsedCapabilities] 一致）。
 ///
 /// 表里每一位恰好出现一次；新增位先改 bridge `capabilities.ts` 与
 /// `capabilities.dart`，再往这里加一条。
@@ -306,11 +344,17 @@ final List<CapabilityFeature> kCapabilityFeatures = <CapabilityFeature>[
   CapabilityFeatures.speechTranscription,
   CapabilityFeatures.kernelEndpointCatalog,
   CapabilityFeatures.mobileGoalRead,
-  CapabilityFeatures.git,
   CapabilityFeatures.history,
   CapabilityFeatures.devicePairing,
   CapabilityFeatures.interactionReplay,
   CapabilityFeatures.turnFailure,
+  CapabilityFeatures.git,
+  CapabilityFeatures.relayRoutes,
+  CapabilityFeatures.relayControl,
+  CapabilityFeatures.processDetail,
+  CapabilityFeatures.skillsManagement,
+  CapabilityFeatures.references,
+  CapabilityFeatures.channelsManagement,
 ];
 
 /// 能力位门控入口（薄封装，UI 只依赖这几个静态方法）。
