@@ -99,7 +99,7 @@ Right: settings, with six collapsible sections (connection & devices / workspace
 | **iOS** | Native bridge covers IANA time zone, private directory, notifications, TTS, sharing, image picker and file opening. CI builds an unsigned IPA. **Not verified on an iPhone**; updates go through the App Store |
 | **HarmonyOS** | **Flutter-OH build verified on HarmonyOS hardware / API 26**: pairing, chat, sessions, sharing, TTS, picker and notifications (including tap-to-return) passed. **BeyondTunnel working in v3.1.0**: the TUN fd lives in the separate `:vpn` process, so a local TCP bridge forwards IP packets across processes; auto-returns to the connect page after obtaining an IP, bridge traffic over the 100.64 virtual network. Release distribution needs an AGC certificate/profile; this build ships an unsigned HAP |
 
-Current version: `app/pubspec.yaml` is `3.3.0+84`, tag `v3.3.0` (patch: `roots/resolve` 404 now distinguishes `PATH_NOT_FOUND` from `PATH_OUTSIDE_ROOTS` via `error.code`, removing stale pre-3.0 authorization wording; pairs with bridge ≥ 4.4.1).
+Current version: `app/pubspec.yaml` is `3.3.0+84`, tag `v3.3.0` (minor: matrix ①–⑦ — mobile Git/GitHub PR settings and six capability protocol layers; pairs with bridge ≥ 4.5.0).
 
 Minimum DSH kernel: **`0.3.0-rc.1`** (this release pairs with bridge `3.0.0`). Deployments on an older kernel should **use the previous release (`v1.0.64`)** instead of upgrading to this one. The bridge README is authoritative for protocol and kernel requirements.
 
