@@ -273,6 +273,14 @@ class CapabilityFeatures {
     feature: L10n.tr('bridge-core.s176'),
     entry: L10n.tr('bridge-core.s177'),
   );
+
+  /// 手机端 Git 仓库（LOCAL-01，能力位 git-v1）。
+  static final CapabilityFeature git = CapabilityFeature(
+    bit: DsCapabilities.git,
+    feature: L10n.tr('bridge-core.s255'),
+    entry: L10n.tr('bridge-core.s256'),
+    frame: 'git-status',
+  );
 }
 
 /// 缺口清单 §2 的 22 个能力位（顺序与 [kFrameAlreadyUsedCapabilities] 一致）。
@@ -298,6 +306,7 @@ final List<CapabilityFeature> kCapabilityFeatures = <CapabilityFeature>[
   CapabilityFeatures.speechTranscription,
   CapabilityFeatures.kernelEndpointCatalog,
   CapabilityFeatures.mobileGoalRead,
+  CapabilityFeatures.git,
   CapabilityFeatures.history,
   CapabilityFeatures.devicePairing,
   CapabilityFeatures.interactionReplay,

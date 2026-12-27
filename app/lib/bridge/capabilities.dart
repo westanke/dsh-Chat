@@ -88,6 +88,15 @@ class DsCapabilities {
   static const String kernelEndpointCatalog = 'kernel-endpoint-catalog-v1';
   // ── DS Bot ──
   static const String dsBot = 'ds-bot-v1';
+  // ── Git（LOCAL-01）──
+  static const String git = 'git-v1';
+  // ── 补齐矩阵 ②–⑦（LOCAL-02..07）──
+  static const String relayRoutes = 'relay-routes-v1';
+  static const String relayControl = 'relay-control-v1';
+  static const String processDetail = 'process-detail-v1';
+  static const String skillsManagement = 'skills-management-v1';
+  static const String references = 'references-v1';
+  static const String channelsManagement = 'channels-management-v1';
   static const String dsBotWrite = 'ds-bot-write-v1';
   /// 会话级「智能体团队动作」开关（team-mode-set 帧 + 内核 agentTeams/setEnabled）。
   /// 桥在内核没装 dsh-agent-team 时不发此位 → 入口隐藏，与「功能不存在」区分开。

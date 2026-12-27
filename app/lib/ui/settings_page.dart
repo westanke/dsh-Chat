@@ -37,6 +37,7 @@ import '../bridge/release_check.dart';
 import '../bridge/release_notes.dart';
 import '../bridge/workspace_manage.dart';
 import '../design/app_settings.dart';
+import '../bridge/git_frames.dart';
 import '../design/tokens.dart';
 import 'language_selector.dart';
 import 'legal_data_control.dart';
@@ -50,6 +51,7 @@ import 'notify_prefs.dart';
 part 'settings_bridge.dart';
 part 'settings_sections.dart';
 part 'settings_workspaces.dart';
+part 'settings_git.dart';
 part 'settings_diagnostics.dart';
 part 'settings_iroh.dart';
 part 'settings_legal.dart';
@@ -131,7 +133,10 @@ class _SettingsPageState extends State<SettingsPage> {
         icon: Icons.folder_outlined,
         title: L10n.tr('settings.s228'),
         summary: L10n.tr('settings.s229'),
-        children: [_WorkspacesSection(colors: c, gateway: widget.gateway)],
+        children: [
+          _WorkspacesSection(colors: c, gateway: widget.gateway),
+          _GitSection(colors: c, gateway: widget.gateway),
+        ],
       ),
       _Category(
         icon: Icons.palette_outlined,
