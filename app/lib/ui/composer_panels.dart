@@ -178,14 +178,37 @@ class _AtFilePanel extends StatelessWidget {
 /// 多根 @ 目录拉取合并（m04149）：此前只取第一个根，若它恰好是空目录
 /// （如 default-workspace）面板就永远为空。逐根拉取；多根时条目名加
 /// `label/` 前缀防撞，单根保持原名。
+///
+/// 逐根容错（issue 见 `调查报告/issue-@目录逐根容错-20261228.md`）：
+/// 任意一个授权根的磁盘目录已不存在时，桥对该根回 500 `INTERNAL_ERROR`；
+/// 若让异常冒出去，整个 @ 面板就进失败态，其余正常根（几百个条目）全部不可见。
+/// 因此单根失败只记日志并跳过，只有全部根都失败才向上抛。
+/// @ 目录逐根拉取注入点（只给单测用，生产走 gatewayListEntries）。
+typedef AtEntriesLoader = Future<List<GatewayEntry>> Function(
+  String rootId,
+  String dir,
+);
+
 Future<List<GatewayEntry>> fetchAtEntries(
   GatewayClient gw,
   List<GatewayRoot> roots,
   String dir,
-) async {
+  [AtEntriesLoader? listEntries]) async {
   var merged = const <GatewayEntry>[];
+  var ok = 0;
+  Object? firstError;
   for (final root in roots) {
-    final entries = await gatewayListEntries(gw, root.id, dir);
+    List<GatewayEntry> entries;
+    try {
+      entries = listEntries != null
+          ? await listEntries(root.id, dir)
+          : await gatewayListEntries(gw, root.id, dir);
+    } on RequestException catch (e) {
+      firstError ??= e;
+      debugPrint('[dsh-at] root "${root.label}" entries failed: ${e.code} ${e.message}');
+      continue;
+    }
+    ok++;
     if (roots.length > 1) {
       merged = [
         ...merged,
@@ -203,6 +226,7 @@ Future<List<GatewayEntry>> fetchAtEntries(
       merged = entries;
     }
   }
+  if (roots.isNotEmpty && ok == 0 && firstError != null) throw firstError;
   return merged;
 }
 

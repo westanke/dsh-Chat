@@ -349,6 +349,8 @@
 
 | 文件 | 覆盖 |
 |---|---|
+| `at_entries_test.dart` | @ 目录多根逐根容错（2026-12-28）：单根 500 时返回其余根条目、全部根失败才进失败态、单根保持原名无 `label/` 前缀 | ✅ 单测覆盖 |
+| `composer_slash_catalog_test.dart` | 斜杠面板跟随内核端点目录晚到（2026-12-28 鸿蒙 /skill 加载不出）：`/` 先打开时缓存无技能清单，`kernel-endpoints` 到达后清缓存重拉并出现 `skills/list` 技能行 | ✅ widget 覆盖 |
 | `composer_drafts_test.dart` | 按会话保存草稿（2026-11-25）：空草稿、null 键（新对话）与有 id 会话互不串台、切会话存取、图片随草稿整体覆盖不重复追加、发送成功清该会话草稿不影响其他会话、`clearAllDrafts` 全清 | ✅ 单测覆盖 |
 | `model_retry_test.dart` | 模型重试装配（2026-11-25）：`llm/retry` 生成 role=retry 消息并带明细（maxRetries/delayMs/failure）、`llm/retry-started` 标记已重试、同一 retryId 多次跳各成一条、轮结束未 started 标记已取消、行派生 `RetryRow` | ✅ 单测覆盖 |
 | `app_settings_test.dart` | `normalizeFontScale`（NaN/Inf/越界夹取）、`AppFontScaler` 与系统字号相乘、`AppSettings` 默认值与 `effectiveFontScale`、**通用设置四项 round-trip（官方 token 字符串存读、未知名回默认、setX notify）——2026-11-16** |

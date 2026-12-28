@@ -218,6 +218,20 @@ class ComposerState extends State<Composer> {
   void initState() {
     super.initState();
     _controller.addListener(_watchPaste);
+    _catalogGateway = widget.gateway;
+    _catalogGateway?.kernelCatalogListenable.addListener(_onKernelCatalogChanged);
+  }
+
+  GatewayClient? _catalogGateway;
+
+  void _onKernelCatalogChanged() {
+    if (!mounted) return;
+    if (parseSlashInput(_controller.text) == null) return;
+    // 内核端点目录是 hello 之后异步到达的（重连还会先清空）。面板在目录到达前
+    // 打开时会缓存一份「无技能」清单；目录一变就清缓存重拉，技能行才不会出现。
+    _palette = null;
+    _paletteSid = null;
+    _ensureCommands();
   }
 
   final _focus = FocusNode();
@@ -466,6 +480,7 @@ class ComposerState extends State<Composer> {
   @override
   void dispose() {
     _controller.removeListener(_watchPaste);
+    _catalogGateway?.kernelCatalogListenable.removeListener(_onKernelCatalogChanged);
     _controller.dispose();
     _focus.dispose();
     super.dispose();
@@ -483,6 +498,11 @@ class ComposerState extends State<Composer> {
   @override
   void didUpdateWidget(covariant Composer oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(_catalogGateway, widget.gateway)) {
+      _catalogGateway?.kernelCatalogListenable.removeListener(_onKernelCatalogChanged);
+      _catalogGateway = widget.gateway;
+      _catalogGateway?.kernelCatalogListenable.addListener(_onKernelCatalogChanged);
+    }
     final oldSid = oldWidget.sessionId;
     if (oldSid != widget.sessionId) {
       // null 也要存：新对话的草稿同样保留（chat-demo 的 null 键口径）。
