@@ -51,12 +51,14 @@ enum IrohRelayMode {
 
 /// 客户端能不能跑 iroh 隧道。
 ///
-/// 桌面端跑随包的 sidecar 可执行文件；Android 走 JNI、鸿蒙走 FFI（都在进程内）。
-/// iOS 沙箱既不允许 fork+exec 也没有随包 .so，仍然直接回落旧路径。
+/// 桌面端跑随包的 sidecar 可执行文件；Android 走 JNI、鸿蒙与 iOS 走 FFI（都在进程内）。
+/// iOS 的 `.a` 静态链接进 Runner.app，`DynamicLibrary.process()` 取符号；
+/// 若静态库未编入，则 `startIrohInProcessFfi` 返回 -1，自动回落地址表。
 bool irohPlatformSupported([TargetPlatform? platform]) {
   final p = platform ?? defaultTargetPlatform;
   return p == TargetPlatform.android ||
       p == TargetPlatform.ohos ||
+      p == TargetPlatform.iOS ||
       p == TargetPlatform.linux ||
       p == TargetPlatform.macOS ||
       p == TargetPlatform.windows;

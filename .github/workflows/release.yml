@@ -160,6 +160,14 @@ jobs:
           # git 依赖（video_player_ohos 的 gitcode fork）带 LFS 示例资源，跳过下载
           GIT_LFS_SKIP_SMUDGE: "1"
 
+      # iOS 沙箱不允许 fork+exec 自带可执行文件，iroh 隧道走 dart:ffi 进程内静态库。
+      # 编译 iroh-serve 的 aarch64-apple-ios 静态库并放到 app/ios/Runner/libiroh_serve.a，
+      # 由 Xcode Runner target 静态链接（产物不入库，CI 每次现编）。
+      - name: 编译 iOS iroh 静态库
+        run: |
+          rustup target add aarch64-apple-ios
+          bash scripts/build-iroh-ios.sh
+
       # 无签名构建（无证书）；Podfile 平台版本由 flutter 生成。
       # 首次会从 storage.googleapis.com 拉 ios/ios-release 引擎（约 226MB），
       # 并跑 pod install；GitHub runner 需要 CocoaPods（macos-15 镜像自带）。

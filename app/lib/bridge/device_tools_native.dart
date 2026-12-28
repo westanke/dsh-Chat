@@ -10,7 +10,7 @@
 ///   - `{type: 'result', invocationId, status: 'success'|'failure', result?, errorCode?, message?}`
 ///   - `{type: 'permission', module, permission}`
 ///
-/// **没有原生通道的平台（鸿蒙 / iOS 未接入 / 桌面）不许崩**：
+/// **没有原生通道的平台（鸿蒙 / 桌面）不许崩**：
 /// [MissingPluginException] 一律吞掉，`describe()` 回「无原生能力」。
 /// 业务编排在 `device_tools_binder.dart`，本文件只做通道 ↔ Dart 对象映射。
 library;
@@ -95,7 +95,7 @@ class DeviceNativeDescription {
     this.modules = const <String, DeviceNativeModule>{},
   });
 
-  /// 当前平台没有该原生通道（鸿蒙 / 未接入的 iOS / 桌面）。
+  /// 当前平台没有该原生通道（鸿蒙 / 桌面）。
   const DeviceNativeDescription.unsupported()
     : supported = false,
       platform = null,
@@ -277,8 +277,8 @@ class DeviceToolsNative implements DeviceToolsNativeChannel {
 
   Stream<DeviceNativeEvent>? _events;
 
-  /// 原生 device-tools 通道目前只在 Android / iOS 实现
-  /// （见 `app/android/.../DeviceToolsChannel.kt`；鸿蒙 / 桌面 / Web 未接入）。
+  /// 原生 device-tools 通道在 Android（`DeviceToolsChannel.kt`）与 iOS
+  ///（`DshDeviceToolsChannel.swift`）实现；鸿蒙 / 桌面 / Web 未接入。
   /// 这些平台上直接降级，不发起注定落空的 MethodChannel 调用——否则 ohos 每次
   /// 连接都会刷 `No registered handler for dshchat/device_tools`（真机实证）。
   /// 与 speech.dart 的 NativeSpeechRecorder.platformSupported 同一口径。

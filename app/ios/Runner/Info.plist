@@ -82,5 +82,17 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCalendarsUsageDescription</key>
+	<string>用于读取和创建系统日历日程。</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>用于读取和创建系统提醒事项。</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>用于获取本机近似或精确位置，并打开地图。</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>用于从相册选择图片发送给已连接的 DSH Bridge。</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>用于保存图片到相册。</string>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>用于读取本机音乐资料库并控制播放。</string>
 </dict>
 </plist>

@@ -79,7 +79,7 @@ void main() {
   });
 
   group('irohPlatformSupported', () {
-    test('桌面走 sidecar、Android 走 JNI、鸿蒙走 FFI；只有 iOS 没有路径', () {
+    test('桌面走 sidecar、Android 走 JNI、鸿蒙与 iOS 走 FFI', () {
       expect(irohPlatformSupported(TargetPlatform.android), isTrue);
       expect(irohPlatformSupported(TargetPlatform.linux), isTrue);
       expect(irohPlatformSupported(TargetPlatform.macOS), isTrue);
@@ -87,7 +87,8 @@ void main() {
       // 鸿蒙 2026-12-10 起进程内 FFI（`lib/bridge/iroh_ffi.dart`），沙箱不允许 exec
       // 所以它不是「sidecar 平台」，但也不算不支持。
       expect(irohPlatformSupported(TargetPlatform.ohos), isTrue);
-      expect(irohPlatformSupported(TargetPlatform.iOS), isFalse);
+      // iOS 2026-12-28 起静态链接 libiroh_serve.a，同一套 C ABI 进程内 FFI。
+      expect(irohPlatformSupported(TargetPlatform.iOS), isTrue);
     });
   });
 

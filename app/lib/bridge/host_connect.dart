@@ -121,7 +121,7 @@ Future<String?> _startIrohTunnel(
     return active.baseUrl;
   }
   await stopIrohTunnel();
-  // Android 走 App 进程内的 JNI（子进程拿不到 Android context，iroh 的网卡枚举会 panic）；
+  // Android 走 App 进程内 JNI、鸿蒙/iOS 走进程内 FFI（沙箱不允许 fork+exec 自带可执行文件）；
   // 桌面端仍用随包的 sidecar 可执行文件。
   final inProcess = irohInProcessSupported;
   final bin = inProcess ? '' : await DshPlatform.irohBinaryPath();

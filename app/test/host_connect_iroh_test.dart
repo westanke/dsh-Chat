@@ -17,13 +17,13 @@ void main() {
       expect(canAutoPairOverIroh('abc@1.2.3.4:4433', TargetPlatform.android), isTrue);
       expect(canAutoPairOverIroh('abc@1.2.3.4:4433', TargetPlatform.linux), isTrue);
       expect(canAutoPairOverIroh('abc@1.2.3.4:4433', TargetPlatform.ohos), isTrue);
+      expect(canAutoPairOverIroh('abc@1.2.3.4:4433', TargetPlatform.iOS), isTrue);
     });
 
-    test('空 ticket / 只有空白 / iOS 都不允许', () {
+    test('空 ticket / 只有空白不允许', () {
       expect(canAutoPairOverIroh(null, TargetPlatform.android), isFalse);
       expect(canAutoPairOverIroh('', TargetPlatform.android), isFalse);
       expect(canAutoPairOverIroh('   ', TargetPlatform.android), isFalse);
-      expect(canAutoPairOverIroh('abc@1.2.3.4:4433', TargetPlatform.iOS), isFalse);
     });
   });
 
