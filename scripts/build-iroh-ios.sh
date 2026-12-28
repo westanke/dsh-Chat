@@ -36,14 +36,14 @@ rustup target list --installed | grep -qx "$target_triple" ||
 [[ "$(uname -s)" == "Darwin" ]] || fail "iOS build requires macOS + Xcode (current: $(uname -s))"
 
 echo "==> Building $target_triple static library"
-(cd "$crate_dir" && cargo build --release --target "$target_triple" --lib)
+(cd "$crate_dir" && cargo rustc --release --lib --target "$target_triple" --crate-type staticlib)
 
 built="$crate_dir/target/$target_triple/release/libiroh_serve.a"
 [[ -f "$built" ]] || fail "build did not produce $built"
 
 nm_bin="${NM:-/usr/bin/nm}"
 if [[ -x "$nm_bin" ]]; then
-  "$nm_bin" -g "$built" 2>/dev/null | grep -q '_iroh_serve_start$' ||
+  "$nm_bin" -g "$built" 2>/dev/null | grep -qE '(_|^)iroh_serve_start$' ||
     fail "missing _iroh_serve_start in $built (check cfg in iroh-serve/src/ffi_bridge.rs)"
 fi
 
