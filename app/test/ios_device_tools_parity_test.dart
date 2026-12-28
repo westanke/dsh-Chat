@@ -106,6 +106,7 @@ void main() {
         repoRoot.uri.resolve('.github/workflows/release.yml'),
       ).readAsStringSync();
       expect(workflow, contains('bash scripts/build-iroh-ios.sh'));
+      expect(workflow, contains('IROH_CRATE_DIR='));
     });
   });
 }
