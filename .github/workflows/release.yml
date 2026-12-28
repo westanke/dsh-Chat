@@ -57,11 +57,25 @@ jobs:
           fi
           echo "APK_VERSION=$VER" >> "$GITHUB_ENV"
 
-      - run: flutter pub get
+      - name: Flutter pub get（含 gitcode 网络抖动重试）
         working-directory: app
         env:
           # git 依赖（video_player_ohos 的 gitcode fork）带 LFS 示例资源，跳过下载
           GIT_LFS_SKIP_SMUDGE: "1"
+          # macOS runner 到 gitcode.com 偶发 Connection reset（RPC failed / early EOF）
+          GIT_CONFIG_COUNT: "2"
+          GIT_CONFIG_KEY_0: "http.postBuffer"
+          GIT_CONFIG_VALUE_0: "524288000"
+          GIT_CONFIG_KEY_1: "http.lowSpeedLimit"
+          GIT_CONFIG_VALUE_1: "1000"
+        timeout-minutes: 15
+        run: |
+          for i in 1 2 3; do
+            if flutter pub get; then exit 0; fi
+            echo "::warning::flutter pub get 第 $i 次失败，重试（gitcode 网络抖动）"
+            sleep 5
+          done
+          exit 1
 
       - name: 配置发布签名（仓库 Secrets 注入，签名不一致修复 2026-11-15）
         env:
