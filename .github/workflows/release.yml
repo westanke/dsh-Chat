@@ -168,6 +168,8 @@ jobs:
           git clone --depth 1 https://github.com/westanke/dsh-remote-bridge.git "$RUNNER_TEMP/dsh-remote-bridge"
           rustup target add aarch64-apple-ios
           IROH_CRATE_DIR="$RUNNER_TEMP/dsh-remote-bridge/iroh-serve" bash scripts/build-iroh-ios.sh
+          # 诊断：确认 C ABI 符号真的进了静态库（macOS nm 应输出 _iroh_serve_start）
+          nm -g "$GITHUB_WORKSPACE/app/ios/Runner/libiroh_serve.a" | grep -E 'iroh_serve_start|iroh_serve_abi_version' || true
 
       # 无签名构建（无证书）；Podfile 平台版本由 flutter 生成。
       # 首次会从 storage.googleapis.com 拉 ios/ios-release 引擎（约 226MB），
