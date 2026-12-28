@@ -1,9 +1,10 @@
 # dsh-Chat
 
 <p align="center">
-  <strong>手机上的 DSH 聊天客户端 —— 一套 Flutter 代码，Android / iOS / 鸿蒙。</strong><br>
-  连上你自己的 <a href="https://github.com/westanke/dsh-remote-bridge">dsh-remote-bridge</a>，
-  对话、会话、工具调用都留在本机。
+  <strong>手机远程操控 DeepSeek Harness：看会话、继续聊、点审批、管文件，无需公网 IP。</strong><br>
+  原生客户端，Android / iOS / 鸿蒙一套 Flutter 代码；连上你自己的
+  <a href="https://github.com/westanke/dsh-remote-bridge">dsh-remote-bridge</a>，
+  对话、会话、文件都留在本机。
 </p>
 
 <p align="center">
@@ -24,9 +25,9 @@
      alt="CI" src="https://github.com/westanke/dsh-Chat/actions/workflows/ci.yml/badge.svg"></a>
 </p>
 
-`dsh-Chat` 是 [`dsh-remote-bridge`](https://github.com/westanke/dsh-remote-bridge) 的 Flutter 客户端：
-通过 REST `/api/v1` 取会话与历史，通过 WS `/ws/mobile`（子协议 `dsh-mobile-v1`，`hello.protocol=3`）
-接收流式增量。本仓**只消费协议**，不改协议；协议的事实来源在 bridge 仓的 `docs/api/`。
+`dsh-Chat` 是 [`dsh-remote-bridge`](https://github.com/westanke/dsh-remote-bridge) 的手机客户端：
+同网段直连、出门走中继或隧道，不用公网 IP，也不用开路由器端口；看会话、接着聊、点审批、管文件，
+流式输出与工具调用实时同步。实现上通过 REST `/api/v1` 取会话与历史、WS `/ws/mobile`（子协议 `dsh-mobile-v1`，`hello.protocol=3`）接收流式增量；本仓**只消费协议**，协议事实来源在 bridge 仓的 `docs/api/`。
 
 **它适合谁**：把 DSH 当主力工具、又不想被“必须坐在电脑前”绑住的人。手机只负责显示和输入，
 会话、工作区与文件都留在你自己的机器上；bridge 默认只监听回环地址，不会因为装了客户端就暴露机器。

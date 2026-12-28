@@ -1,9 +1,10 @@
 # dsh-Chat
 
 <p align="center">
-  <strong>The DSH chat client on your phone — one Flutter codebase for Android, iOS and HarmonyOS.</strong><br>
-  Connect to your own <a href="https://github.com/westanke/dsh-remote-bridge">dsh-remote-bridge</a>;
-  chats, sessions and tool calls stay on your machine.
+  <strong>Control DeepSeek Harness from your phone: follow sessions, keep chatting, tap approvals and manage files — no public IP needed.</strong><br>
+  Native client in one Flutter codebase for Android, iOS and HarmonyOS; connect to your own
+  <a href="https://github.com/westanke/dsh-remote-bridge">dsh-remote-bridge</a>,
+  with chats, sessions and files staying on your machine.
 </p>
 
 <p align="center">
@@ -24,8 +25,10 @@
      alt="CI" src="https://github.com/westanke/dsh-Chat/actions/workflows/ci.yml/badge.svg"></a>
 </p>
 
-`dsh-Chat` is the Flutter client for [`dsh-remote-bridge`](https://github.com/westanke/dsh-remote-bridge).
-It reads sessions and history over REST `/api/v1` and receives streaming deltas over WS `/ws/mobile`
+`dsh-Chat` is the phone client for [`dsh-remote-bridge`](https://github.com/westanke/dsh-remote-bridge).
+Connect directly on the same network, or over a relay / tunnel when away — no public IP or port forwarding.
+Follow sessions, keep chatting, tap approvals and manage files, with streaming output and tool calls in real time.
+Under the hood it reads sessions and history over REST `/api/v1` and receives streaming deltas over WS `/ws/mobile`
 (subprotocol `dsh-mobile-v1`, `hello.protocol=3`). This repository only consumes the protocol; the
 source of truth lives in the bridge repository's `docs/api/`.
 
