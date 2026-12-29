@@ -296,10 +296,11 @@ final class DshDeviceToolsCore {
     let onTimeout = { [weak invocation] in
       invocation?.fail(DshDeviceToolErrorCode.timeout, "工具执行超时（\(timeoutMs)ms）")
     }
-    timeouts[invocationId] = onTimeout
+    let cancelTimeout: () -> Void = { _ = onTimeout }
+    timeouts[invocationId] = cancelTimeout
     lock.unlock()
 
-    scheduleTimeout(onTimeout, timeoutMs)
+    scheduleTimeout(cancelTimeout, timeoutMs)
     return nil
   }
 

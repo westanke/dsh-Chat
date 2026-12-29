@@ -4,6 +4,13 @@ import UIKit
 import EventKit
 import CoreLocation
 import Photos
+import MediaPlayer
+
+/// 原生工具执行错误（跨文件共享，供 Support 构造）。
+struct DshDeviceToolError: Error {
+  let code: String
+  let message: String
+}
 
 /// `dshchat/device_tools` 的 iOS 原生实现，对接 Android `DeviceToolsChannel.kt`。
 /// 结果与权限事件由 `DshDeviceToolsCore` 统一投递，异常一律转为 failure 事件，不向通道外抛。
@@ -20,7 +27,7 @@ final class DshDeviceToolsChannel: NSObject,
   private var methodChannel: FlutterMethodChannel?
   private var eventChannel: FlutterEventChannel?
   private var photoPicker: PhotoPicker?
-    private var locationContinuation: CheckedContinuation<[String: Any], Error>?
+    private var locationCompletion: ((Result<[String: Any], DshDeviceToolError>) -> Void)?
   private var locationDenied = false
 
   static func register(with registry: FlutterPluginRegistry) {
@@ -69,7 +76,7 @@ final class DshDeviceToolsChannel: NSObject,
 
   // MARK: - MethodChannel
 
-  private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
     case "describe":
       result(core.describe())
@@ -250,22 +257,23 @@ final class DshDeviceToolsChannel: NSObject,
     queue.async { [weak self] in
       guard let self = self, !invocation.isFinished else { return }
       do {
-        let payload = try self.perform(tool: tool, args: invocation.args, invocation: invocation)
-        guard !invocation.isCancelled else { return }
-        DispatchQueue.main.async { invocation.succeed(payload) }
-      } catch let error as ToolError {
-        guard !invocation.isCancelled else { return }
+        try self.perform(tool: tool, args: invocation.args, invocation: invocation) { result in
+          guard !invocation.isFinished else { return }
+          switch result {
+          case .success(let payload):
+            DispatchQueue.main.async { invocation.succeed(payload) }
+          case .failure(let error):
+            DispatchQueue.main.async { invocation.fail(error.code, error.message) }
+          }
+        }
+      } catch let error as DshDeviceToolError {
+        guard !invocation.isFinished else { return }
         DispatchQueue.main.async { invocation.fail(error.code, error.message) }
       } catch {
-        guard !invocation.isCancelled else { return }
+        guard !invocation.isFinished else { return }
         DispatchQueue.main.async { invocation.fail(DshDeviceToolErrorCode.internalError, error.localizedDescription) }
       }
     }
-  }
-
-  private struct ToolError: Error {
-    let code: String
-    let message: String
   }
 
   private func requirePermission(_ module: String) throws {
@@ -273,53 +281,58 @@ final class DshDeviceToolsChannel: NSObject,
     guard let modules = description["modules"] as? [String: Any],
           let row = modules[module] as? [String: Any],
           row["available"] as? Bool == true else {
-      throw ToolError(code: DshDeviceToolErrorCode.unavailable, message: "\(module) 模块不可用")
+      throw DshDeviceToolError(code: DshDeviceToolErrorCode.unavailable, message: "\(module) 模块不可用")
     }
     guard let permission = row["permission"] as? String,
           permission == "granted" || permission == "authorized" || permission == "allowed" else {
-      throw ToolError(code: DshDeviceToolErrorCode.permissionDenied, message: "\(module) 权限未授予")
+      throw DshDeviceToolError(code: DshDeviceToolErrorCode.permissionDenied, message: "\(module) 权限未授予")
     }
   }
 
-  private func perform(tool: String, args: [String: Any], invocation: DshDeviceToolInvocation) throws -> [String: Any] {
+  private func perform(
+    tool: String,
+    args: [String: Any],
+    invocation: DshDeviceToolInvocation,
+    completion: @escaping (Result<[String: Any], DshDeviceToolError>) -> Void
+  ) throws {
     switch tool {
     case "calendar.create", "calendar.busy":
       try requirePermission("calendar")
-      return try performCalendar(tool: tool, args: args, store: eventStore)
+      completion(.success(try performCalendar(tool: tool, args: args, store: eventStore)))
     case "reminders.create", "reminders.list":
       try requirePermission("reminders")
-      return try performReminders(tool: tool, args: args, store: eventStore)
+      completion(.success(try performReminders(tool: tool, args: args, store: eventStore)))
     case "location.current", "location.precise":
       try requirePermission("location")
-      return try performLocation(precise: tool == "location.precise")
+      performLocation(precise: tool == "location.precise", completion: completion)
     case "photos.select":
       try requirePermission("photos")
-      return try performPhotoSelect(invocation: invocation)
+      try performPhotoSelect(invocation: invocation) { completion(.success([:])) }
     case "music.state":
       try requirePermission("music")
-      return DshDeviceToolsSupport.musicState()
+      completion(.success(DshDeviceToolsSupport.musicState()))
     case "music.play", "music.pause", "music.seek",
          "music.library", "music.search", "music.catalog-search", "music.play-library":
-      throw ToolError(code: DshDeviceToolErrorCode.unavailable, message: "iOS 不支持该音乐工具")
+      throw DshDeviceToolError(code: DshDeviceToolErrorCode.unavailable, message: "iOS 不支持该音乐工具")
     case "health.daily-summary":
-      throw ToolError(code: DshDeviceToolErrorCode.unavailable, message: "iOS 未接入健康共享")
+      throw DshDeviceToolError(code: DshDeviceToolErrorCode.unavailable, message: "iOS 未接入健康共享")
     case "alarms.open-create", "alarms.create", "alarms.list", "alarms.cancel":
-      throw ToolError(code: DshDeviceToolErrorCode.unavailable, message: "iOS 不支持系统闹钟写入")
+      throw DshDeviceToolError(code: DshDeviceToolErrorCode.unavailable, message: "iOS 不支持系统闹钟写入")
     case "maps.open":
       guard let latitude = args["latitude"] as? Double,
             let longitude = args["longitude"] as? Double else {
-        throw ToolError(code: DshDeviceToolErrorCode.badArguments, message: "latitude/longitude 缺失")
+        throw DshDeviceToolError(code: DshDeviceToolErrorCode.badArguments, message: "latitude/longitude 缺失")
       }
       try DshDeviceToolsSupport.openMaps(
         latitude: latitude, longitude: longitude,
         name: args["name"] as? String, mode: args["mode"] as? String
       )
-      return ["ready": true]
+      completion(.success(["ready": true]))
     case "maps.search", "maps.geocode", "maps.reverse-geocode", "maps.directions",
          "maps.markers.create", "maps.markers.list", "maps.markers.update", "maps.markers.delete":
-      throw ToolError(code: DshDeviceToolErrorCode.unavailable, message: "iOS 不支持该地图工具")
+      throw DshDeviceToolError(code: DshDeviceToolErrorCode.unavailable, message: "iOS 不支持该地图工具")
     default:
-      throw ToolError(code: DshDeviceToolErrorCode.unsupported, message: "未知设备工具：\(tool)")
+      throw DshDeviceToolError(code: DshDeviceToolErrorCode.unsupported, message: "未知设备工具：\(tool)")
     }
   }
 
@@ -329,12 +342,12 @@ final class DshDeviceToolsChannel: NSObject,
     let timeZone = (args["timeZone"] as? String).flatMap { TimeZone(identifier: $0) } ?? TimeZone.current
     if tool == "calendar.create" {
       guard let title = args["title"] as? String, !title.isEmpty else {
-        throw ToolError(code: DshDeviceToolErrorCode.badArguments, message: "title 缺失")
+        throw DshDeviceToolError(code: DshDeviceToolErrorCode.badArguments, message: "title 缺失")
       }
       let start = try DshDeviceToolsJSON.date(args["start"], field: "start")
       let end = try DshDeviceToolsJSON.date(args["end"], field: "end")
       guard end > start else {
-        throw ToolError(code: DshDeviceToolErrorCode.badArguments, message: "end 必须晚于 start")
+        throw DshDeviceToolError(code: DshDeviceToolErrorCode.badArguments, message: "end 必须晚于 start")
       }
       let operationId = try DshDeviceToolsJSON.requiredString(args["operationId"], field: "operationId")
       let allDay = args["allDay"] as? Bool ?? false
@@ -350,7 +363,7 @@ final class DshDeviceToolsChannel: NSObject,
       do {
         try store.save(event, span: .thisEvent)
       } catch {
-        throw ToolError(code: DshDeviceToolErrorCode.internalError, message: error.localizedDescription)
+        throw DshDeviceToolError(code: DshDeviceToolErrorCode.internalError, message: error.localizedDescription)
       }
       return [
         "id": event.eventIdentifier ?? "",
@@ -366,7 +379,7 @@ final class DshDeviceToolsChannel: NSObject,
     let start = try DshDeviceToolsJSON.date(args["start"], field: "start")
     let end = try DshDeviceToolsJSON.date(args["end"], field: "end")
     guard end > start, end.timeIntervalSince(start) <= 8 * 86400 else {
-      throw ToolError(code: DshDeviceToolErrorCode.badArguments, message: "start/end 区间非法")
+      throw DshDeviceToolError(code: DshDeviceToolErrorCode.badArguments, message: "start/end 区间非法")
     }
     let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
     let events = store.events(matching: predicate).map { event -> [String: Any] in
@@ -385,7 +398,7 @@ final class DshDeviceToolsChannel: NSObject,
     let timeZone = (args["timeZone"] as? String).flatMap { TimeZone(identifier: $0) } ?? TimeZone.current
     if tool == "reminders.create" {
       guard let title = args["title"] as? String, !title.isEmpty else {
-        throw ToolError(code: DshDeviceToolErrorCode.badArguments, message: "title 缺失")
+        throw DshDeviceToolError(code: DshDeviceToolErrorCode.badArguments, message: "title 缺失")
       }
       let operationId = try DshDeviceToolsJSON.requiredString(args["operationId"], field: "operationId")
       let reminder = EKReminder(eventStore: store)
@@ -399,9 +412,9 @@ final class DshDeviceToolsChannel: NSObject,
         )
       }
       do {
-        try store.save(reminder, committing: true)
+        try store.save(reminder, commit: true)
       } catch {
-        throw ToolError(code: DshDeviceToolErrorCode.internalError, message: error.localizedDescription)
+        throw DshDeviceToolError(code: DshDeviceToolErrorCode.internalError, message: error.localizedDescription)
       }
       return [
         "id": reminder.calendarItemIdentifier,
@@ -417,7 +430,7 @@ final class DshDeviceToolsChannel: NSObject,
     let start = try DshDeviceToolsJSON.date(args["start"], field: "start")
     let end = try DshDeviceToolsJSON.date(args["end"], field: "end")
     guard end > start, end.timeIntervalSince(start) <= 8 * 86400 else {
-      throw ToolError(code: DshDeviceToolErrorCode.badArguments, message: "start/end 区间非法")
+      throw DshDeviceToolError(code: DshDeviceToolErrorCode.badArguments, message: "start/end 区间非法")
     }
     let predicate = store.predicateForReminders(in: nil)
     let items = try fetchRemindersSync(store: store, predicate: predicate)
@@ -442,7 +455,7 @@ final class DshDeviceToolsChannel: NSObject,
       sem.signal()
     }
     if sem.wait(timeout: .now() + 20) == .timedOut {
-      throw ToolError(code: DshDeviceToolErrorCode.unavailable, message: "提醒查询超时")
+      throw DshDeviceToolError(code: DshDeviceToolErrorCode.unavailable, message: "提醒查询超时")
     }
     if let error = resultError { throw error }
     return resultItems
@@ -450,24 +463,22 @@ final class DshDeviceToolsChannel: NSObject,
 
   // MARK: - 定位
 
-  private func performLocation(precise: Bool) throws -> [String: Any] {
-    return try withCheckedThrowingContinuation { (continuation: CheckedContinuation<[String: Any], Error>) in
-      DispatchQueue.main.async { [weak self] in
-        guard let self = self else {
-          continuation.resume(throwing: ToolError(code: DshDeviceToolErrorCode.unavailable, message: "通道已释放"))
-          return
-        }
-        self.locationContinuation = continuation
-        self.locationDenied = precise
-        self.locationManager.desiredAccuracy = precise ? kCLLocationAccuracyBest : kCLLocationAccuracyKilometer
-        self.locationManager.requestLocation()
+  private func performLocation(precise: Bool, completion: @escaping (Result<[String: Any], DshDeviceToolError>) -> Void) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self else {
+        completion(.failure(DshDeviceToolError(code: DshDeviceToolErrorCode.unavailable, message: "通道已释放")))
+        return
       }
-    } as [String: Any]
+      self.locationCompletion = completion
+      self.locationDenied = precise
+      self.locationManager.desiredAccuracy = precise ? kCLLocationAccuracyBest : kCLLocationAccuracyKilometer
+      self.locationManager.requestLocation()
+    }
   }
 
   func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-    guard let location = locations.last, let continuation = locationContinuation else { return }
-    locationContinuation = nil
+    guard let location = locations.last, let completion = locationCompletion else { return }
+    locationCompletion = nil
     let precise = locationDenied
     let lat = precise ? location.coordinate.latitude : (location.coordinate.latitude * 1000).rounded() / 1000
     let lon = precise ? location.coordinate.longitude : (location.coordinate.longitude * 1000).rounded() / 1000
@@ -487,18 +498,18 @@ final class DshDeviceToolsChannel: NSObject,
             .compactMap { $0 }.joined(separator: ", ")
           result["address"] = address
         }
-        DispatchQueue.main.async { continuation.resume(returning: result) }
+        DispatchQueue.main.async { completion(.success(result)) }
       }
     } else {
-      DispatchQueue.main.async { continuation.resume(returning: payload) }
+      DispatchQueue.main.async { completion(.success(payload)) }
     }
   }
 
   func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-    guard let continuation = locationContinuation else { return }
-    locationContinuation = nil
+    guard let completion = locationCompletion else { return }
+    locationCompletion = nil
     DispatchQueue.main.async {
-      continuation.resume(throwing: ToolError(code: DshDeviceToolErrorCode.unavailable, message: error.localizedDescription))
+      completion(.failure(DshDeviceToolError(code: DshDeviceToolErrorCode.unavailable, message: error.localizedDescription)))
     }
   }
 
@@ -515,32 +526,24 @@ final class DshDeviceToolsChannel: NSObject,
 
   // MARK: - 相册选图
 
-  private func performPhotoSelect(invocation: DshDeviceToolInvocation) throws -> [String: Any] {
-    guard Thread.isMainThread else {
-      return try withCheckedThrowingContinuation { continuation in
-        DispatchQueue.main.async { [weak self] in
-          do {
-            continuation.resume(returning: try self?.performPhotoSelect(invocation: invocation) ?? [:])
-          } catch {
-            continuation.resume(throwing: error)
-          }
+  private func performPhotoSelect(invocation: DshDeviceToolInvocation, completion: @escaping () -> Void) throws {
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self else { return }
+      self.dismissPicker()
+      let picker = DshDeviceToolsSupport.pickPhoto(
+        presenter: UIApplication.shared.topViewController
+      ) { [weak invocation] result in
+        guard let invocation = invocation, !invocation.isFinished else { return }
+        switch result {
+        case .success(let payload): invocation.succeed(payload)
+        case .failure(let code):
+          let message = code == DshDeviceToolErrorCode.cancelled ? "用户取消选图" : code
+          invocation.fail(code, message)
         }
-      } as [String: Any]
-    }
-    dismissPicker()
-    let picker = DshDeviceToolsSupport.pickPhoto(
-      presenter: UIApplication.shared.topViewController
-    ) { [weak invocation] result in
-      guard let invocation = invocation, !invocation.isFinished else { return }
-      switch result {
-      case .success(let payload): invocation.succeed(payload)
-      case .failure(let code):
-        let message = code == DshDeviceToolErrorCode.cancelled ? "用户取消选图" : code
-        invocation.fail(code, message)
       }
+      self.photoPicker = picker
+      completion()
     }
-    photoPicker = picker
-    return [:]
   }
 
   private func dismissPicker() {
@@ -561,14 +564,14 @@ private enum DshDeviceToolsJSON {
 
   static func date(_ raw: Any?, field: String) throws -> Date {
     guard let date = parseDate(raw) else {
-      throw DshDeviceToolsChannel.ToolError(code: DshDeviceToolErrorCode.badArguments, message: "\(field) 缺失或格式不对")
+      throw DshDeviceToolError(code: DshDeviceToolErrorCode.badArguments, message: "\(field) 缺失或格式不对")
     }
     return date
   }
 
   static func requiredString(_ raw: Any?, field: String) throws -> String {
     guard let value = raw as? String, !value.isEmpty else {
-      throw DshDeviceToolsChannel.ToolError(code: DshDeviceToolErrorCode.badArguments, message: "\(field) 缺失")
+      throw DshDeviceToolError(code: DshDeviceToolErrorCode.badArguments, message: "\(field) 缺失")
     }
     return value
   }

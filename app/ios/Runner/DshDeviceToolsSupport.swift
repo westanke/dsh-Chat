@@ -1,6 +1,9 @@
 import Foundation
 import UIKit
 import MediaPlayer
+import EventKit
+import CoreLocation
+import Photos
 
 /// 设备工具的一组 UIKit 实现：相册选图、音乐播放与地图跳转。
 /// 拆成独立文件，保持每个 Swift 文件 ≤ 500 行（工程 §7 纪律）。
@@ -11,14 +14,14 @@ enum DshDeviceToolsSupport {
   /// 按桥 `device-tool-validation.ts` 的契约压缩成单张 JPEG 结果。
   static func pickPhoto(
     presenter: UIViewController?,
-    completion: @escaping (Result<[String: Any], String>) -> Void
+    completion: @escaping (Result<[String: Any], DshDeviceToolError>) -> Void
   ) -> PhotoPicker {
     let picker = PhotoPicker(presenter: presenter, completion: completion)
     picker.start()
     return picker
   }
 
-  static func compressImage(_ image: UIImage) -> Result<[String: Any], String> {
+  static func compressImage(_ image: UIImage) -> Result<[String: Any], DshDeviceToolError> {
     var bitmap = image
     let longest = max(image.size.width, image.size.height)
     if longest > photoMaxSide {
@@ -35,7 +38,7 @@ enum DshDeviceToolsSupport {
       data = bitmap.jpegData(compressionQuality: quality) ?? Data()
     }
     guard data.count <= photoMaxBytes else {
-      return .failure("图片压缩后仍超过 64KB")
+      return .failure(DshDeviceToolError(code: DshDeviceToolErrorCode.unsupported, message: "图片压缩后仍超过 64KB"))
     }
     return .success([
       "images": [[
@@ -63,10 +66,10 @@ enum DshDeviceToolsSupport {
       ? "https://maps.apple.com/?ll=\(latitude),\(longitude)&q=\(query)"
       : "https://maps.apple.com/\(modePart)"
     guard let url = URL(string: urlString) else {
-      throw DshDeviceToolsChannel.ToolError(code: DshDeviceToolErrorCode.badArguments, message: "地图参数非法")
+      throw DshDeviceToolError(code: DshDeviceToolErrorCode.badArguments, message: "地图参数非法")
     }
     guard UIApplication.shared.canOpenURL(url) else {
-      throw DshDeviceToolsChannel.ToolError(code: DshDeviceToolErrorCode.unavailable, message: "无法打开地图")
+      throw DshDeviceToolError(code: DshDeviceToolErrorCode.unavailable, message: "无法打开地图")
     }
     UIApplication.shared.open(url, options: [:], completionHandler: nil)
   }
@@ -105,17 +108,17 @@ enum DshDeviceToolsSupport {
 
 final class PhotoPicker: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
   private let presenter: UIViewController?
-  private let completion: (Result<[String: Any], String>) -> Void
+  private let completion: (Result<[String: Any], DshDeviceToolError>) -> Void
   private var controller: UIImagePickerController?
 
-  init(presenter: UIViewController?, completion: @escaping (Result<[String: Any], String>) -> Void) {
+  init(presenter: UIViewController?, completion: @escaping (Result<[String: Any], DshDeviceToolError>) -> Void) {
     self.presenter = presenter
     self.completion = completion
   }
 
   func start() {
     guard UIImagePickerController.isSourceTypeAvailable(.photoLibrary) else {
-      completion(.failure("相册不可用"))
+      completion(.failure(DshDeviceToolError(code: DshDeviceToolErrorCode.unavailable, message: "相册不可用")))
       return
     }
     let picker = UIImagePickerController()
@@ -136,7 +139,7 @@ final class PhotoPicker: NSObject, UIImagePickerControllerDelegate, UINavigation
   ) {
     dismiss()
     guard let image = info[.originalImage] as? UIImage else {
-      completion(.failure("无法读取所选图片"))
+      completion(.failure(DshDeviceToolError(code: DshDeviceToolErrorCode.unsupported, message: "无法读取所选图片")))
       return
     }
     completion(DshDeviceToolsSupport.compressImage(image))
@@ -144,11 +147,11 @@ final class PhotoPicker: NSObject, UIImagePickerControllerDelegate, UINavigation
 
   func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
     dismiss()
-    completion(.failure(DshDeviceToolErrorCode.cancelled))
+    completion(.failure(DshDeviceToolError(code: DshDeviceToolErrorCode.cancelled, message: "用户取消选图")))
   }
 }
 
-private extension UIApplication {
+extension UIApplication {
   var topViewController: UIViewController? {
     connectedScenes
       .compactMap { $0 as? UIWindowScene }
