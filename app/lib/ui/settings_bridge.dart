@@ -93,6 +93,12 @@ class _BridgeVersionRowState extends State<_BridgeVersionRow> {
       _kernel != null &&
       kernelTooOldForBridge(kernel: _kernel!, bridge: _running!);
 
+  /// 内核 0.4.0+ 而桥仍钉死 `<0.4.0` —— 会被内核预检拒绝，桥根本起不来。
+  bool get _kernelTooNew =>
+      _running != null &&
+      _kernel != null &&
+      kernelTooNewForBridge(kernel: _kernel!, bridge: _running!);
+
   @override
   Widget build(BuildContext context) {
     final c = widget.colors;
@@ -133,6 +139,14 @@ class _BridgeVersionRowState extends State<_BridgeVersionRow> {
             text:
                 L10n.tr('settings.s230', {'kernel': _kernel!, 'bridge': running}) +
                 L10n.tr('settings.s231', {'fallback': lastBridgeForKernel02}),
+          ),
+        if (_kernelTooNew)
+          _WarningBanner(
+            colors: c,
+            title: L10n.tr('settings.s235'),
+            text:
+                L10n.tr('settings.s233', {'kernel': _kernel!, 'bridge': running}) +
+                L10n.tr('settings.s234', {'minBridge': firstBridgeSupportingKernel04}),
           ),
         Padding(
           padding: const EdgeInsets.symmetric(

@@ -1,7 +1,6 @@
 /// 模式（Agent 预设）选择面板（问题1：＋号面板里选模式）。
 ///
-/// 数据源：REST `GET /api/v1/chat/agent-presets`（chat.read scope，
-/// gateway_rest.dart:293-327）。桥端限制：预设只在**空白会话**可切
+/// 数据源：`agent-presets` 帧（`gateway_api.dart`）。桥端限制：预设只在**空白会话**可切
 /// （ws-chat/models-commands.ts 的 `selectAgentPreset` 对非 blank 会话抛
 /// 409 `AGENT_PRESET_LOCKED`）—— 所以：
 /// - 已有会话：面板只让切（失败由调用方提示「仅空白会话可切换」）。

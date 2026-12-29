@@ -916,6 +916,17 @@ DS Bot 的 Bot/群聊列表与聊天页对齐主聊天页的卡片语言，全�
 - Bot 气泡描边 = 身份色淡染（浅 30% / 深 42%）；无 color 回落 `borderL2`。
 - **用户消息不动**：仍走 `userBubble` / `userBubbleText` 右气泡，与机器人气泡左右+配色双区分。
 
+## 4.z 注入上下文折叠块（2026-12-29，全部复用既有 token，无新增色值/字号/间距）
+
+手机端显示 `user/message` 且 `data.source.kind != 'user'` 的注入上下文（runtime-context /
+skill-catalog / time-context 等），默认折叠成一行、点开看正文（`ui/context_message_item.dart`）：
+
+| 元素 | token |
+|---|---|
+| 折叠头（chevron + 「上下文 · <kind>」） | `Icons.expand_more/less` 14dp 染 `labelSecondary` + `DsTypography.small` 染 `labelSecondary`；行高 `DsSpacing.processRowHeight`、箭头-文字间距 `chipIconGap` |
+| 展开正文块 | `DsTypography.codeBlock` + `fontFamily: DsTypography.codeFamily` 染 `mdCodeBlockText`；底色 `mdCodeBlockBg`、圆角 `settingsCardRadius`、内边距 `codeBlockPad`、左右外距 `thinkHMargin` |
+| 超长正文 | `DsClampedText`，`maxHeight: ioSectionMaxHeight`，动作色 `brand`（卡片内不嵌滚动） |
+
 ## 5. 截图资产（ref/）
 - official-login-page.png 登录页（+86 152 1388 0002 / 验证码输入 / 发送验证码按钮）
 - official-welcome.png 欢迎引导页（开启对话主按钮）

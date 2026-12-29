@@ -12,7 +12,7 @@ import '../design/l10n.dart';
 
 /// 正文图片的磁盘缓存（对照 asulada/dsh-chat 的 `bridge/asset_cache.dart`）。
 ///
-/// 为什么要有它：手机看一次图要走两次桥（`roots/resolve` +
+/// 为什么要有它：手机看一次图要走两次桥（`root-resolve` 帧 +
 /// `roots/{id}/content`），长会话里同一张图划走再划回来、每次重进会话
 /// 都重下；桥还有「每对端 120 次/分钟」的限流，连投几十张图会直接 429。
 ///
@@ -22,7 +22,7 @@ import '../design/l10n.dart';
 ///
 /// 新鲜度（与参考实现一致）：
 /// - `freshFor`（默认 10 分钟）内：直接读盘，不问桥；
-/// - 过期：重走 `roots/resolve` 拿 `size/modifiedAt` 组弱 ETag，若与头里
+/// - 过期：重走 `root-resolve` 帧拿 `size/modifiedAt` 组弱 ETag，若与头里
 ///   etag 一致（宿主文件没动），用磁盘字节并刷新鲜期；否则重下；
 /// - 本地命中（同尺寸同 mtime）也顺手刷新鲜期 —— 桥的 ETag 与参考实现
 ///   `weakEtagOf` 同算法，这里直接复用。

@@ -35,12 +35,13 @@ class _FakeGateway extends GatewayClient {
     requests.add((type: type, payload: Map<String, dynamic>.from(payload)));
     final e = error;
     if (e != null) throw e;
-    // roots/resolve 的应答（rename/delete 都先归一再发帧）。
-    if (type == 'roots/resolve') {
+    // root-resolve 帧的应答（rename/delete 都先归一再发帧）。
+    if (type == 'root-resolve') {
       return <String, dynamic>{
         'rootId': 'root-9',
         'path': 'notes.md',
         'absolutePath': '/w/notes.md',
+        'kind': 'file',
       };
     }
     return <String, dynamic>{'ok': true};

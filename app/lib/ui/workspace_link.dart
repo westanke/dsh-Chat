@@ -75,7 +75,7 @@ String? _cleanLinkTarget(String raw) {
 ///
 /// 模型引用源码/文档时几乎总带位置：`src/iroh.tsx#L26`、`README.md#L235-L237`、
 /// `lib.rs#L197-L203`、编译器风格 `src/a.ts:12:5`。这些后缀**不是路径的一部分**，
-/// 直接丢给 `roots/resolve` 会被回 404（FILE_404），界面报「文件不在授权目录内」——
+/// 直接丢给 `root-resolve` 帧会被回 404（FILE_404），界面报「文件不在授权目录内」——
 /// 用户看到的就是「客户端不支持打开这样的文件格式」，而文件本身明明存在
 /// （鸿蒙真机 2026-12-19 反馈，截图标题正是带 `#L26` 的文件名）。
 ///
@@ -218,7 +218,7 @@ String? sessionCwdOf(ChatState state) {
   return null;
 }
 
-/// 正文图片的取字节器：绝对路径 → `roots/resolve` → `roots/{id}/content`。
+/// 正文图片的取字节器：绝对路径 → `root-resolve` 帧 → `roots/{id}/content`。
 ///
 /// 真机反馈 2026-12-03：`![](app/build/shots/x.png)` 这类工作区图片在手机上
 /// 原本是灰底裂图（手机看不到宿主机的文件）。桥本来就有这两条只读端点

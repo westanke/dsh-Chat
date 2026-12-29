@@ -1,8 +1,9 @@
 /// GatewayClient 的 REST 兜底通道（真机反馈 2026-11-04 第 7 项）。
 /// 拆出原因：宪法 §7 单文件 ≤500 行（gateway.dart 已超线）。
 ///
-/// 3.0 起工作区创建已改走 `workspace-create` 帧（见 workspace_manage.dart，
-/// 桥侧支持 rootId + 根内相对 path）；本文件不再含 POST /chat/workspaces。
+/// 3.0.x 起所有有帧等价物的 REST 均已删除：工作区写、agent-presets、
+/// select-agent-preset、plugin-inventory、questions、subagent-history、
+/// 大消息发送等一律走 `/ws/mobile` 帧；本文件只保留例外路径的纯读与分块帧发送。
 library;
 
 import 'dart:async';
@@ -17,73 +18,6 @@ import '../design/l10n.dart';
 import 'client_brief.dart';
 import 'gateway.dart';
 
-/// REST POST /api/v1/chat/workspaces（登记工作区；chat.write scope）。
-/// [path] 是已登记根内相对路径；目录必须已存在（createWorkspace lstat 校验），
-/// 幂等返回既有工作区。返回 workspaceId。
-/// REST PATCH /api/v1/chat/workspaces/{id}（改工作区名，chat.write scope）。
-/// 内核自定的 title 不合意时用来落成「手机会话」。
-Future<void> gatewayRenameWorkspace(
-  GatewayClient gateway,
-  String workspaceId,
-  String title,
-) async {
-  await _restJson(
-    gateway,
-    method: 'PATCH',
-    path: '/api/v1/chat/workspaces/${Uri.encodeComponent(workspaceId)}',
-    body: {'title': title},
-    fail: L10n.tr('bridge-net.s78'),
-    timeout: L10n.tr('bridge-net.s79'),
-    okCodes: const [200],
-  );
-}
-
-/// REST JSON 请求骨架：Bearer token + 超时 + 状态码校验。
-/// 返回解码后的 JSON 体（无 body/空 body 回空 Map）。
-///
-/// [body] 是 `Object?`：多数接口是扁平 `Map<String,String>`，大消息通道要塞
-/// `content` 数组（嵌套），所以不能定死成字符串 map。[timeoutDuration] 默认
-/// 30s，上传大图的那次调用给更长的时限。
-Future<Object?> _restJson(
-  GatewayClient gateway, {
-  required String method,
-  required String path,
-  required Object? body,
-  required String fail,
-  required String timeout,
-  List<int> okCodes = const [200, 201],
-  Duration timeoutDuration = const Duration(seconds: 30),
-}) async {
-  final token = gateway.token;
-  if (token == null || token.isEmpty) {
-    throw RequestException('NO_TOKEN', L10n.tr('bridge-net.s12'));
-  }
-  final base = gateway.baseUrl.replaceAll(RegExp(r'/+$'), '');
-  final uri = Uri.parse('$base$path');
-  final client = http.Client();
-  try {
-    final request = http.Request(method, uri)
-      ..headers['Authorization'] = 'Bearer $token'
-      ..headers['Content-Type'] = 'application/json'
-      ..body = jsonEncode(body);
-    final resp = await client
-        .send(request)
-        .then(http.Response.fromStream)
-        .timeout(timeoutDuration);
-    if (!okCodes.contains(resp.statusCode)) {
-      throw RequestException(
-        'HTTP_${resp.statusCode}',
-        '$fail（HTTP ${resp.statusCode}）',
-      );
-    }
-    if (resp.body.isEmpty) return const {};
-    return jsonDecode(resp.body);
-  } on TimeoutException {
-    throw RequestException('TIMEOUT', timeout);
-  } finally {
-    client.close();
-  }
-}
 
 /// REST 大消息通道上限（bridge routes/chat.ts `readJson(req, 12_000_000)`）：
 /// 整条消息 body 12 MB。多图叠加超过它服务端会 413，客户端先挡（见
@@ -146,12 +80,11 @@ Future<void> gatewaySendMessage(
   });
 }
 
-/// REST GET /api/v1/roots/resolve?path=<绝对路径>（openapi.yaml:151-177，
-/// resolveAbsolutePath；files.read scope）：把 deliverables 事件里的服务器
-/// 绝对路径映射进已登记的工作区根。应答 ResolvedPath{rootId, path(WirePath), kind,
-/// size, modifiedAt, contentType}。
+/// 从老桥 REST 错误响应体 `error.code` 取码（只服务 3.0 之前的老桥回退：
+/// 3.0.0 桥已删除 `GET /api/v1/roots` 与 `GET /api/v1/roots/resolve`，
+/// 新桥只走 `root-resolve` / `roots-list` 帧）。
 ///
-/// 404 在响应体 `error.code` 里区分两种原因（HTTP 状态码都是 404）：
+/// 旧 REST 的 404 在响应体 `error.code` 里区分两种原因（HTTP 状态码都是 404）：
 /// `PATH_NOT_FOUND` = 根内文件不存在/已移走；`PATH_OUTSIDE_ROOTS` = 不在任何
 /// 已登记根内。3.0 起设备已无「授权目录」概念，不能把两者都译成授权问题。
 String? bridgeRestErrorCode(String body) {
@@ -166,11 +99,74 @@ String? bridgeRestErrorCode(String body) {
   }
 }
 
+/// 老桥（<3.0）不认 `roots-list` / `root-resolve` 帧时回这两个码；
+/// 只有它们才回退已删除的 REST（新桥 3.0.0 起 REST 端点已不存在）。
+bool _rootFrameUnsupported(RequestException e) =>
+    e.code == 'UNKNOWN_TYPE' || e.code == 'NOT_IMPLEMENTED';
+
+/// `root-resolve` 帧的错误码 → 客户端统一错误码。
+///
+/// 帧错误形 `{kind:'error', data:{code, message, statusCode, requestType}}`：
+/// `PATH_NOT_FOUND`（404）→ `FILE_NOT_FOUND`；`PATH_OUTSIDE_ROOTS`（404）→
+/// `FILE_OUTSIDE_ROOTS`。其它错误码原样抛出，不擅改语义。
+RequestException mapRootResolveError(RequestException e) {
+  switch (e.code) {
+    case 'PATH_NOT_FOUND':
+      return RequestException('FILE_NOT_FOUND', L10n.tr('bridge-net.s207'));
+    case 'PATH_OUTSIDE_ROOTS':
+      return RequestException(
+        'FILE_OUTSIDE_ROOTS',
+        L10n.tr('bridge-net.s208'),
+      );
+    default:
+      return e;
+  }
+}
+
+/// `root-resolved` 帧 data → [ResolvedFile]；`kind` 非 `file` 抛 `NOT_FILE`
+/// （目录等不是可打开的字节文件）。形状：
+/// `{rootId, path, kind, size, modifiedAt, contentType}`（路径是根内相对路径）。
+ResolvedFile parseRootResolved(Map<String, dynamic> j) {
+  final kind = j['kind'];
+  if (kind != 'file') {
+    throw RequestException('NOT_FILE', L10n.tr('bridge-net.s86'));
+  }
+  return ResolvedFile(
+    rootId: (j['rootId'] ?? '') as String,
+    path: (j['path'] ?? '') as String,
+    size: (j['size'] as num?)?.toInt(),
+    modifiedAt: (j['modifiedAt'] as num?)?.toInt(),
+    contentType: j['contentType'] as String?,
+  );
+}
+
+/// 宿主绝对路径 → 已登记根内相对路径 + 元数据。
+///
+/// 3.0.x 起走 `/ws/mobile` 的 `root-resolve` 帧 → `root-resolved` 帧
+/// （bridge `docs/project/API.md`：`root-resolve` → `root-resolved`）；
+/// `GET /api/v1/roots/resolve` 已在 3.0.0 桥删除，仅在老桥回 `UNKNOWN_TYPE` /
+/// `NOT_IMPLEMENTED` 时降级 REST。
 Future<ResolvedFile> gatewayResolvePath(
   GatewayClient gateway,
-  String absolutePath, {
-  http.Client? client,
-}) async {
+  String absolutePath,
+) async {
+  try {
+    final r = await gateway.request('root-resolve', {'path': absolutePath});
+    return parseRootResolved(r);
+  } on RequestException catch (e) {
+    if (_rootFrameUnsupported(e)) {
+      return _gatewayResolvePathRest(gateway, absolutePath);
+    }
+    throw mapRootResolveError(e);
+  }
+}
+
+/// 老桥降级：REST GET /api/v1/roots/resolve?path=<绝对路径>
+/// （openapi.yaml:151-177，3.0.0 桥已删，只服务 3.0 之前的老桥）。
+Future<ResolvedFile> _gatewayResolvePathRest(
+  GatewayClient gateway,
+  String absolutePath,
+) async {
   final token = gateway.token;
   if (token == null || token.isEmpty) {
     throw RequestException('NO_TOKEN', L10n.tr('bridge-net.s12'));
@@ -179,7 +175,7 @@ Future<ResolvedFile> gatewayResolvePath(
   final uri = Uri.parse(
     '$base/api/v1/roots/resolve?path=${Uri.encodeComponent(absolutePath)}',
   );
-  final httpClient = client ?? http.Client();
+  final httpClient = http.Client();
   try {
     final resp = await httpClient
         .get(
@@ -211,21 +207,11 @@ Future<ResolvedFile> gatewayResolvePath(
       );
     }
     final j = jsonDecode(resp.body) as Map<String, dynamic>;
-    final kind = j['kind'];
-    if (kind != 'file') {
-      throw RequestException('NOT_FILE', L10n.tr('bridge-net.s86'));
-    }
-    return ResolvedFile(
-      rootId: (j['rootId'] ?? '') as String,
-      path: (j['path'] ?? '') as String,
-      size: j['size'] as int?,
-      modifiedAt: (j['modifiedAt'] as num?)?.toInt(),
-      contentType: j['contentType'] as String?,
-    );
+    return parseRootResolved(j);
   } on TimeoutException {
     throw RequestException('TIMEOUT', L10n.tr('bridge-net.s87'));
   } finally {
-    if (client == null) httpClient.close();
+    httpClient.close();
   }
 }
 
@@ -251,10 +237,37 @@ class ResolvedFile {
   final String? contentType;
 }
 
-/// REST GET /api/v1/roots（listRoots，openapi.yaml:135-149，files.read
-/// scope）：已登记的工作区根清单。Root{id,label,createdAt}，绝对路径不下发。
+/// 已登记的工作区根清单。3.0.x 起走 `/ws/mobile` 的 `roots-list` 帧
+/// （`{roots: [{id, label, createdAt}]}`，绝对路径不下发）；老桥回
+/// `UNKNOWN_TYPE` / `NOT_IMPLEMENTED` 时降级 REST `GET /api/v1/roots`。
 /// @ 文件补全用：先拿根，再对各根列目录。
 Future<List<GatewayRoot>> gatewayListRoots(GatewayClient gateway) async {
+  try {
+    final r = await gateway.request('roots-list', const <String, dynamic>{});
+    final items = r['roots'];
+    if (items is! List) {
+      throw RequestException('BAD_REPLY', L10n.tr('bridge-net.s88'));
+    }
+    return [
+      for (final it in items)
+        if (it is Map)
+          GatewayRoot(
+            id: (it['id'] ?? '') as String,
+            label: (it['label'] ?? '') as String,
+          ),
+    ];
+  } on RequestException catch (e) {
+    if (_rootFrameUnsupported(e)) {
+      return _gatewayListRootsRest(gateway);
+    }
+    rethrow;
+  }
+}
+
+/// 老桥降级：REST GET /api/v1/roots（3.0.0 桥已删，只服务老桥）。
+Future<List<GatewayRoot>> _gatewayListRootsRest(
+  GatewayClient gateway,
+) async {
   final token = gateway.token;
   if (token == null || token.isEmpty) {
     throw RequestException('NO_TOKEN', L10n.tr('bridge-net.s12'));
@@ -400,49 +413,6 @@ Future<List<int>> gatewayReadFileBytes(
   );
 }
 
-/// REST GET /api/v1/chat/agent-presets（listAgentPresets，openapi.yaml:458-474，
-/// chat.read scope）：Agent 预设清单（「代码工作视图」第三段用）。
-Future<List<GatewayAgentPreset>> gatewayAgentPresets(
-  GatewayClient gateway,
-) async {
-  final token = gateway.token;
-  if (token == null || token.isEmpty) {
-    throw RequestException('NO_TOKEN', L10n.tr('bridge-net.s12'));
-  }
-  final base = gateway.baseUrl.replaceAll(RegExp(r'/+$'), '');
-  final uri = Uri.parse('$base/api/v1/chat/agent-presets');
-  final client = http.Client();
-  try {
-    final resp = await client
-        .get(
-          uri,
-          headers: {
-            'Authorization': 'Bearer $token',
-            'Accept-Language': L10n.acceptLanguage,
-            ...await ClientBrief.headers(),
-          },
-        )
-        .timeout(const Duration(seconds: 30));
-    if (resp.statusCode != 200) {
-      throw RequestException(
-        'HTTP_${resp.statusCode}',
-        L10n.tr('bridge-net.s93'),
-      );
-    }
-    final j = jsonDecode(resp.body);
-    final items = j is Map ? j['items'] : null;
-    if (items is! List) return const [];
-    return [
-      for (final it in items)
-        if (it is Map)
-          GatewayAgentPreset.fromJson(Map<String, dynamic>.from(it)),
-    ];
-  } on TimeoutException {
-    throw RequestException('TIMEOUT', L10n.tr('bridge-net.s94'));
-  } finally {
-    client.close();
-  }
-}
 
 /// AgentPreset（openapi.yaml:2064）：required id/name/trust/isDefault/available，
 /// description 可选；trust 标记预设来源（'system' 内置 / 'user' 自定义）。
@@ -482,46 +452,4 @@ class GatewayAgentPreset {
     'isDefault': isDefault,
     'available': available,
   };
-}
-
-/// REST PUT /api/v1/chat/sessions/{sessionId}/agent-preset
-/// （selectSessionAgentPreset，openapi.yaml:1406-1435）：仅空白会话可切换，
-/// 桥端在首条消息后锁定预设（409 = 预设已锁，UI 提示「仅空白会话可切换」）。
-/// 返回桥端确认落库的 agentPreset id。
-Future<String?> gatewaySelectAgentPreset(
-  GatewayClient gateway,
-  String sessionId,
-  String presetId,
-) async {
-  final resp = await _restJson(
-    gateway,
-    method: 'PUT',
-    path:
-        '/api/v1/chat/sessions/${Uri.encodeComponent(sessionId)}/agent-preset',
-    body: {'agentPreset': presetId},
-    fail: L10n.tr('bridge-net.s95'),
-    timeout: L10n.tr('bridge-net.s96'),
-    okCodes: const [200],
-  );
-  final preset = resp is Map ? resp['agentPreset'] : null;
-  return preset is String ? preset : null;
-}
-
-/// 设置命名空间 REST 兜底已随 3.0.0 退役；读走 `settings-namespaces` 帧。
-///
-/// REST GET /api/v1/settings/plugins（`plugin-inventory-v1`，只读）。
-///
-/// 这是桥最早的插件清单面（`src/host/plugin-inventory.ts`）：只回
-/// 包名 / 版本 / 状态，没有 `installTarget`、`official` 这类目录信息。
-/// 用在**兜底**：桥没有 `plugin-catalog` 帧时，至少让用户看到装了哪些包。
-Future<Object?> gatewayPluginInventory(GatewayClient gateway) {
-  return _restJson(
-    gateway,
-    method: 'GET',
-    path: '/api/v1/settings/plugins',
-    body: null,
-    fail: L10n.tr('bridge-net.s203'),
-    timeout: L10n.tr('bridge-net.s204'),
-    okCodes: const [200],
-  );
 }

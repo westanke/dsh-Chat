@@ -103,8 +103,8 @@ class _WorkViewSheetState extends State<WorkViewContent> {
       if (!mounted) return;
       setState(() {
         _switching = false;
-        // 409 = AGENT_PRESET_LOCKED：会话非 blank 已锁定。
-        _switchError = e.code == 'HTTP_409'
+        // 409 = AGENT_PRESET_LOCKED：会话非 blank 已锁定（帧错误可用 statusCode 或 code 透出）。
+        _switchError = e.code == 'HTTP_409' || e.code == 'AGENT_PRESET_LOCKED'
             ? L10n.tr('ui-misc.s124')
             : e.message;
       });

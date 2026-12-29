@@ -128,6 +128,7 @@
   "chatui.s112": "{line}\\n✓ Done",
   "chatui.s113": "Command failed: {error}",
   "chatui.s114": ", working",
+  "chatui.s115": "Context · {kind}",
   "chatrender.s1": "Can't open audio",
   "chatrender.s2": "Retry",
   "chatrender.s3": "Audio · ",
@@ -2270,6 +2271,7 @@
   "capability.sessionRead": "Session read",
   "capability.workspaceManage": "Workspace management",
   "capability.workspaceChanges": "Workspace changes",
+  "capability.workspaceEnvironments": "Workspace environments",
   "capability.providerSettings": "Provider settings",
   "capability.agentPresets": "Agent presets",
   "capability.settingsNamespaces": "Settings namespaces",
@@ -2322,6 +2324,7 @@
   "capability.desc.sessionRead": "Read a single session's details",
   "capability.desc.workspaceManage": "Workspace create, rename, delete and switch",
   "capability.desc.workspaceChanges": "Workspace file-change push",
+  "capability.desc.workspaceEnvironments": "View, edit and check workspace directory environments",
   "capability.desc.providerSettings": "Model provider settings read",
   "capability.desc.agentPresets": "Agent preset list and selection",
   "capability.desc.settingsNamespaces": "Server settings namespace read/write",
@@ -2390,5 +2393,8 @@
   "git.checkout": "Switch / create branch",
   "git.ok": "Done",
   "git.fail": "Operation failed",
-  "git.selectFiles": "Select files to stage or unstage first"
+  "git.selectFiles": "Select files to stage or unstage first",
+  "settings.s233": "The DSH kernel on this host is {kernel}, but bridge {bridge} declares incompatibility with 0.4.0 and above;",
+  "settings.s234": "The kernel will refuse to load the bridge. Upgrade dsh-remote-bridge on the host to {minBridge} or later, or roll DSH back for now.",
+  "settings.s235": "Kernel too new"
 }

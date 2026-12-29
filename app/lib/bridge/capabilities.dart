@@ -37,6 +37,8 @@ class DsCapabilities {
   static const String workspaceList = 'workspace-list-v1';
   static const String workspaceManage = 'workspace-manage-v1';
   static const String workspaceChanges = 'workspace-changes-v1';
+  /// 0.4.0 多目录环境三帧（environment-view/set/check）。
+  static const String workspaceEnvironments = 'workspace-environments-v1';
 
   // ── 模型 / 命令 / 权限 ──
   static const String modelCatalog = 'model-catalog-v1';
@@ -247,6 +249,7 @@ final List<CapabilityMeta> kCapabilityMetas = <CapabilityMeta>[
   CapabilityMeta(DsCapabilities.workspaceList, 'bridge-core.s148', 'workspace', 'bridge-core.s149'),
   CapabilityMeta(DsCapabilities.workspaceManage, 'capability.workspaceManage', 'workspace', 'capability.desc.workspaceManage'),
   CapabilityMeta(DsCapabilities.workspaceChanges, 'capability.workspaceChanges', 'workspace', 'capability.desc.workspaceChanges'),
+  CapabilityMeta(DsCapabilities.workspaceEnvironments, 'capability.workspaceEnvironments', 'workspace', 'capability.desc.workspaceEnvironments'),
   CapabilityMeta(DsCapabilities.modelCatalog, 'bridge-core.s150', 'model', 'bridge-core.s151'),
   CapabilityMeta(DsCapabilities.commands, 'bridge-core.s146', 'model', 'bridge-core.s147'),
   CapabilityMeta(DsCapabilities.providerSettings, 'capability.providerSettings', 'model', 'capability.desc.providerSettings'),

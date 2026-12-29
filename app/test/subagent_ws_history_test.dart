@@ -122,7 +122,7 @@ void main() {
       });
     });
 
-    test('帧失败 → 回退 REST（NO_TOKEN 证明到了 REST）', () async {
+    test('帧失败 → 直接抛出，不回退已删 REST', () async {
       final gw = _FakeGateway();
       gw.supportedFrames = const ['subagent-history'];
       gw.errors['subagent-history'] = RequestException('TIMEOUT', '请求超时');
@@ -130,22 +130,22 @@ void main() {
       await expectLater(
         gw.subagentHistory('lead-1', 'sub-1'),
         throwsA(
-          isA<RequestException>().having((e) => e.code, 'code', 'NO_TOKEN'),
+          isA<RequestException>().having((e) => e.code, 'code', 'TIMEOUT'),
         ),
       );
       expect(gw.requests.map((r) => r.type), ['subagent-history']);
     });
 
-    test('没声明帧（老桥）→ 直接 REST，不发帧', () async {
+    test('没声明帧（老桥）→ 直接发帧由网关回 UNKNOWN_TYPE，不碰 REST', () async {
       final gw = _FakeGateway();
 
       await expectLater(
         gw.subagentHistory('lead-1', 'sub-1'),
         throwsA(
-          isA<RequestException>().having((e) => e.code, 'code', 'NO_TOKEN'),
+          isA<RequestException>().having((e) => e.code, 'code', 'UNKNOWN_TYPE'),
         ),
       );
-      expect(gw.requests, isEmpty);
+      expect(gw.requests.map((r) => r.type), ['subagent-history']);
     });
 
     test('WS 空 events → HistoryPage 空但 hasMore 保留', () async {

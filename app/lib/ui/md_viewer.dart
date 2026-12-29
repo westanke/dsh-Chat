@@ -300,7 +300,7 @@ String _dirOf(String absolutePath) {
   return at <= 0 ? absolutePath : absolutePath.substring(0, at);
 }
 
-/// 取文档里的图片字节：`roots/resolve` → `roots/{id}/content`（与会话正文同一条路）。
+/// 取文档里的图片字节：`root-resolve` 帧 → `roots/{id}/content`（与会话正文同一条路）。
 Future<Uint8List> _loadImageBytes(
   GatewayClient gateway,
   String absolutePath,

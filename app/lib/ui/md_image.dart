@@ -42,7 +42,7 @@ typedef WorkspaceImageBytes = Future<Uint8List> Function(String absolutePath);
 /// 为什么自成一条判据（2026-12-02 真机）：Windows 宿主上助手写的是
 /// `D:\Programs\Toonflow-app\data\.tmp\out\cmp3.png`，早先只认 `startsWith('/')`，
 /// 于是这条被当成**相对路径**拼到会话 cwd 后面 —— 拼出一个不存在的路径，
-/// `/roots/resolve` 回 404，界面报「不在授权目录内」，看着像权限问题。
+/// `root-resolve` 帧回 404，界面报「不在授权目录内」，看着像权限问题。
 bool isAbsoluteWorkspacePath(String path) {
   if (path.startsWith('/')) return true;
   if (RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path)) return true;

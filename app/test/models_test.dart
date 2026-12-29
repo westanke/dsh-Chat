@@ -134,7 +134,7 @@ void main() {
     expect(page.items.last.turnFinishedAt, 9000);
   });
 
-  test('HistoryPage.fromEvents 过滤 source.kind != user 的注入上下文', () {
+  test('HistoryPage.fromEvents 把注入上下文装配成 role=context', () {
     final page = HistoryPage.fromEvents([
       {
         'event': {
@@ -177,8 +177,28 @@ void main() {
         },
       },
     ]);
-    expect(page.items.length, 1);
+    // 2026-12-29：注入上下文不再丢弃，全部产出 role=context（UI 默认折叠）。
+    expect(page.items.map((m) => m.role).toList(), [
+      'user',
+      'context',
+      'context',
+      'context',
+    ]);
+    expect(page.items.map((m) => m.seq).toList(), [9, 10, 11, 12]);
+    // 真实用户消息仍是 user 气泡，文本不动。
+    expect(page.items[0].isUser, isTrue);
     expect(page.items[0].text, 'real question');
+    expect(page.items[0].contextSource, isNull);
+    // 上下文正文完整保留，source.kind / form 挂在消息上。
+    expect(page.items[1].text, 'Current runtime context...');
+    expect(page.items[1].isContext, isTrue);
+    expect(page.items[1].contextSource?.kind, 'runtime-context');
+    expect(page.items[1].contextSource?.form, 'snapshot');
+    expect(page.items[2].text, '<available_skills>...');
+    expect(page.items[2].contextSource?.kind, 'skill-catalog');
+    expect(page.items[2].contextSource?.form, 'catalog');
+    expect(page.items[3].text, 'Time sampled...');
+    expect(page.items[3].contextSource?.kind, 'time-context');
   });
 
   test('HistoryPage.fromEvents assistant message.content 包装（内核实测形状）', () {

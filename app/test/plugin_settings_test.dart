@@ -1,10 +1,10 @@
-/// 插件设置命名空间与两条旧通道兜底的回归。
+/// 插件设置命名空间与旧帧兜底的回归。
 ///
 /// 三件事要钉住：
 /// 1. 编辑器的 diff 只发顶层 `set`/`unset`，超过桥的 32 条上限前就报错；
 /// 2. 可写命名空间的口径与桥白名单一致（`ui-*` / `*locale`）；
-/// 3. 新帧缺席时，开关能退回旧帧 `plugin-settings`、清单能退回旧 REST
-///    `GET /api/v1/settings/plugins`，且**只有帧缺席才降级**（别把权限错吞了）。
+/// 3. 新帧缺席时，开关能退回旧帧 `plugin-settings`，且**只有帧缺席才降级**
+///    （别把权限错吞了）；已删除的 `GET /api/v1/settings/plugins` 不再兜底。
 library;
 
 import 'package:dshchat/bridge/gateway.dart';
@@ -168,7 +168,6 @@ void main() {
       final center = PluginCenter(
         gateway,
         kernelAvailableOverride: true,
-        inventoryLoader: (_) async => throw StateError('不应走清单'),
       );
       final enabled = await center.setPluginEnabled('katex', false);
       expect(enabled, isFalse);
@@ -186,7 +185,6 @@ void main() {
       final center = PluginCenter(
         gateway,
         kernelAvailableOverride: true,
-        inventoryLoader: (_) async => throw StateError('不应走清单'),
       );
       await expectLater(
         center.setPluginEnabled('katex', true),
@@ -201,7 +199,7 @@ void main() {
       expect(gateway.frames, <String>['plugin-bundle-set-enabled']);
     });
 
-    test('plugin-catalog 帧缺席时清单退回 REST 清单（只读条目）', () async {
+    test('plugin-catalog 帧缺席不再退回已删 REST 清单', () async {
       final gateway = _FakeGateway((type, payload) async {
         if (type == 'plugin-catalog') {
           throw RequestException('NOT_IMPLEMENTED', 'catalog not available');
@@ -213,34 +211,11 @@ void main() {
           'plugin-inventory-v1',
         ];
 
-      final center = PluginCenter(
-        gateway,
-        kernelAvailableOverride: true,
-        inventoryLoader: (_) async => <String, dynamic>{
-          'available': true,
-          'items': <Object?>[
-            <String, dynamic>{
-              'name': '@scope/a',
-              'installed': '1.2.3',
-              'loaded': true,
-              'official': true,
-            },
-            <String, dynamic>{
-              'name': 'b',
-              'installed': '0.0.1',
-              'loaded': false,
-            },
-          ],
-        },
+      final center = PluginCenter(gateway, kernelAvailableOverride: true);
+      await expectLater(
+        center.listPlugins(),
+        throwsA(isA<RequestException>().having((e) => e.code, 'code', 'NOT_IMPLEMENTED')),
       );
-      final bundles = await center.listPlugins();
-      expect(center.usedInventoryFallback, isTrue);
-      expect(bundles.map((b) => b.id), <String>['@scope/a', 'b']);
-      expect(bundles.first.version, '1.2.3');
-      expect(bundles.first.official, isTrue);
-      expect(bundles.first.readOnlyReason, 'management-required');
-      expect(bundles.last.availability, 'installation');
-      expect(bundles.last.enabled, isFalse);
     });
 
     test('旧帧路径的开关结果同样按 failed/cancelled 判据抛错', () async {
@@ -260,7 +235,6 @@ void main() {
       final center = PluginCenter(
         gateway,
         kernelAvailableOverride: true,
-        inventoryLoader: (_) async => throw StateError('不应走清单'),
       );
       await expectLater(
         center.setPluginEnabled('katex', true),

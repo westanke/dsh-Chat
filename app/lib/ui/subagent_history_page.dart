@@ -11,6 +11,7 @@ import '../bridge/models.dart';
 import '../bridge/projections.dart';
 import '../design/tokens.dart';
 import '../design/l10n.dart';
+import 'context_message_item.dart';
 import 'md_view.dart';
 import 'window_class.dart';
 
@@ -223,6 +224,12 @@ class _SubagentMessageItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = colors;
     final m = message;
+    if (m.isContext) {
+      return Padding(
+        padding: const EdgeInsets.only(top: DsSpacing.blockGap),
+        child: ContextMessageItem(message: m, colors: c),
+      );
+    }
     if (m.isProcess) {
       return Padding(
         padding: const EdgeInsets.only(top: DsSpacing.blockGap),

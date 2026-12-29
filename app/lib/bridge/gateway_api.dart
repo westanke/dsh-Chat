@@ -6,7 +6,6 @@
 library;
 
 import 'device.dart';
-import 'dlog.dart';
 import 'gateway.dart';
 import 'goal.dart';
 import '../design/l10n.dart';
@@ -324,10 +323,6 @@ extension GatewayApi on GatewayClient {
     return r['trashId'] as String?;
   }
 
-  /// REST PATCH /api/v1/chat/workspaces/{id}（改工作区名，见 gateway_rest.dart）。
-  Future<void> renameWorkspaceRest(String workspaceId, String title) =>
-      gatewayRenameWorkspace(this, workspaceId, title);
-
   /// 取附件原始字节（REST GET /api/v1/attachments/{attachmentId}，
   /// openapi.yaml:348-366）：历史图片引用 sha256:`<hex>`，冒号须 percent-encode；
   /// 需要 files.read scope（设备默认 scope 含它）；响应是原始字节 + immutable
@@ -341,30 +336,14 @@ extension GatewayApi on GatewayClient {
         '?sessionId=${Uri.encodeComponent(sessionId)}',
       );
 
-  /// 会话挂起提问清单：本桥前台挂起 + 内核 continued 合流，挂起的排前面。
-  /// WS replay 只补本桥前台那批，内核 continued 只有这条清单能拉到 ——
-  /// 打开会话时兜底拉一次，合流进 HitlState（chat_state._refreshPendingQuestions）。
-  /// 需要 chat.read scope（设备默认 scope 含它）。
-  ///
-  /// 优先走 WS `questions` 帧（桥 2.17.x 起，ws-hitl.ts handleQuestions）：重连后
-  /// 一次往返就能补齐两半，不必再依赖 3.0.0 要删的 REST。老桥没有这一帧、回
-  /// `UNKNOWN_TYPE`，此时退回 REST `GET /api/v1/chat/sessions/{id}/questions`
-  /// （routes/chat.ts:381-392）——两条路径共用同一适配层方法，items 同形。
+  /// 会话挂起提问清单：只走 WS `questions` 帧（桥 2.17.x 起，ws-hitl.ts handleQuestions）。
+  /// 桥 3.0.x 已删除 `GET /api/v1/chat/sessions/{id}/questions`，不再保留死回落。
   Future<List<PendingQuestion>> fetchQuestions(String sessionId) async {
-    try {
-      final r = await request('questions', {'sessionId': sessionId});
-      return _pendingQuestionsFrom(sessionId, r['items']);
-    } on RequestException catch (e) {
-      if (e.code != 'UNKNOWN_TYPE' && e.code != 'NOT_IMPLEMENTED') rethrow;
-    }
-    final r = await gatewayHttpJson(
-      this,
-      '/api/v1/chat/sessions/${Uri.encodeComponent(sessionId)}/questions',
-    );
+    final r = await request('questions', {'sessionId': sessionId});
     return _pendingQuestionsFrom(sessionId, r['items']);
   }
 
-  /// 归一化 `questions` 应答 / REST items：两条通道同形，但都要防非 Map 元素。
+  /// 归一化 `questions` 应答 items：防非 Map 元素。
   List<PendingQuestion> _pendingQuestionsFrom(String sessionId, Object? raw) =>
       [
         for (final e in raw is List ? raw : const [])
@@ -515,57 +494,34 @@ extension GatewayApi on GatewayClient {
     return SessionQuestionPage.fromJson(r);
   }
 
-  /// 子会话（团队成员）历史。
-  ///
-  /// 优先 WS `subagent-history` 帧（桥能力位 `subagent-history-v1`，
-  /// hello.frames 里必须声明；授权/成员关系判据与 REST 完全同源）。帧失败
-  /// （老桥不认、超时、无权限等）回退 REST 只读窄口：
-  /// GET /chat/sessions/{leadSessionId}/subagents/{subagentId}/messages
-  /// （openapi.yaml:992-1050，第四轮反馈 3）。
-  ///
-  /// 两种链路都装配成 [HistoryPage]：WS 应答额外带 projections/bytes/
-  /// truncated/historyFormatVersion，REST 只有 events/hasMore——缺席字段按
-  /// history 的既有口径处理（不能把「没给」当成「裁剪了」）。
+  /// 子会话（团队成员）历史：只走 WS `subagent-history` 帧（桥能力位
+  /// `subagent-history-v1`）。桥 3.0.x 已删除
+  /// `GET /chat/sessions/{leadSessionId}/subagents/{subagentId}/messages`，
+  /// 不再保留死回落；老桥无该帧时由调用方按能力位隐藏入口。
   Future<HistoryPage> subagentHistory(
     String leadSessionId,
     String subagentId, {
     int? maxMessages,
     int? beforeSeq,
   }) async {
-    if (hasFrame('subagent-history')) {
-      try {
-        final r = await request('subagent-history', {
-          'leadSessionId': leadSessionId,
-          'subagentId': subagentId,
-          'maxMessages': ?maxMessages,
-          'beforeSeq': ?beforeSeq,
-        });
-        final events = r['events'] as List? ?? const [];
-        final raw = r['projections'];
-        return HistoryPage.fromEvents(
-          events,
-          projections: raw is Map ? Map<String, dynamic>.from(raw) : null,
-          hasMore: r['hasMore'] == true,
-          truncated: r['truncated'] == true,
-          bytes: r['bytes'] is int ? r['bytes'] as int : null,
-          historyFormatVersion: r['historyFormatVersion'] is int
-              ? r['historyFormatVersion'] as int
-              : null,
-        );
-      } on RequestException catch (e) {
-        DshLog.w('gw subagent-history 帧失败 ${e.code}，回退 REST');
-      }
-    }
-    final q = <String>[
-      if (maxMessages != null) 'maxMessages=$maxMessages',
-      if (beforeSeq != null) 'beforeSeq=$beforeSeq',
-    ];
-    final path =
-        '/api/v1/chat/sessions/$leadSessionId/subagents/'
-        '$subagentId/messages${q.isEmpty ? '' : '?${q.join('&')}'}';
-    final r = await gatewayHttpJson(this, path);
+    final r = await request('subagent-history', <String, dynamic>{
+      'leadSessionId': leadSessionId,
+      'subagentId': subagentId,
+      'maxMessages': ?maxMessages,
+      'beforeSeq': ?beforeSeq,
+    });
     final events = r['events'] as List? ?? const [];
-    return HistoryPage.fromEvents(events, hasMore: r['hasMore'] == true);
+    final raw = r['projections'];
+    return HistoryPage.fromEvents(
+      events,
+      projections: raw is Map ? Map<String, dynamic>.from(raw) : null,
+      hasMore: r['hasMore'] == true,
+      truncated: r['truncated'] == true,
+      bytes: r['bytes'] is int ? r['bytes'] as int : null,
+      historyFormatVersion: r['historyFormatVersion'] is int
+          ? r['historyFormatVersion'] as int
+          : null,
+    );
   }
 
   /// 发消息。sessionId 省略则服务端自动建会话（响应携带新 sessionId）。
@@ -778,16 +734,9 @@ extension GatewayApi on GatewayClient {
   /// GET /chat/agent-presets（「代码工作视图」第三段）。
   ///
   /// 帧形状（ws-presets.ts）：`{kind:'agent-presets', data:{presets:[...]}}`，
-  /// presets 元素与 REST 的 GatewayAgentPreset 同构。
+  /// 桥 3.0.x 已删除 `GET /api/v1/chat/agent-presets`，不再保留死回落。
   Future<List<GatewayAgentPreset>> agentPresets() async {
-    if (hasFrame('agent-presets')) {
-      try {
-        return await _agentPresetsFromWs();
-      } on RequestException catch (e) {
-        DshLog.w('gw agent-presets 帧失败 ${e.code}，回退 REST');
-      }
-    }
-    return gatewayAgentPresets(this);
+    return _agentPresetsFromWs();
   }
 
   Future<List<GatewayAgentPreset>> _agentPresetsFromWs() async {
@@ -803,34 +752,29 @@ extension GatewayApi on GatewayClient {
     ];
   }
 
-  /// 切换空白会话的 Agent 预设：优先 `session-agent-preset` 帧
-  /// （能力位 `session-config-v1`；应答 kind=sent，data.type 判别），
-  /// 帧失败/409/老桥不认回退 REST PUT /chat/sessions/{id}/agent-preset
-  /// （409=预设已锁，由调用方处理）。
+  /// 切换空白会话的 Agent 预设：只走 `session-agent-preset` / `select-agent-preset` 帧
+  /// （能力位 `session-config-v1`；应答 kind=sent，data.type 判别）。
+  /// 桥 3.0.x 已删除 `PUT /chat/sessions/{id}/agent-preset`；409=预设已锁由调用方处理。
   Future<String?> selectAgentPreset(String sessionId, String presetId) async {
     final frameType = hasFrame('session-agent-preset')
         ? 'session-agent-preset'
         : (hasFrame('select-agent-preset') ? 'select-agent-preset' : null);
-    if (frameType != null) {
-      try {
-        final r = await request(frameType, {
-          'sessionId': sessionId,
-          'agentPresetId': presetId,
-        });
-        if (r['accepted'] == false) {
-          throw RequestException(
-            'PRESET_REJECTED',
-            (r['reason'] ?? L10n.tr('bridge-net.s156')) as String,
-          );
-        }
-        final applied = r['agentPresetId'];
-        if (applied is String && applied.isNotEmpty) return applied;
-        throw RequestException('BAD_REPLY', L10n.tr('bridge-net.s157'));
-      } on RequestException catch (e) {
-        DshLog.w('gw session-agent-preset 帧失败 ${e.code}，回退 REST');
-      }
+    if (frameType == null) {
+      throw RequestException('NOT_SUPPORTED', 'session-agent-preset frame unavailable');
     }
-    return gatewaySelectAgentPreset(this, sessionId, presetId);
+    final r = await request(frameType, <String, dynamic>{
+      'sessionId': sessionId,
+      'agentPresetId': presetId,
+    });
+    if (r['accepted'] == false) {
+      throw RequestException(
+        'PRESET_REJECTED',
+        (r['reason'] ?? L10n.tr('bridge-net.s156')) as String,
+      );
+    }
+    final applied = r['agentPresetId'];
+    if (applied is String && applied.isNotEmpty) return applied;
+    throw RequestException('BAD_REPLY', L10n.tr('bridge-net.s157'));
   }
 
   /// 会话任务投影：WS `tasks` 帧（能力位 [tasksCapability]，只读）。
@@ -861,23 +805,14 @@ extension GatewayApi on GatewayClient {
     return r['timeline'];
   }
 
-  /// 工作区改名：优先 WS `workspace-update` 帧（{workspaceId,name}），
-  /// 帧失败/老桥不认回退 REST PATCH（REST 字段是 `title`，帧字段是 `name`）。
-  ///
+  /// 工作区改名：只走 WS `workspace-update` 帧（{workspaceId,name}）。
+  /// 桥 3.0.x 已删除 `PATCH /chat/workspaces/{id}`，不再保留死回落。
   /// 改名失败不阻断业务流程（调用方只在「手机会话」标题上用它）。
   Future<void> renameWorkspace(String workspaceId, String name) async {
-    if (hasFrame('workspace-update')) {
-      try {
-        await request('workspace-update', {
-          'workspaceId': workspaceId,
-          'name': name,
-        });
-        return;
-      } on RequestException catch (e) {
-        DshLog.w('gw workspace-update 帧失败 ${e.code}，回退 REST');
-      }
-    }
-    return renameWorkspaceRest(workspaceId, name);
+    await request('workspace-update', <String, dynamic>{
+      'workspaceId': workspaceId,
+      'name': name,
+    });
   }
 }
 

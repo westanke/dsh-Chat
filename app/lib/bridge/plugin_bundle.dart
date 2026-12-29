@@ -8,9 +8,6 @@ typedef PluginKernelCall = Future<KernelCallResult> Function(
   Map<String, dynamic>? args,
 );
 
-/// 只读插件清单加载器（默认 `GET /api/v1/settings/plugins`；测试可注入）。
-typedef PluginInventoryLoader = Future<Object?> Function(GatewayClient gateway);
-
 /// 一个已安装的插件包（对内核 `BundleInfo` 的 App 侧投影）。
 ///
 /// 内核字段随版本演进，这里全部按可选解析：缺字段只影响展示，不影响列表。

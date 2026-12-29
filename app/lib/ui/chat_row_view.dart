@@ -19,6 +19,7 @@ import 'chat_message_items.dart';
 import 'chat_rows.dart';
 import 'chat_state.dart';
 import 'chat_thinking.dart';
+import 'context_message_item.dart';
 import 'md_view.dart';
 import 'process_group.dart';
 import 'workspace_link.dart';
@@ -71,6 +72,8 @@ Widget chatRowView(
       );
     case final RetryRow r:
       return _RetryNotice(info: r.message.retryInfo, colors: colors);
+    case final ContextRow r:
+      return ContextMessageItem(message: r.message, colors: colors);
     case final FilesRow r:
       return MessageItem(
         message: r.message,

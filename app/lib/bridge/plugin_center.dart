@@ -20,7 +20,6 @@
 library;
 
 import '../design/l10n.dart';
-import 'capabilities.dart';
 import 'gateway.dart';
 import 'plugin_frames.dart';
 import 'plugin_catalog.dart'
@@ -45,9 +44,7 @@ class PluginCenter {
     GatewayClient gateway, {
     PluginKernelCall? kernelCall,
     this.kernelAvailableOverride,
-    PluginInventoryLoader? inventoryLoader,
   }) : _gateway = gateway,
-       _inventory = inventoryLoader ?? gatewayPluginInventory,
        _kernelCall =
            kernelCall ??
            ((String endpoint, Map<String, dynamic>? args) =>
@@ -64,17 +61,8 @@ class PluginCenter {
   final GatewayClient _gateway;
   final PluginKernelCall _kernelCall;
 
-  /// 只读清单加载器；默认走 REST，测试可注入。
-  final PluginInventoryLoader _inventory;
-
   /// 测试/上层强制指定能力状态；null 表示按连接能力位与端点目录实时判断。
   final bool? kernelAvailableOverride;
-
-  /// 上一次 [listPlugins] 是否走了只读 REST 清单兜底。
-  ///
-  /// 面板据此提示「当前桥不支持插件目录」并隐藏安装/开关入口；只影响展示，
-  /// 不进缓存（每次列表都重算）。
-  bool usedInventoryFallback = false;
 
   /// 是否具备插件管理能力：`kernel-call-v1` 能力位 + 端点目录里有 listBundles。
   ///
@@ -91,20 +79,14 @@ class PluginCenter {
         _gateway.kernelEndpoint(listBundlesEndpoint) != null) {
       return true;
     }
-    // 最后一条路：老桥没有 `plugin-catalog` 帧、也没有 kernel-call 时，
-    // 仍可用 REST `plugin-inventory-v1` 给出只读清单（消费旧端点）。
-    return _inventoryAvailable;
+    // 桥 3.0.x 已删除 `GET /api/v1/settings/plugins`；没有帧/端点目录就不宣称可用。
+    return false;
   }
-
-  /// 旧 REST 清单面是否可用（`GET /api/v1/settings/plugins`）。
-  bool get _inventoryAvailable =>
-      _gateway.hasCapability(DsCapabilities.pluginInventory);
 
   /// 走专用帧（有 `plugin-management-v1`）；否则退回内核端点。
   bool get _viaFrames => _gateway.pluginManagementAvailable;
 
-  /// 内核端点这条路是否真的能调（测试可强制）。与 `available` 分开：
-  /// `available` 还包含「只有只读清单」的情形，那种情况不该去发 kernel-call。
+  /// 内核端点这条路是否真的能调（测试可强制）。
   bool get _kernelCanCall =>
       kernelAvailableOverride ??
       (_gateway.kernelCallsEnabled &&
@@ -112,17 +94,10 @@ class PluginCenter {
 
   Future<List<PluginBundle>> listPlugins() async {
     _ensureAvailable();
-    if (_viaFrames) {
-      try {
-        return await _listPluginsViaFrames();
-      } on RequestException catch (error) {
-        // `plugin-catalog` 帧是后加的：能力位相同的老桥会回 UNKNOWN_TYPE。
-        // 这种「帧缺席」只降级到 REST 清单，别的错误照旧抛（不要吞真错）。
-        if (!_frameMissing(error)) rethrow;
-        return _listPluginsViaInventory();
-      }
+    if (_viaFrames) return _listPluginsViaFrames();
+    if (!_kernelCanCall) {
+      throw RequestException('NOT_SUPPORTED', L10n.tr('bridge-feat.s80'));
     }
-    if (!_kernelCanCall) return _listPluginsViaInventory();
     final result = await _invoke(listBundlesEndpoint, null);
     if (!result.ok) throw _failure(result, L10n.tr('bridge-feat.s44'));
     final raw = _pluginArray(result.value);
@@ -146,7 +121,6 @@ class PluginCenter {
   /// （bridge `src/host/ws-plugin.ts`），所以直接喂给同一套 [PluginBundle.fromJson]，
   /// 不另造一份字段映射——两套解析器迟早对不齐。
   Future<List<PluginBundle>> _listPluginsViaFrames() async {
-    usedInventoryFallback = false;
     final catalog = await _gateway.pluginCatalog();
     final bundles = <PluginBundle>[];
     for (final summary in catalog.bundles) {
@@ -476,54 +450,6 @@ class PluginCenter {
     return code == 'NOT_IMPLEMENTED' ||
         code == 'UNKNOWN_TYPE' ||
         code == 'UNKNOWN_FRAME';
-  }
-
-  /// 只读清单兜底：`GET /api/v1/settings/plugins` 投影成同一套 [PluginBundle]。
-  ///
-  /// 清单只有「包名 / 版本 / 状态」，没有 `installTarget`、`official` 之外的
-  /// 目录信息，因此这里合成的条目不可管理（`readOnlyReason=management-required`）
-  /// —— 诚实降级，不让用户点一个注定 404 的安装按钮。
-  Future<List<PluginBundle>> _listPluginsViaInventory() async {
-    usedInventoryFallback = true;
-    if (!_inventoryAvailable) {
-      throw RequestException('NOT_SUPPORTED', L10n.tr('bridge-feat.s80'));
-    }
-    final Object? raw;
-    try {
-      raw = await _inventory(_gateway);
-    } on RequestException catch (error) {
-      throw _frameFailure(error, L10n.tr('bridge-feat.s44'));
-    }
-    final map = _mapValue(raw);
-    final items = map?['items'];
-    if (items is! List) {
-      throw RequestException('BAD_REPLY', L10n.tr('bridge-feat.s45'));
-    }
-    final bundles = <PluginBundle>[];
-    for (final item in items) {
-      final entry = _mapValue(item);
-      if (entry == null) continue;
-      final name = _stringValue(entry['name']);
-      if (name.isEmpty) continue;
-      final loaded = _boolValue(entry['loaded']) ?? false;
-      bundles.add(
-        PluginBundle.fromJson(<String, dynamic>{
-          'name': name,
-          'version': _stringValue(entry['installed']),
-          'description': _stringValue(entry['description']),
-          'official': _boolValue(entry['official']) ?? false,
-          'enabled': loaded,
-          'installed': true,
-          'availability': loaded ? 'profile' : 'installation',
-          'readOnlyReason': 'management-required',
-          'rows': const <Object?>[],
-        }),
-      );
-    }
-    if (items.isNotEmpty && bundles.isEmpty) {
-      throw RequestException('BAD_REPLY', L10n.tr('bridge-feat.s46'));
-    }
-    return bundles;
   }
 
   Future<KernelCallResult> _invoke(

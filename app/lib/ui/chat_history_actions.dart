@@ -69,7 +69,8 @@ int? oldestSeqOf(ChatState state) {
 /// 用户看到的是「这轮回答只剩后半截」，而且再点一次也未必补齐。
 bool _headStartsTurn(List<ChatMessage> items) {
   for (final m in items) {
-    if (m.role == 'command') continue;
+    // command 回执 / context 注入都不是轮的起点，页边界判定跳过它们。
+    if (m.role == 'command' || m.isContext) continue;
     return m.role == 'user';
   }
   return true;

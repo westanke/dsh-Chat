@@ -15,6 +15,7 @@ import '../design/l10n.dart';
 import '../bridge/asset_cache.dart';
 import '../bridge/content.dart';
 import '../bridge/gateway.dart';
+import '../bridge/image_transfer.dart';
 import '../design/tokens.dart';
 import 'image_viewer.dart';
 
@@ -188,7 +189,9 @@ class _DsChatImageState extends State<DsChatImage> {
   }
 }
 
-/// 默认下载器：attachment 走 attachments 接口，handoff 走 image-handoff。
+/// 默认下载器：attachment 优先走 `image-download-open/read` 二进制帧（能力位
+/// `image-binary-v1`，会话归属由桥判），老桥才回退 REST attachments；handoff 目前
+/// 只有 REST image-handoff（桥无帧等价物）。
 /// [sessionId] 是**两个接口都必填**的 query：附件按会话事件校验引用，
 /// image-handoff 由 bridge `attachmentsAndImage()` 强制 name+sessionId。
 ImageFetcher gatewayImageFetcher(GatewayClient gateway, String sessionId) {
@@ -196,7 +199,14 @@ ImageFetcher gatewayImageFetcher(GatewayClient gateway, String sessionId) {
     final Uint8List bytes;
     final att = ref.attachmentId;
     if (att != null) {
-      bytes = Uint8List.fromList(await gateway.fetchAttachment(att, sessionId));
+      if (gateway.imageBinaryEnabled) {
+        bytes = await gateway.downloadImageBinary(
+          sessionId: sessionId,
+          attachmentId: att,
+        );
+      } else {
+        bytes = Uint8List.fromList(await gateway.fetchAttachment(att, sessionId));
+      }
     } else {
       bytes = Uint8List.fromList(
         await gateway.fetchImageHandoff(ref.handoffName!, sessionId),

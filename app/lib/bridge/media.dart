@@ -17,7 +17,7 @@
 ///    实测：当前桥对助手回复里的 .mp4 路径**不投影**，所以视频块暂时只会出现在
 ///    升级后的桥上；块解析本身按上表做，不依赖文件存在），所以
 ///    「存在吗、多大、能不能读」只有取字节那一步才知道 → 两步走
-///    （`/roots/resolve` → `/roots/{rootId}/content`）。
+///    （`root-resolve` 帧 → `/roots/{rootId}/content`）。
 /// 2. **块不是授权**：路径在已登记根外时块照样出现，取字节回 `FILE_404`，
 ///    界面按错误文案显示原因。
 /// 3. **未知 mediaType 别当错误**：按 [ContentMediaRef.isImage] 分类，
@@ -157,7 +157,7 @@ final RegExp _pathToken = RegExp(
 /// 纯文本；客户端按「以 `/` 开头 + 扩展名是已知视频/音频」做**降级**识别，
 /// 让真机至少能点开播。图片不在其列（图片有自己的 image 块/handoff 通道）。
 ///
-/// 误判兜底在 UI 侧：`DsInlineMediaFromText` 会先 `roots/resolve`，解析不到
+/// 误判兜底在 UI 侧：`DsInlineMediaFromText` 会先 `root-resolve` 帧，解析不到
 /// 的文件直接不显示，正文一个字不改。
 List<ContentMediaRef> mediaRefsFromText(String text) {
   if (text.isEmpty) return const [];

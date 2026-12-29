@@ -301,7 +301,9 @@ List<ArtifactFile> turnArtifactsOf(List<ChatMessage> messages, TurnRange turn) {
       }
       continue;
     }
-    if (message.isUser) continue;
+    // user 气泡与注入上下文都不是「本轮生成的产物」载体：
+    // 上下文的 runtime/skill 快照里常带文件路径链接，扫进来会多出假文件卡。
+    if (message.isUser || message.isContext) continue;
     for (final ref in _markdownRefs(message.text)) {
       final resolved = _resolve(ref, base);
       if (resolved == null) continue;

@@ -1,7 +1,7 @@
 /// 设置页：纯本地偏好 + 来自 hello 帧的只读连接/设备信息。
 ///
 /// 对照 dsh-companion ui/SettingsScreen.kt，但刻意只做「每条都真实生效」的项：
-/// - 服务端设置（命名空间 / 模型 / 插件 / providers）全走 REST /api/v1/settings/*，
+/// - 服务端设置（命名空间 / 模型 / 插件 / providers）3.0.x 起全走 `/ws/mobile` 帧，
 ///   且设备默认 scope 不含 settings.write，照搬就会变成「一排拨不动的开关」
 ///   （companion 自己踩过的坑）。因此这里不提供任何服务端写入入口，只在连接区
 ///   诚实说明其能力与授权前提。

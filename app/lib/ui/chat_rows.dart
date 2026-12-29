@@ -105,6 +105,24 @@ final class RetryRow extends ChatRow {
   String get key => 'rt${message.retryInfo?.retryId ?? message.seq}';
 }
 
+/// 注入上下文块（`user/message` 且 `source.kind != 'user'`，如 runtime-context /
+/// skill-catalog / time-context）：默认折叠成一行，点开看正文。
+final class ContextRow extends ChatRow {
+  const ContextRow(this.message, {required this.index});
+
+  final ChatMessage message;
+  @override
+  final int index;
+
+  @override
+  String get key => message.seq >= 0
+      ? 'ctx${message.seq}'
+      : 'pctx${identityHashCode(message)}';
+
+  @override
+  bool get stable => message.seq >= 0;
+}
+
 /// 交付文件卡。
 final class FilesRow extends ChatRow {
   const FilesRow(this.message, {required this.index});
@@ -418,6 +436,7 @@ ChatRow _rowFor(ChatMessage message, int index) {
   if (message.isProcess) return ProcessRow(message, index: index);
   if (message.isError) return ErrorRow(message, index: index);
   if (message.isRetry) return RetryRow(message, index: index);
+  if (message.isContext) return ContextRow(message, index: index);
   if (message.role == 'files') return FilesRow(message, index: index);
   if (message.role == 'command') return CommandRow(message, index: index);
   return AssistantRow(message, index: index);

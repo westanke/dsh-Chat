@@ -82,27 +82,28 @@ void main() {
       expect(gw.requests.map((r) => r.type), ['agent-presets']);
     });
 
-    test('帧被拒（UNKNOWN_TYPE）→ 回退 REST（NO_TOKEN 证明到了 REST）', () async {
+    test('帧被拒（UNKNOWN_TYPE）→ 直接抛出，不回退已删 REST', () async {
       final gw = _FakeGateway();
       gw.supportedFrames = const ['agent-presets'];
+      gw.errors['agent-presets'] = RequestException('UNKNOWN_TYPE', '老桥');
       await expectLater(
         gw.agentPresets(),
         throwsA(
-          isA<RequestException>().having((e) => e.code, 'code', 'NO_TOKEN'),
+          isA<RequestException>().having((e) => e.code, 'code', 'UNKNOWN_TYPE'),
         ),
       );
       expect(gw.requests.map((r) => r.type), ['agent-presets']);
     });
 
-    test('没声明帧（老桥）→ 直接走 REST，不发帧', () async {
+    test('没声明帧（老桥）→ 直接报 NOT_SUPPORTED，不发帧也不碰 REST', () async {
       final gw = _FakeGateway();
       await expectLater(
         gw.agentPresets(),
         throwsA(
-          isA<RequestException>().having((e) => e.code, 'code', 'NO_TOKEN'),
+          isA<RequestException>().having((e) => e.code, 'code', 'UNKNOWN_TYPE'),
         ),
       );
-      expect(gw.requests, isEmpty);
+      expect(gw.requests.map((r) => r.type), ['agent-presets']);
     });
   });
 
@@ -136,7 +137,7 @@ void main() {
       expect(gw.requests.single.type, 'select-agent-preset');
     });
 
-    test('帧报错（含 409）→ 回退 REST（NO_TOKEN 证明到了 REST）', () async {
+    test('帧报错（含 409）→ 原样抛出，不回退已删 REST', () async {
       final gw = _FakeGateway();
       gw.supportedFrames = const ['session-agent-preset'];
       gw.errors['session-agent-preset'] = RequestException(
@@ -147,17 +148,17 @@ void main() {
       await expectLater(
         gw.selectAgentPreset('s1', 'p2'),
         throwsA(
-          isA<RequestException>().having((e) => e.code, 'code', 'NO_TOKEN'),
+          isA<RequestException>().having((e) => e.code, 'code', 'AGENT_PRESET_LOCKED'),
         ),
       );
     });
 
-    test('没声明帧 → 直接走 REST', () async {
+    test('没声明帧 → 报 NOT_SUPPORTED，不发帧也不碰 REST', () async {
       final gw = _FakeGateway();
       await expectLater(
         gw.selectAgentPreset('s1', 'p2'),
         throwsA(
-          isA<RequestException>().having((e) => e.code, 'code', 'NO_TOKEN'),
+          isA<RequestException>().having((e) => e.code, 'code', 'NOT_SUPPORTED'),
         ),
       );
       expect(gw.requests, isEmpty);
@@ -177,28 +178,28 @@ void main() {
       });
     });
 
-    test('帧报错 → 回退 REST PATCH（NO_TOKEN 证明到了 REST）', () async {
+    test('帧报错 → 直接抛出，不回退已删 REST PATCH', () async {
       final gw = _FakeGateway();
       gw.supportedFrames = const ['workspace-update'];
       gw.errors['workspace-update'] = RequestException('NOT_IMPLEMENTED', '老桥');
       await expectLater(
         gw.renameWorkspace('ws1', '手机会话'),
         throwsA(
-          isA<RequestException>().having((e) => e.code, 'code', 'NO_TOKEN'),
+          isA<RequestException>().having((e) => e.code, 'code', 'NOT_IMPLEMENTED'),
         ),
       );
       expect(gw.requests.single.type, 'workspace-update');
     });
 
-    test('没声明帧 → 直接走 REST', () async {
+    test('没声明帧 → 直接发帧（由网关回 UNKNOWN_TYPE），不碰 REST', () async {
       final gw = _FakeGateway();
       await expectLater(
         gw.renameWorkspace('ws1', '手机会话'),
         throwsA(
-          isA<RequestException>().having((e) => e.code, 'code', 'NO_TOKEN'),
+          isA<RequestException>().having((e) => e.code, 'code', 'UNKNOWN_TYPE'),
         ),
       );
-      expect(gw.requests, isEmpty);
+      expect(gw.requests.single.type, 'workspace-update');
     });
   });
 

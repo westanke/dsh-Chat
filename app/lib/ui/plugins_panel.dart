@@ -419,14 +419,6 @@ class _PluginsPanelState extends State<PluginsPanel> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (_center.usedInventoryFallback)
-          Padding(
-            padding: const EdgeInsets.only(bottom: DsSpacing.liGap),
-            child: Text(
-              L10n.tr('ui-plugins.s225'),
-              style: DsTypography.small.copyWith(color: c.labelTertiary),
-            ),
-          ),
         Row(
           children: <Widget>[
             Expanded(
@@ -441,7 +433,6 @@ class _PluginsPanelState extends State<PluginsPanel> {
                 icon: const Icon(Icons.tune, size: DsSpacing.fabIconSize),
                 label: Text(L10n.tr('ui-plugins.s211')),
               ),
-            if (!_center.usedInventoryFallback)
               TextButton.icon(
                 onPressed: () => unawaited(_openInstall()),
                 icon: const Icon(Icons.add, size: DsSpacing.fabIconSize),

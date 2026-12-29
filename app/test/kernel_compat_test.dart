@@ -67,4 +67,28 @@ void main() {
       expect(minKernelForBridge229, '0.3.0-rc.1');
     });
   });
+
+  group('kernelTooNewForBridge', () {
+    test('内核 0.4.0-rc.1 + 桥 4.5.1（旧门槛 <0.4.0）→ 命中', () {
+      expect(kernelTooNewForBridge(kernel: '0.4.0-rc.1', bridge: '4.5.1'), isTrue);
+      expect(kernelTooNewForBridge(kernel: '0.4.0', bridge: '4.5.0'), isTrue);
+      expect(kernelTooNewForBridge(kernel: '0.4.0-rc.1', bridge: '2.31.0'), isTrue);
+    });
+
+    test('桥 4.5.2 放宽门槛后 → 不命中', () {
+      expect(kernelTooNewForBridge(kernel: '0.4.0-rc.1', bridge: '4.5.2'), isFalse);
+      expect(kernelTooNewForBridge(kernel: '0.4.0', bridge: '4.6.0'), isFalse);
+      expect(kernelTooNewForBridge(kernel: '0.3.0-rc.1', bridge: '4.5.1'), isFalse);
+    });
+
+    test('任一版本未知 → 不命中（不误报）', () {
+      expect(kernelTooNewForBridge(kernel: '', bridge: '4.5.1'), isFalse);
+      expect(kernelTooNewForBridge(kernel: '0.4.0-rc.1', bridge: ''), isFalse);
+    });
+
+    test('常量与桥仓口径一致', () {
+      expect(firstBridgeSupportingKernel04, '4.5.2');
+      expect(minKernelForBridge452, '0.4.0-rc.1');
+    });
+  });
 }

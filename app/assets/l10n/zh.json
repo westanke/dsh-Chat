@@ -128,6 +128,7 @@
   "chatui.s9": "（空消息）",
   "chatui.s8": "［图片 ×{count}］",
   "chatui.s114": "，工作中",
+  "chatui.s115": "上下文 · {kind}",
   "chatrender.s9": "{error}，点按重试",
   "chatrender.s16": "{count} 条消息",
   "chatrender.s70": "{title}等",
@@ -2270,6 +2271,7 @@
   "capability.sessionRead": "会话读取",
   "capability.workspaceManage": "工作区管理",
   "capability.workspaceChanges": "工作区变更",
+  "capability.workspaceEnvironments": "工作区多目录环境",
   "capability.providerSettings": "服务商设置",
   "capability.agentPresets": "智能体预设",
   "capability.settingsNamespaces": "设置命名空间",
@@ -2336,6 +2338,7 @@
   "capability.desc.sessionRead": "读取单个会话详情",
   "capability.desc.workspaceManage": "工作区增删改与切换",
   "capability.desc.workspaceChanges": "工作区文件变更推送",
+  "capability.desc.workspaceEnvironments": "工作区多目录环境的查看、编辑与校验",
   "capability.desc.providerSettings": "模型服务商配置读取",
   "capability.desc.agentPresets": "智能体预设清单与选择",
   "capability.desc.settingsNamespaces": "服务端设置命名空间读写",
@@ -2390,5 +2393,8 @@
   "git.checkout": "切换 / 新建分支",
   "git.ok": "已完成",
   "git.fail": "操作失败",
-  "git.selectFiles": "请先选择要暂存或取消暂存的文件"
+  "git.selectFiles": "请先选择要暂存或取消暂存的文件",
+  "settings.s233": "这台主机的 DSH 内核是 {kernel}，但桥 {bridge} 声明不兼容 0.4.0 及以上版本；",
+  "settings.s234": "桥会被内核预检拒绝加载。请升级主机上的 dsh-remote-bridge 到 {minBridge} 及以上，或暂时回退 DSH 内核。",
+  "settings.s235": "内核版本过高"
 }

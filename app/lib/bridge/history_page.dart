@@ -7,6 +7,7 @@ library;
 
 import '../design/l10n.dart';
 import 'content.dart';
+import 'context_source.dart';
 import 'media.dart';
 import 'tool_call.dart';
 
@@ -134,9 +135,10 @@ class ChatMessage {
     this.finishedAt,
     this.retryInfo,
     this.localEcho = false,
+    this.contextSource,
   });
 
-  final String role; // 'user' | 'assistant' | 'process' | 'error' | 'files' | 'command' | 'retry'
+  final String role; // 'user' | 'assistant' | 'process' | 'error' | 'files' | 'command' | 'retry' | 'context'
   String text;
   String reasoning;
 
@@ -195,10 +197,15 @@ class ChatMessage {
   /// 「回答出来了又自己收回去了」）。
   bool localEcho;
 
+  /// role == 'context' 时：这条注入上下文的来源（`data.source.kind`/`form`）。
+  /// 真实用户消息（以及其它角色）为 null。
+  final ContextSource? contextSource;
+
   bool get isUser => role == 'user';
   bool get isProcess => role == 'process';
   bool get isError => role == 'error';
   bool get isRetry => role == 'retry';
+  bool get isContext => role == 'context';
 
   /// 组头耗时（毫秒）；两端齐全且为正才算，否则 null（时钟倒退/同毫秒不算）。
   int? get durationMs {
@@ -382,10 +389,27 @@ class HistoryPage {
 
       switch (event.type) {
         case 'user/message':
-          // 只显示真实用户输入。DSH 会把 runtime-context / skill-catalog /
-          // time-context 等注入内容也记成 user/message（data.source.kind 区分），
-          // 官方 App 一律不显示 —— 我们也过滤掉，否则每条回复前都被巨长上下文淹没。
+          // DSH 会把 runtime-context / skill-catalog / time-context 等注入内容也
+          // 记成 user/message（data.source.kind 区分）。真实用户输入走 user 气泡；
+          // 注入上下文产出 role=='context'（UI 默认折叠成一行，点开看正文），
+          // 不再丢弃 —— 用户要能看全所有上下文（2026-12-29 需求）。
           final src = event.data['source'];
+          final contextSource = contextSourceOf(src);
+          if (contextSource != null) {
+            final ctxParts = ContentParts.from(content);
+            if (ctxParts.text.trim().isEmpty) break;
+            // 上下文不是新一轮的开始：不 flushFileCards、不动 turnStart。
+            items.add(
+              ChatMessage(
+                role: 'context',
+                text: ctxParts.text,
+                seq: event.seq,
+                startedAt: event.time,
+                contextSource: contextSource,
+              ),
+            );
+            break;
+          }
           final kind = src is Map ? src['kind'] : null;
           if (kind != null && kind != 'user') break;
           final parts = ContentParts.from(content);

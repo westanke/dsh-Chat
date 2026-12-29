@@ -82,6 +82,20 @@ bool kernelTooOldForBridge({
   return compareVersions(kernel, minKernelForBridge229) < 0;
 }
 
+/// 桥 4.5.0 之前把 `engines.dsh` 钉死在 `<0.4.0`，内核 0.4.0 起会被内核预检拒绝加载。
+/// 命中这个组合时客户端应提示「升级桥或回退内核」，与旧内核提示方向相反。
+const String firstBridgeSupportingKernel04 = '4.5.2';
+const String minKernelForBridge452 = '0.4.0-rc.1';
+
+bool kernelTooNewForBridge({
+  required String kernel,
+  required String bridge,
+}) {
+  if (kernel.trim().isEmpty || bridge.trim().isEmpty) return false;
+  if (compareVersions(kernel, minKernelForBridge452) < 0) return false;
+  return compareVersions(bridge, firstBridgeSupportingKernel04) < 0;
+}
+
 class _Parsed {
   _Parsed(this.core, this.pre);
 
