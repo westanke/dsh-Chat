@@ -30,8 +30,7 @@ final class DshDeviceToolsChannel: NSObject,
   private var locationCompletion: ((Result<[String: Any], DshDeviceToolError>) -> Void)?
   private var locationDenied = false
 
-  static func register(_ registry: FlutterPluginRegistry) {
-    guard let registrar = registry.registrar(forPlugin: "DshDeviceTools") else { return }
+  static func register(with registrar: FlutterPluginRegistrar) {
     let instance = DshDeviceToolsChannel()
     instance.attach(to: registrar.messenger())
   }
@@ -66,7 +65,7 @@ final class DshDeviceToolsChannel: NSObject,
 
   // MARK: - FlutterStreamHandler
 
-  func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+  func onListen(withArguments arguments: Any?, eventSink: @escaping FlutterEventSink) -> FlutterError? {
     core.setSink(eventSink)
     return nil
   }
