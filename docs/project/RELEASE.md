@@ -13,8 +13,8 @@
 
 | 平台 | 产物 | 怎么出 | 能不能上架 | 当前状态 |
 |---|---|---|---|---|
-| Android | `.apk` | `flutter build apk --release --target-platform android-arm64` | 能（APK 直传 Gitee Release） | **已发版**（v1.0.62），已装机验证（vivo V2080A） |
-| 鸿蒙 | `.app`（上架，主流程）/ `.hap`（真机直装，备用） | `scripts/harmony-release.sh`（skill + hvigor assembleApp）/ `scripts/sign-hap.sh` | 本机可出**发布证书签名的 .app** 并上传 AGC | **已真机验证**（HUAWEI Mate X6 / API 26，debug 签名安装 1.0.62；AGC 上架暂停，见 §5） |
+| Android | `.apk` | `flutter build apk --release --target-platform android-arm64` | 能（APK 直传 Gitee Release） | **已发版**（v3.4.0，2026-12-29），已装机验证（vivo V2080A） |
+| 鸿蒙 | `.app`（上架，主流程）/ `.hap`（真机直装，备用） | `scripts/harmony-release.sh`（skill + hvigor assembleApp）/ `scripts/sign-hap.sh` | 本机可出**发布证书签名的 .app** 并上传 AGC | **已真机验证**（HUAWEI Mate X6 / API 26，debug 签名安装；AGC 上架暂停，见 §5） |
 | iOS | `.ipa` | 本机 Linux **打不了** → GitHub Actions macOS（`release.yml` 已改用 Flutter-OH）打未签名 IPA | 需 Apple 开发者证书 | **2026-11-25 已在 `macos-15` runner 实跑成功**（未签名 IPA 12,128,741 字节，run 45613676673）；未真机；iOS 原生桥已补齐通知/TTS/分享/选图/打开文件，安装走 App Store |
 
 三端**共用一份 Dart 代码**（`app/lib/`）。平台差异全在两处：
@@ -61,7 +61,7 @@ cd app
 
 flutter pub get                                  # 依赖变更后必跑
 flutter analyze                                  # 提交前必绿
-flutter test                                     # 1381 例
+flutter test                                     # 全量 flutter test
 
 # Android 调试包（装机验证用）
 flutter build apk --debug

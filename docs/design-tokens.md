@@ -597,7 +597,8 @@ turnChangesOf(messages, turn)
 - 正在跑的轮次不出卡（`input.streaming && identical(turns.last, turn)`）。
 - 这是对 dsh-go 的对齐实现（dsh-go 的 change_card / artifact_card / turn_summary），
   **已接** `workspace-changes-v1`（`app/lib/bridge/workspace_changes.dart`、
-  `app/lib/ui/workspace_change_source.dart`）；REST `/api/changes.*` 仅兼容回退。
+  `app/lib/ui/workspace_change_source.dart`），摘要/diff 全走 `workspace-changes-summary` /
+  `workspace-changes-diff` 帧；能力位缺失或请求失败时回退本地推导，REST 无等价端点。
 
 ## 4.18 输入条：多图 · @ 引用 · 任务条（2026-11-21 工单 1–5）
 

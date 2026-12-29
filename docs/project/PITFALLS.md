@@ -255,7 +255,7 @@ md 缓存 + 收起态只排前缀后 p50=0–2 p95=2–10，raster 全程 5–9m
 截图标题正是带锚点的文件名 —— 这就是线索。
 
 **根因**：`workspacePathOf` 把行号锚点当路径的一部分，整条 `xxx.tsx#L26` 送进
-`roots/resolve`，桥端按普通文件解析自然回 404（FILE_404）→ 界面译「文件不在授权目录内」。
+`root-resolve` 帧，桥端按普通文件解析自然回 404（PATH_NOT_FOUND）→ 界面译「文件不在授权目录内」。
 `#` 在 GitHub 风格里是片段标识符，模型照抄写法时我们一直当文件名的一部分。
 姊妹仓 dsh-companion / dsh-companion-harmony 早踩过同一个坑（见其 PITFALLS「文档链接带位置后缀」）。
 
@@ -277,7 +277,7 @@ markdown 渲染。`:12:5` 的两个数字是「行:列」，只取 12 当起始�
 
 **桥侧 media 块投影** —— 桥 ≥2.24.0 把助手正文里**绝对媒体路径**投影成 `type:'media'` 块（能力位
 `media-blocks-v1`，`src/host/chat/assistant-media.ts`）：只认助手消息、只认视频/音频/svg、不读盘；
-客户端走 `roots/resolve` + `content`（带 Range）。2.24.1 起还认 markdown 目标与 `file://`，相对路径
+客户端走 `root-resolve` 帧（老桥回落 REST `/roots/resolve`）+ `roots/{id}/content`（带 Range）。2.24.1 起还认 markdown 目标与 `file://`，相对路径
 **只在历史入口**按 `cwdAbsolute` 解析。看到「只有路径没有播放器」先确认桥进程版本（桥是 DSH 进程内插件，
 **改完要重启进程**）。降级：`mediaRefsFromText` 从正文认「`/` 开头 + 视频/音频扩展名」≤3 条，块优先。
 
