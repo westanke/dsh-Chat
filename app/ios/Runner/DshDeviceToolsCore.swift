@@ -252,7 +252,7 @@ final class DshDeviceToolsCore {
   func accept(
     arguments: Any?,
     scheduleTimeout: (@escaping () -> Void, Int) -> Void,
-    cancelTimeout: (@escaping () -> Void) -> Void = { _ in }
+    cancelTimeout: @escaping (@escaping () -> Void) -> Void = { _ in }
   ) -> String? {
     guard let raw = arguments as? [String: Any] else { return DshDeviceToolErrorCode.badArguments }
     guard let invocationId = raw["invocationId"] as? String,
