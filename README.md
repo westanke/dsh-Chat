@@ -91,9 +91,9 @@ DSH 0.4.0 内核需 bridge ≥ 4.5.2。内核仍低于 `0.3.0-rc.1` 的部署建
 
 | 产物 | 大小 | SHA-256 |
 |---|---|---|
-| [APK](https://gitee.com/westanke/dsh-Chat/releases/download/v3.3.1/dsh-Chat-v3.3.1.apk) | 18,751,999 字节 | `803e21b1ee8549cb8418775b018775e0c0765a09ab38f67db139df5c83301078` |
-| [HAP](https://gitee.com/westanke/dsh-Chat/releases/download/v3.3.1/dsh-Chat-v3.3.1-unsigned.hap) | 46,479,514 字节 | `ef558d2ab838725086539b50eaa317af05c50de2c57f9585e263eff4c7628c91`（未签名，本机验证用） |
-| [APP](https://gitee.com/westanke/dsh-Chat/releases/download/v3.3.1/dsh-Chat-v3.3.1-harmony.app) | 21,749,544 字节 | `579914ccd5deeca8e31bf00511c4c9c6cd2fedab479dff4d72cb302097bc281f` |
+| [APK](https://gitee.com/westanke/dsh-Chat/releases/download/v3.4.0/dsh-Chat-v3.4.0.apk) | 18,752,363 字节 | `ff7fe7d33c8112ce0e2e9a21d88fa43556c6d83ecc0cbad85193d64c7d71fe90` |
+| [HAP](https://gitee.com/westanke/dsh-Chat/releases/download/v3.4.0/dsh-Chat-v3.4.0-unsigned.hap) | 46,480,558 字节 | `b28627ed3aad60768f485ec728a15fdf36027772b5e8e096c3d9d86912f4fd7b`（未签名，本机验证用） |
+| [APP](https://gitee.com/westanke/dsh-Chat/releases/download/v3.4.0/dsh-Chat-v3.4.0-harmony.app) | 21,748,663 字节 | `bedc5d3f3e4e8701b532840cd61f95c3826f7f113cbcda24112577522466e0cd` |
 
 - Android：直接安装 APK；部分机型会弹风险拦截页，勾选确认后继续。
 - HarmonyOS：`.app` 是上架包（发布证书签名，AppGallery 侧发布）；`.hap` 是安装包，需设备信任的签名，
