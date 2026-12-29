@@ -27,7 +27,7 @@ final class DshDeviceToolsChannel: NSObject,
   private var methodChannel: FlutterMethodChannel?
   private var eventChannel: FlutterEventChannel?
   private var photoPicker: PhotoPicker?
-    private var locationCompletion: ((Result<[String: Any], DshDeviceToolError>) -> Void)?
+  private var locationCompletion: ((Result<[String: Any], DshDeviceToolError>) -> Void)?
   private var locationDenied = false
 
   static func register(_ registry: FlutterPluginRegistry) {
@@ -66,7 +66,7 @@ final class DshDeviceToolsChannel: NSObject,
 
   // MARK: - FlutterStreamHandler
 
-  func onListen(withArguments arguments: Any?, events eventSink: @escaping FlutterEventSink) -> FlutterError? {
+  func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
     core.setSink(eventSink)
     return nil
   }
@@ -537,11 +537,9 @@ final class DshDeviceToolsChannel: NSObject,
       ) { [weak invocation] result in
         guard let invocation = invocation, !invocation.isFinished else { return }
         switch result {
-        case .success(let payload): invocation.succeed(payload)
-      case .failure(let code):
-        let message = code == DshDeviceToolErrorCode.cancelled ? "用户取消选图" : "选图失败"
-        invocation.fail(code, message)
-        }
+      case .success(let payload): invocation.succeed(payload)
+      case .failure(let error): invocation.fail(error.code, error.message)
+      }
       }
       self.photoPicker = picker
       completion()
