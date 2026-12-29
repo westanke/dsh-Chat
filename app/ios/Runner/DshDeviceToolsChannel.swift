@@ -15,7 +15,7 @@ struct DshDeviceToolError: Error {
 /// `dshchat/device_tools` 的 iOS 原生实现，对接 Android `DeviceToolsChannel.kt`。
 /// 结果与权限事件由 `DshDeviceToolsCore` 统一投递，异常一律转为 failure 事件，不向通道外抛。
 final class DshDeviceToolsChannel: NSObject,
-  FlutterPlugin, FlutterStreamHandler, CLLocationManagerDelegate {
+  FlutterStreamHandler, CLLocationManagerDelegate {
 
   private static let methodName = "dshchat/device_tools"
   private static let eventName = "dshchat/device_tools/events"
@@ -30,7 +30,8 @@ final class DshDeviceToolsChannel: NSObject,
   private var locationCompletion: ((Result<[String: Any], DshDeviceToolError>) -> Void)?
   private var locationDenied = false
 
-  static func register(with registrar: FlutterPluginRegistrar) {
+  static func register(_ registry: FlutterPluginRegistry) {
+    guard let registrar = registry.registrar(forPlugin: "DshDeviceTools") else { return }
     let instance = DshDeviceToolsChannel()
     instance.attach(to: registrar.messenger())
   }
